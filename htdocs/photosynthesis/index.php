@@ -140,16 +140,17 @@ foreach (Portfolio::for_user((int) $user['id']) as $portfolio) {
     if ($portfolio['type'] == 'smart') {
         $page_body .= '
 			<p class="criteria">' . Portfolio::describe($portfolio['criteria'] ?? []) . '.</p>';
-        $tag = $portfolio['criteria']['tag'] ?? '';
-        if ($tag !== '' && $tag !== null && !Portfolio::tag_used($tag)) {
-            $page_body .= '
+        foreach ($portfolio['criteria']['tags'] ?? [] as $tag) {
+            if (!Portfolio::tag_used($tag)) {
+                $page_body .= '
 			<p class="criteria-note">No bill of this session is tagged <em>' . Portfolio::text($tag) . '</em>
 				yet. Bills are tagged as the session goes, so this may gather some later.</p>';
+            }
         }
     }
 
     # Display the contents of the portfolio.
-    $page_body .= show_portfolio($portfolio, $user['id']);
+    $page_body .= PortfolioView::bills($portfolio, (int) $user['id']);
 
     $page_body .= '
 			<div class="modify">
@@ -176,13 +177,13 @@ $page_body .= '
 
 		<div id="create-portfolio">
 			<p>A list of bills that you choose.</p>
-			' . @portfolio_form() . '
+			' . PortfolioView::form() . '
 		</div>
 
 		<div id="create-smart-portfolio">
 			<p>A list that fills itself, with every bill that matches what you choose here, as bills
 			are filed, tagged, and referred.</p>
-			' . @smart_portfolio_form() . '
+			' . PortfolioView::smart_form() . '
 		</div>
 	</div>';
 

@@ -96,11 +96,11 @@ else {
     # Make the user's name the link, unless there's an organization, in which case it should
     # be on that.
     if (empty($portfolio['url'])) {
-        $page_sidebar .= $portfolio['user_name'] . ' ';
+        $page_sidebar .= $portfolio['user_name'];
     } elseif (empty($portfolio['organization'])) {
         $page_sidebar .= '<a href="' . $portfolio['url'] . '">' . $portfolio['user_name'] . '</a>';
     } else {
-        $page_sidebar .= $portfolio['user_name'] . ' ';
+        $page_sidebar .= $portfolio['user_name'];
     }
     if (!empty($portfolio['url']) && !empty($portfolio['organization'])) {
         $page_sidebar .= ' for <a href="' . $portfolio['url'] . '">' . $portfolio['organization'] . '</a>';

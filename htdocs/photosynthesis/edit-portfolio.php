@@ -62,7 +62,7 @@ if (isset($_POST['submit'])) {
         # A smart portfolio's criteria are changed too, and then it's filled again (by update()).
         $criteria = $portfolio['type'] == 'smart' ? Portfolio::criteria($form_data) : null;
         $updated = Portfolio::update($hash, $user_id, $form_data, $criteria);
-        if ($updated === null && $criteria !== null && count(array_filter($criteria, fn($value) => $value !== null)) == 0) {
+        if ($updated === null && $criteria !== null && !Portfolio::has_criteria($criteria)) {
             $message = '<div id="messages" class="errors">A smart portfolio needs a tag, a patron, or a committee.</div>';
         } elseif ($updated === null) {
             $message = '<div id="messages" class="errors">Sorry: This portfolio could not be edited.</div>';
@@ -84,9 +84,9 @@ $portfolio = array_map('stripslashes_nullsafe', array_merge($criteria, $portfoli
 
 // DISPLAY THE APPROPRIATE FORM
 if ($portfolio['type'] == 'smart') {
-    $page_body .= @smart_portfolio_form($portfolio);
+    $page_body .= PortfolioView::smart_form($portfolio);
 } else {
-    $page_body .= @portfolio_form($portfolio);
+    $page_body .= PortfolioView::form($portfolio);
 }
 
 // OUTPUT THE PAGE

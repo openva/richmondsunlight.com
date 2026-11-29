@@ -31,7 +31,7 @@
 			from any bill’s page, or by number.</li>
 
 			<li><strong>Smart portfolios.</strong> Describe the bills you’re interested
-			in—by tag, by patron, or by committee—and they’re gathered for you, and
+			in—by tags, by patron, or by committee—and they’re gathered for you, and
 			kept up to date as bills are filed, tagged, and referred.</li>
 
 			<li><strong>Notes.</strong> Write notes on each bill you’re tracking: whether it

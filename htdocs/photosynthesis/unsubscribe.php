@@ -51,7 +51,6 @@ if ($subscribed === null) {
         <a href="/portfolios/preferences/">your preferences</a>.</p>';
 } elseif ($subscribed === false) {
     $page_body = '<p>You’re already unsubscribed: you don’t get email about your portfolios. You can
-        turn it back on in <a href="/photosynthesis/preferences/">your preferences</a>.</p>';
         turn it back on in <a href="/portfolios/preferences/">your preferences</a>.</p>';
 } else {
     $page_body = '<form method="post" action="/portfolios/unsubscribe/' . htmlspecialchars($hash) . '/" id="unsubscribe">
