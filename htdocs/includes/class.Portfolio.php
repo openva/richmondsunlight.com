@@ -764,6 +764,16 @@ class Portfolio
             }
         }
 
+        // Making a portfolio public or private shows or hides its notes on its bills' pages.
+        if (array_key_exists('public', $fields) && $fields['public'] !== $portfolio['public']) {
+            $result = mysqli_execute_query(
+                $GLOBALS['db'],
+                'SELECT bill_id FROM dashboard_bills WHERE portfolio_id = ? AND notes IS NOT NULL',
+                [$portfolio['id']]
+            );
+            self::expire_bills($result ? array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), 'bill_id') : []);
+        }
+
         // Changing a smart portfolio's criteria fills it again, and takes out the bills that no
         // longer match (except those with notes).
         if ($criteria !== null && $portfolio['type'] == 'smart') {

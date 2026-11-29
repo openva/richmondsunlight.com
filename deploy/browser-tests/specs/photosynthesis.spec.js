@@ -172,7 +172,7 @@ test.describe('Photosynthesis', () => {
     await page.locator('a[href="#create-smart-portfolio"]').click();
     const smart = page.locator('form:has(input[name="add-smart-portfolio"])');
     await smart.locator('input[name="form_data[name]"]').fill(`Dogs ${stamp}`);
-    await smart.locator('#tag-1').fill('police dogs');
+    await smart.locator('#new-smart-tag-1').fill('police dogs');
     await Promise.all([page.waitForNavigation(), smart.locator('input[type="submit"]').click()]);
 
     const dogs = page.locator('.portfolio', { has: page.locator('h1', { hasText: `Dogs ${stamp}` }) });
@@ -276,8 +276,8 @@ test.describe('Photosynthesis', () => {
     await expect(form.locator('datalist option[value="police dogs"]')).toHaveCount(1);
     // Two tags, both of which a bill must have: of the bills tagged "tax credit," only HB1591 is
     // also tagged "police dogs."
-    await form.locator('#tag-1').fill('Police Dogs');
-    await form.locator('#tag-2').fill('tax credit');
+    await form.locator('#new-smart-tag-1').fill('Police Dogs');
+    await form.locator('#new-smart-tag-2').fill('tax credit');
     await Promise.all([page.waitForNavigation(), form.locator('input[type="submit"]').click()]);
 
     const portfolio = page.locator('.portfolio', { has: page.locator('h1', { hasText: name }) });
@@ -351,6 +351,114 @@ test.describe('Photosynthesis', () => {
     await expect(page.locator(`#hidden-${hash}`)).toContainText('HB1591');
 
     expect((await act(page, { 'delete-portfolio': hash })).success).toBe(true);
+  });
+
+  test('a portfolio is edited in a dialog over the page', async ({ page }) => {
+    await loginAs(page, 'testuser@example.com');
+    const name = `Dialog ${Date.now()}`;
+    // Chad Green (506).
+    expect((await act(page, { 'add-smart-portfolio': 'y', 'form_data[name]': name, 'form_data[patron_id]': '506' })).success).toBe(true);
+    const hash = await hashOf(page, name);
+    await page.goto('/portfolios/');
+
+    // The link opens the dialog, with the portfolio's name in it, and what's saved.
+    const link = page.locator(`a.edit-portfolio[data-dialog="edit-${hash}"]`);
+    await expect(link).toHaveAttribute('href', `/portfolios/edit/${hash}/`);
+    const dialog = page.locator(`dialog#edit-${hash}`);
+    await expect(dialog).toBeHidden();
+    await link.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('h2')).toHaveText(`Edit ${name}`);
+    await expect(dialog.locator(`#edit-${hash}-name`)).toBeFocused();
+    await expect(dialog.locator(`#edit-${hash}-patron`)).toHaveValue('506');
+    expect(page.url()).toMatch(/\/portfolios\/$/);
+
+    // Esc closes it, and Cancel does too, forgetting what was typed.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await link.click();
+    await dialog.locator(`#edit-${hash}-name`).fill('Not saved');
+    await dialog.locator('button.cancel').click();
+    await expect(dialog).toBeHidden();
+    await link.click();
+    await expect(dialog.locator(`#edit-${hash}-name`)).toHaveValue(name);
+
+    // A portfolio needs a name, which the browser asks for, without leaving the page.
+    await dialog.locator(`#edit-${hash}-name`).fill('');
+    await dialog.locator('input.submit').click();
+    await expect(dialog).toBeVisible();
+    expect(page.url()).toMatch(/\/portfolios\/$/);
+
+    // Saving changes the portfolio, and comes back to the list.
+    await dialog.locator(`#edit-${hash}-name`).fill(`${name} renamed`);
+    await dialog.locator(`#edit-${hash}-public-n`).check();
+    await Promise.all([page.waitForNavigation(), dialog.locator('input.submit').click()]);
+    expect(page.url()).toMatch(new RegExp(`/portfolios/#${hash}$`));
+    const portfolio = page.locator(`#portfolio-${hash}`);
+    await expect(portfolio.locator('h1')).toHaveText(`${name} renamed`);
+    await expect(portfolio.locator('.visibility')).toContainText('Private');
+
+    // Each form's IDs are its own.
+    const ids = await page.locator('[id]').evaluateAll((elements) => elements.map((element) => element.id));
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+
+    expect((await act(page, { 'delete-portfolio': hash })).success).toBe(true);
+  });
+
+  test('a note can be added to a bill, and is shown on its page only from a public portfolio', async ({ page, request }) => {
+    await loginAs(page, 'testuser@example.com');
+    const notes = {};
+    const hashes = [];
+    for (const visibility of ['y', 'n']) {
+      const name = `Notes ${visibility} ${Date.now()}`;
+      expect((await act(page, { 'add-portfolio': 'y', 'form_data[name]': name, 'form_data[public]': visibility })).success).toBe(true);
+      const hash = await hashOf(page, name);
+      hashes.push(hash);
+      expect((await act(page, { 'add-bill': 'HB2049', portfolio: hash })).success).toBe(true);
+
+      // A bill with no note has no notes row, just a button.
+      await page.goto('/portfolios/');
+      const listing = page.locator(`#listing-${hash}`);
+      await expect(listing.locator('tr.notes')).toBeHidden();
+      await expect(listing).not.toContainText('Add your comments');
+      const button = listing.locator('a.note-button');
+      await expect(button).toHaveText('Add a note');
+
+      // The button opens a form, empty, under the bill, which saves the note.
+      await button.click();
+      const textarea = listing.locator('.note-form textarea');
+      await expect(textarea).toBeVisible();
+      await expect(textarea).toHaveValue('');
+      notes[visibility] = `Note from a ${visibility === 'y' ? 'public' : 'private'} portfolio ${Date.now()}`;
+      await textarea.fill(notes[visibility]);
+      await listing.locator('.note-form button[type="submit"]').click();
+      await expect(listing.locator('.note-text')).toHaveText(notes[visibility]);
+      await expect(listing.locator('.note-form')).toBeHidden();
+      await expect(button).toHaveText('Edit note');
+
+      // It's saved.
+      await page.reload();
+      await expect(listing.locator('tr.notes .note-text')).toHaveText(notes[visibility]);
+      await expect(listing.locator('a.note-button')).toHaveText('Edit note');
+    }
+
+    // As somebody who isn't logged in.
+    const html = await (await request.get('/bill/2025/hb2049/')).text();
+    expect(html).toContain(notes.y);
+    expect(html).not.toContain(notes.n);
+
+    // Emptying a note hides its row again.
+    await page.goto('/portfolios/');
+    const listing = page.locator(`#listing-${hashes[1]}`);
+    await listing.locator('a.note-button').click();
+    await listing.locator('.note-form textarea').fill('');
+    await listing.locator('.note-form button[type="submit"]').click();
+    await expect(listing.locator('tr.notes')).toBeHidden();
+    await expect(listing.locator('a.note-button')).toHaveText('Add a note');
+
+    for (const hash of hashes) {
+      expect((await act(page, { 'delete-portfolio': hash })).success).toBe(true);
+    }
   });
 
   test('public portfolio page shows pre-loaded bill', async ({ page }) => {

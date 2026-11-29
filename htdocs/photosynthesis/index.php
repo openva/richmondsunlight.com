@@ -38,20 +38,8 @@ if (@logged_in() === false || !Portfolio::can_use($user)) {
 # Notes on bills are edited in place, and saved by ajax-bill-notes.php.
 $html_head = '
 	<link rel="stylesheet" href="/css/photosynthesis.css" type="text/css" />
-    <script src="/js/vendor/jeditable/dist/jquery.jeditable.min.js"></script>
-	<script>
-		$(document).ready(function() {
-			$(".edit").editable("/photosynthesis/ajax-bill-notes.php", {
-                cssclass: "comments",
-                type: "textarea",
-				cancel: "cancel",
-				submit: "OK",
-				indicator: "Saving...",
-				tooltip: "Click to edit.",
-				submitdata: {csrf_token: ' . json_encode(Csrf::token()) . '}
-			});
-		});
-	</script>';
+	<script src="/js/portfolio-notes.js" defer></script>
+	<script src="/js/portfolio-edit.js" defer></script>';
 
 # Start displaying the main page, with why the last change failed, if it did (see
 # process-actions.php).
@@ -106,7 +94,8 @@ if (count($normal) > 0) {
 		</div>';
 }
 
-# All of the user's portfolios.
+# All of the user's portfolios, each with a dialog for editing it.
+$dialogs = '';
 foreach (Portfolio::for_user((int) $user['id']) as $portfolio) {
     $portfolio = array_map('stripslashes_nullsafe', $portfolio);
     $hash = Portfolio::text($portfolio['hash']);
@@ -127,13 +116,13 @@ foreach (Portfolio::for_user((int) $user['id']) as $portfolio) {
         $page_body .= '
 			<p class="visibility public">Public: anybody can see it at
 				<a href="/portfolios/' . $hash . '/">' . $public_url . '</a>, and follow it with
-				<a href="/portfolios/' . $hash . '/rss/">its RSS feed</a>. Your notes on its
-				bills are shown on the bills’ pages.</p>';
+				<a href="/portfolios/' . $hash . '/rss/">its RSS feed</a>. Any notes that you
+				add about bills will be displayed publicly.</p>';
     } else {
         $page_body .= '
 			<p class="visibility private">Private: only you can see it. (Its
 				<a href="/portfolios/' . $hash . '/rss/">RSS feed</a> works for anybody you
-				give the address to.)</p>';
+				give the address to.) Any notes that you add about bills are only for you.</p>';
     }
 
     # A smart portfolio's criteria.
@@ -160,30 +149,32 @@ foreach (Portfolio::for_user((int) $user['id']) as $portfolio) {
 					<input type="hidden" name="delete-portfolio" value="' . $hash . '" />
 					<button type="submit" title="Stop tracking these bills">delete</button>
 				</form>
-				<a href="/portfolios/edit/' . $hash . '/" title="Modify this portfolio">edit</a> &nbsp;
+				' . PortfolioView::edit_link($portfolio) . ' &nbsp;
 			</div>
 			<div>' . Portfolio::notes_html($portfolio['notes']) . '</div>
 		</div>';
+    $dialogs .= PortfolioView::edit_dialog($portfolio);
 }
+$page_body .= $dialogs;
 
 # Making more portfolios, normal and smart.
 $page_body .= '
 	<div id="create-portfolios" class="tabs">
 		<h1>Create a Portfolio</h1>
-		<ul id="create-portfolios">
+		<ul>
 			<li><a href="#create-portfolio">Portfolio</a></li>
 			<li><a href="#create-smart-portfolio">Smart Portfolio</a></li>
 		</ul>
 
 		<div id="create-portfolio">
 			<p>A list of bills that you choose.</p>
-			' . PortfolioView::form() . '
+			' . PortfolioView::form([], 'new-') . '
 		</div>
 
 		<div id="create-smart-portfolio">
 			<p>A list that fills itself, with every bill that matches what you choose here, as bills
 			are filed, tagged, and referred.</p>
-			' . PortfolioView::smart_form() . '
+			' . PortfolioView::smart_form([], 'new-smart-') . '
 		</div>
 	</div>';
 
