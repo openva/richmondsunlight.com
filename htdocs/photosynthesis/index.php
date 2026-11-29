@@ -13,7 +13,6 @@
 # page to function.
 include_once '../includes/functions.inc.php';
 include_once '../includes/settings.inc.php';
-include_once '../includes/photosynthesis.inc.php';
 
 # DECLARATIVE FUNCTIONS
 # Run those functions that are necessary prior to loading this specific
@@ -22,7 +21,7 @@ $database = new Database();
 $database->connect_mysqli();
 
 # PAGE METADATA
-$page_title = 'Photosynthesis';
+$page_title = 'Your Portfolios';
 $site_section = 'photosynthesis';
 
 # INITIALIZE SESSION
@@ -112,7 +111,7 @@ foreach (Portfolio::for_user((int) $user['id']) as $portfolio) {
     $portfolio = array_map('stripslashes_nullsafe', $portfolio);
     $hash = Portfolio::text($portfolio['hash']);
     $name = Portfolio::text($portfolio['name']);
-    $public_url = SITE_BASE_URL . '/photosynthesis/' . $hash . '/';
+    $public_url = SITE_BASE_URL . '/portfolios/' . $hash . '/';
 
     $page_body .= '
 		<div class="portfolio" id="portfolio-' . $hash . '">
@@ -120,20 +119,20 @@ foreach (Portfolio::for_user((int) $user['id']) as $portfolio) {
 			<div class="name">
 				<h1>' . $name . '</h1>
 				<div class="type">' . (($portfolio['type'] == 'smart') ? 'Smart ' : '') . 'Portfolio</div>
-				<div class="rss"><a href="/photosynthesis/rss/portfolio/' . $hash . '/" title="Subscribe to this portfolio via RSS"><img src="/images/rss-icon.png" alt="RSS" /></a></div>
+				<div class="rss"><a href="/portfolios/' . $hash . '/rss/" title="Subscribe to this portfolio via RSS"><img src="/images/rss-icon.png" alt="RSS" /></a></div>
 			</div>';
 
     # Who can see it, and where.
     if ($portfolio['public'] == 'y') {
         $page_body .= '
 			<p class="visibility public">Public: anybody can see it at
-				<a href="/photosynthesis/' . $hash . '/">' . $public_url . '</a>, and follow it with
-				<a href="/photosynthesis/rss/portfolio/' . $hash . '/">its RSS feed</a>. Your notes on its
+				<a href="/portfolios/' . $hash . '/">' . $public_url . '</a>, and follow it with
+				<a href="/portfolios/' . $hash . '/rss/">its RSS feed</a>. Your notes on its
 				bills are shown on the bills’ pages.</p>';
     } else {
         $page_body .= '
 			<p class="visibility private">Private: only you can see it. (Its
-				<a href="/photosynthesis/rss/portfolio/' . $hash . '/">RSS feed</a> works for anybody you
+				<a href="/portfolios/' . $hash . '/rss/">RSS feed</a> works for anybody you
 				give the address to.)</p>';
     }
 
@@ -160,7 +159,7 @@ foreach (Portfolio::for_user((int) $user['id']) as $portfolio) {
 					<input type="hidden" name="delete-portfolio" value="' . $hash . '" />
 					<button type="submit" title="Stop tracking these bills">delete</button>
 				</form>
-				<a href="/photosynthesis/portfolios/edit/' . $hash . '/" title="Modify this portfolio">edit</a> &nbsp;
+				<a href="/portfolios/edit/' . $hash . '/" title="Modify this portfolio">edit</a> &nbsp;
 			</div>
 			<div>' . Portfolio::notes_html($portfolio['notes']) . '</div>
 		</div>';
@@ -188,7 +187,7 @@ $page_body .= '
 	</div>';
 
 $page_body .= '
-	<p class="preferences"><a href="/photosynthesis/preferences/">Your name, e-mail address, password,
+	<p class="preferences"><a href="/portfolios/preferences/">Your name, e-mail address, password,
 	and e-mail updates</a></p>';
 
 # The last thing that we do is up the last access date in the session data.

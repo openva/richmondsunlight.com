@@ -116,6 +116,9 @@ Classes live in `htdocs/includes/class.*.php` and are autoloaded via SPL:
 - **Page** - Template rendering and page assembly
 - **Committee** - Committee details and membership
 - **Comments** - Aggregates comments from direct posts and Photosynthesis notes
+- **Portfolio** - Portfolios (Photosynthesis): finding, saving, and filling them, and their API record
+- **PortfolioView** - The HTML of the owner's portfolio pages (forms and bill lists)
+- **PortfolioDigest** - The morning email about portfolios' bills (sent by rs-machine)
 - **Video** - Legislative video interaction and metadata
 - **Vote** - Vote tallies and detailed voting records
 - **Import** - Imports/normalizes data from external sources (LIS API)
@@ -270,13 +273,20 @@ The pipeline runs on:
 2. **Database** → **API endpoints** → **Front-end pages**
 3. **User Input** → **Process scripts** → **Database** → **Page refresh**
 
-### Photosynthesis (Bill Tracking)
+### Portfolios (Photosynthesis)
 
-Photosynthesis is the premium bill-tracking feature:
-- User portfolios (manual and "smart"/automated)
-- Portfolio notes become public comments
-- Email notifications on bill changes
-- URLs use 5-character hashes for portfolios
+Portfolios let anybody with an account track bills. The site calls them "Portfolios"; the code,
+tables (`dashboard_*`), directory (`htdocs/photosynthesis/`), rs-machine task, and API endpoint
+(`/1.1/photosynthesis/{hash}.json`) still say Photosynthesis. See `docs/portfolios.md`.
+
+- A portfolio is ordinary (bills added by hand) or smart: filled with the session's bills that
+  have every one of its tags (up to `Portfolio::MAX_TAGS`), its patron, and its committee, each
+  optional. rs-machine's `photosynthesis` task fills smart portfolios hourly.
+- Pages are at `/portfolios/...` (old `/photosynthesis/...` addresses redirect); forms post to
+  `/photosynthesis/process-actions.php`. Portfolios are identified by 5-character hashes.
+- Notes on bills in public portfolios are shown among the bill's comments.
+- Email: rs-machine's `portfolio_email` task sends `PortfolioDigest` each morning, through SES.
+  `PORTFOLIO_EMAIL` is `off`, `dry-run`, `allowlist`, or `on`; Docker sends to Mailpit.
 
 ### Video System
 

@@ -26,7 +26,7 @@ async function loginTestUser(page) {
 
 // The session's CSRF token, which Photosynthesis's forms include (see class.Csrf.php).
 async function csrfToken(page) {
-  await page.goto('/photosynthesis/');
+  await page.goto('/portfolios/');
   return page.locator('input[name="csrf_token"]').first().inputValue();
 }
 
@@ -53,7 +53,7 @@ test.describe('vote page', () => {
 test.describe('public portfolio page', () => {
   test('is a 404 for a hash that is not one', async ({ request }) => {
     // The URL rewrite rule's [QSA] passes a query string's hash through, after its own.
-    const resp = await request.get('/photosynthesis/pwtp1/?hash=x" OR "1"="1');
+    const resp = await request.get('/portfolios/pwtp1/?hash=x" OR "1"="1');
     expect(resp.status()).toBe(404);
   });
 });
@@ -91,18 +91,18 @@ test.describe('Photosynthesis', () => {
     const token = await csrfToken(page);
     const resp = await page.request.post('/photosynthesis/process-actions.php', {
       form: { 'add-portfolio': 'y', 'form_data[name]': name, csrf_token: token },
-      headers: { Referer: '/photosynthesis/' },
+      headers: { Referer: '/portfolios/' },
     });
     expect(resp.status()).toBe(200);
-    await page.goto('/photosynthesis/');
+    await page.goto('/portfolios/');
     await expect(page.locator('h1').filter({ hasText: name })).toBeVisible({ timeout: 15000 });
   });
 
   test('a portfolio can be edited, but only by its owner', async ({ page }) => {
     await loginTestUser(page);
-    await page.goto('/photosynthesis/portfolios/edit/pwt01/');
+    await page.goto('/portfolios/edit/pwt01/');
     const token = await page.locator('input[name="csrf_token"]').first().inputValue();
-    const edit = (hash, notes) => page.request.post(`/photosynthesis/portfolios/edit/${hash}/`, {
+    const edit = (hash, notes) => page.request.post(`/portfolios/edit/${hash}/`, {
       form: {
         submit: 'y',
         csrf_token: token,
@@ -116,10 +116,10 @@ test.describe('Photosynthesis', () => {
 
     // A successful edit redirects to the portfolio; another user's portfolio, to the list.
     const notes = `Notes with "quotes" ${Date.now()}`;
-    expect((await edit('pwt01', notes)).headers().location).toBe('/photosynthesis/#pwt01');
-    expect((await edit('pwt04', 'Not saved')).headers().location).toBe('/photosynthesis/');
+    expect((await edit('pwt01', notes)).headers().location).toBe('/portfolios/#pwt01');
+    expect((await edit('pwt04', 'Not saved')).headers().location).toBe('/portfolios/');
 
-    await page.goto('/photosynthesis/portfolios/edit/pwt01/');
+    await page.goto('/portfolios/edit/pwt01/');
     await expect(page.locator('#notes')).toHaveValue(notes);
   });
 
@@ -133,13 +133,13 @@ test.describe('Photosynthesis', () => {
         csrf_token: token,
         'add-smart-portfolio': 'y',
         'form_data[name]': name,
-        'form_data[tag]': '"school") OR SLEEP(3) #',
+        'form_data[tags][]': '"school") OR SLEEP(3) #',
       },
-      headers: { Referer: '/photosynthesis/' },
+      headers: { Referer: '/portfolios/' },
     });
     expect(resp.status()).toBe(200);
     expect(Date.now() - started).toBeLessThan(2500);
-    await page.goto('/photosynthesis/');
+    await page.goto('/portfolios/');
     const portfolio = page.locator('.portfolio', { has: page.locator('h1', { hasText: name }) });
     await expect(portfolio.locator('.criteria')).toContainText('"school") or sleep(3) #');
   });

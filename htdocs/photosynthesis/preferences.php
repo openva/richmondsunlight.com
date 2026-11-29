@@ -13,7 +13,6 @@
 # page to function.
 include_once '../includes/functions.inc.php';
 include_once '../includes/settings.inc.php';
-include_once '../includes/photosynthesis.inc.php';
 
 # DECLARATIVE FUNCTIONS
 # Run those functions that are necessary prior to loading this specific
@@ -22,7 +21,7 @@ $database = new Database();
 $database->connect_mysqli();
 
 # PAGE METADATA
-$page_title = 'Photosynthesis » Preferences';
+$page_title = 'Portfolios » Preferences';
 $site_section = 'photosynthesis';
 
 # ADDITIONAL HTML HEADERS
@@ -36,7 +35,7 @@ function show_form($form_data)
 {
     $active = ($form_data['email_active'] ?? 'y') ?: 'y';
     return '
-        <form method="post" action="/photosynthesis/preferences/">
+        <form method="post" action="/portfolios/preferences/">
             ' . Csrf::field() . '
             <table class="form">
                 <tr><td><label for="name">Name</label></td></tr>

@@ -13,7 +13,6 @@
 # page to function.
 include_once '../includes/functions.inc.php';
 include_once '../includes/settings.inc.php';
-include_once '../includes/photosynthesis.inc.php';
 
 # DECLARATIVE FUNCTIONS
 # Run those functions that are necessary prior to loading this specific
@@ -22,7 +21,7 @@ $database = new Database();
 $database->connect_mysqli();
 
 # PAGE METADATA
-$page_title = 'Photosynthesis';
+$page_title = 'Portfolios';
 $site_section = 'photosynthesis';
 
 # LOCALIZE VARIABLES
@@ -36,7 +35,7 @@ if (!is_string($hash) || !preg_match('/^[a-z0-9]{5}$/', $hash)) {
 
 # ADDITIONAL HTML HEADERS
 $html_head = '<link rel="stylesheet" href="/css/photosynthesis.css" type="text/css" />
-<link rel="alternate" type="application/rss+xml" title="RSS 0.92" href="/photosynthesis/rss/portfolio/' . $hash . '/" />';
+<link rel="alternate" type="application/rss+xml" title="RSS 0.92" href="/portfolios/' . $hash . '/rss/" />';
 
 # INITIALIZE SESSION
 resume_session();
@@ -108,10 +107,12 @@ else {
     } elseif (!empty($portfolio['organization'])) {
         $page_sidebar .= ' for ' . $portfolio['organization'];
     }
-    $page_sidebar .= ' using the Photosynthesis bill-tracking tool.</p>
+    # End the sentence, unless it already ends with a period (a name's initial).
+    $page_sidebar = rtrim($page_sidebar);
+    $page_sidebar .= (substr(strip_tags($page_sidebar), -1) === '.' ? '' : '.') . '</p>
 
-			<p><a href="/photosynthesis/">Create a Photosynthesis account today</a> and
-			keep track of the legislation that interests you!</p>
+			<p><a href="/portfolios/">Keep your own portfolios</a> of the legislation that interests
+			you: all you need is a Richmond Sunlight account.</p>
 
 		</div>';
 

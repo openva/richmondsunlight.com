@@ -582,7 +582,7 @@ class DayHighlights
                 $labels[] = self::count_of($parts['comments'], 'comment', 'comments');
             }
             if ($parts['portfolios'] >= 2) {
-                $labels[] = 'Added to ' . $parts['portfolios'] . ' Photosynthesis portfolios';
+                $labels[] = 'Added to ' . $parts['portfolios'] . ' portfolios';
             }
             if ($parts['interestingness'] > 0) {
                 $add('interestingness', $parts['interestingness'], self::log_points('interestingness', $parts['interestingness']));

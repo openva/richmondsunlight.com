@@ -13,7 +13,6 @@
 # page to function.
 include_once '../includes/functions.inc.php';
 include_once '../includes/settings.inc.php';
-include_once '../includes/photosynthesis.inc.php';
 
 # DECLARATIVE FUNCTIONS
 # Run those functions that are necessary prior to loading this specific
@@ -22,7 +21,7 @@ $database = new Database();
 $database->connect_mysqli();
 
 # PAGE METADATA
-$page_title = 'Photosynthesis » Edit Portfolio';
+$page_title = 'Portfolios » Edit Portfolio';
 $site_section = 'photosynthesis';
 
 # ADDITIONAL HTML HEADERS
@@ -43,7 +42,7 @@ $user_id = (int) $user['id'];
 $hash = (string) ($_GET['hash'] ?? '');
 $portfolio = Portfolio::find($hash, $user_id);
 if ($portfolio === null) {
-    header('Location: /photosynthesis/');
+    header('Location: /portfolios/');
     exit;
 }
 
@@ -68,7 +67,7 @@ if (isset($_POST['submit'])) {
         } elseif ($updated === null) {
             $message = '<div id="messages" class="errors">Sorry: This portfolio could not be edited.</div>';
         } else {
-            header('Location: /photosynthesis/#' . $updated['hash']);
+            header('Location: /portfolios/#' . $updated['hash']);
             exit;
         }
     }

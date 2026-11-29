@@ -61,7 +61,7 @@ test.describe('Account Registration Form', () => {
 
     // Should see success message
     await expect(page.locator('text=Thanks for Registering!')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('a[href="/photosynthesis/"]').filter({ hasText: 'Get Started' })).toBeVisible();
+    await expect(page.locator('a[href="/portfolios/"]').filter({ hasText: 'Get Started' })).toBeVisible();
   });
 
   test('2. Password too short - minimum length validation (< 8 characters)', async ({ page }) => {

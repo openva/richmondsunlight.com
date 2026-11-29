@@ -320,7 +320,7 @@ class PortfolioTest extends TestCase
         $this->assertSame('normal', $record['type']);
         $this->assertNull($record['criteria']);
         $this->assertSame('Test Organization', $record['owner']);
-        $this->assertSame('https://www.richmondsunlight.com/photosynthesis/pwtp1/', $record['page']);
+        $this->assertSame('https://www.richmondsunlight.com/portfolios/pwtp1/', $record['page']);
         $bills = array_column($record['bills'], null, 'number');
         $this->assertArrayHasKey('hb2049', $bills);
         $this->assertSame('https://www.richmondsunlight.com/bill/' . SESSION_YEAR . '/hb2049/', $bills['hb2049']['url']);

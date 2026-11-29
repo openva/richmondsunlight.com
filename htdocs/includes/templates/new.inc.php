@@ -127,8 +127,8 @@
                     <li id="t-places"><a href="/places/" accesskey="w">Places</a></li>
                     <li id="t-tools"><span class="nav-label" role="button" tabindex="0">Tools</span>
                         <ul>
-                        <li><a href="/photosynthesis/" accesskey="p">Photosynthesis</a></li>
-                        <li><a href="/photosynthesis/portfolios/">Public Portfolios</a></li>
+                        <li><a href="/portfolios/" accesskey="p">Your Portfolios</a></li>
+                        <li><a href="/portfolios/organizations/">Public Portfolios</a></li>
                         <li><a href="https://api.richmondsunlight.com/docs/">API</a></li>
                         <li><a href="/downloads/">Bulk Downloads</a></li>
                         </ul>
@@ -166,7 +166,7 @@
             </div>
 
             <div id="portfolio-sidebar" style="display: none">
-                <h5><a href="/photosynthesis/" class="handle">Your Bill Portfolio</a></h5>
+                <h5><a href="/portfolios/" class="handle">Your Bill Portfolio</a></h5>
                 <div id="portfolio-list"></div>
             </div>
 

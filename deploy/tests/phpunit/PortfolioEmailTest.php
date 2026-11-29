@@ -120,7 +120,7 @@ class PortfolioEmailTest extends TestCase
         $this->assertStringContainsString('Email test: reported', $message['text']);
         $this->assertStringContainsString('Email test: passed', $message['text']);
         $this->assertStringContainsString('EMAILED', $message['text']);
-        $this->assertStringContainsString('/photosynthesis/unsubscribe/' . self::UNSUB_HASH . '/', $message['html']);
+        $this->assertStringContainsString('/portfolios/unsubscribe/' . self::UNSUB_HASH . '/', $message['html']);
 
         // Actions from before the last message aren't sent again.
         $this->assertStringNotContainsString('Email test: referred', $message['text']);
@@ -263,7 +263,7 @@ class PortfolioEmailTest extends TestCase
         $this->assertSame('News on HB41, from Richmond Sunlight', $summary['Subject']);
 
         $message = $this->mailpit('GET', '/api/v1/message/' . $summary['ID']);
-        $unsubscribe = 'https://www.richmondsunlight.com/photosynthesis/unsubscribe/' . self::UNSUB_HASH . '/';
+        $unsubscribe = 'https://www.richmondsunlight.com/portfolios/unsubscribe/' . self::UNSUB_HASH . '/';
         $this->assertStringContainsString('Email test: passed', $message['Text']);
         $this->assertStringContainsString('Email test: passed', $message['HTML']);
         $this->assertStringContainsString($unsubscribe, $message['Text']);

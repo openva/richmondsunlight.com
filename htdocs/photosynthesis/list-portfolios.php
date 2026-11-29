@@ -24,16 +24,15 @@
     resume_session();
 
     # PAGE METADATA
-    $page_title = 'Photosynthesis Portfolios';
+    $page_title = 'Organizations’ Portfolios';
     $site_section = 'photosynthesis';
 
     # PAGE CONTENT
 
-    $page_body = '<p>The following organizations are tracking legislation for the ' . SESSION_YEAR . '
-		session in Photosynthesis. Select the name of any organization to see the bills that they
-		are tracking, along with any commentary that they may have provided about each bill.
-		(Note that a great many individuals also use Photosynthesis to track legislation, but we
-		only list organizations here.)</p>';
+    $page_body = '<p>These organizations are tracking legislation for the ' . SESSION_YEAR . '
+		session in public portfolios. Select a portfolio to see the bills in it, along with any
+		commentary the organization has provided about each bill. (A great many individuals also
+		keep portfolios of bills, but we only list organizations here.)</p>';
 
     # Every organization's public portfolios with bills of this session, each organization once.
     $sql = 'SELECT dashboard_user_data.organization, dashboard_portfolios.hash, dashboard_portfolios.name
@@ -59,13 +58,13 @@
     }
 
 if (count($organizations) == 0) {
-    $page_body .= '<p>No organizations have yet added any bills to Photosynthesis for the current
-			General Assembly session.</p>';
+    $page_body .= '<p>No organizations have yet added any bills to a public portfolio for the
+			current General Assembly session.</p>';
 } else {
     $page_body .= '<ul class="organizations">';
     foreach ($organizations as $organization => $portfolios) {
         $links = array_map(
-            fn($portfolio) => '<a href="/photosynthesis/' . Portfolio::text($portfolio['hash']) . '/">'
+            fn($portfolio) => '<a href="/portfolios/' . Portfolio::text($portfolio['hash']) . '/">'
                 . Portfolio::text($portfolio['name']) . '</a>',
             $portfolios
         );

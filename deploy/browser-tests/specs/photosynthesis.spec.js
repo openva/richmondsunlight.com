@@ -45,7 +45,7 @@ async function loginAs(page, email) {
 
 // Post to process-actions.php as a script does, with the session's CSRF token.
 async function act(page, form) {
-  await page.goto('/photosynthesis/');
+  await page.goto('/portfolios/');
   const token = await page.locator('input[name="csrf_token"]').first().inputValue();
   const resp = await page.request.post('/photosynthesis/process-actions.php', {
     form: { ...form, csrf_token: token },
@@ -56,15 +56,15 @@ async function act(page, form) {
 
 // The hash of the newest of the logged-in user's portfolios with this name.
 async function hashOf(page, name) {
-  await page.goto('/photosynthesis/');
+  await page.goto('/portfolios/');
   const portfolio = page.locator('.portfolio', { has: page.locator('h1', { hasText: name }) }).last();
   return (await portfolio.getAttribute('id')).replace('portfolio-', '');
 }
 
 test.describe('Photosynthesis', () => {
-  test('/photosynthesis/ loads for logged-in user and shows portfolio', async ({ page }) => {
+  test('/portfolios/ loads for logged-in user and shows portfolio', async ({ page }) => {
     await loginTestUser(page);
-    await page.goto('/photosynthesis/');
+    await page.goto('/portfolios/');
 
     await expect(page.getByLabel('Bill #')).toBeVisible({ timeout: 10000 });
     // Use exact heading match to avoid matching "Public Test Portfolio" as a substring
@@ -74,7 +74,7 @@ test.describe('Photosynthesis', () => {
 
   test('logged-in user can add a bill to a portfolio', async ({ page }) => {
     await loginTestUser(page);
-    await page.goto('/photosynthesis/');
+    await page.goto('/portfolios/');
 
     // Fill the bill number and select the portfolio, then submit the form
     await page.getByLabel('Bill #').fill('HB41');
@@ -91,21 +91,21 @@ test.describe('Photosynthesis', () => {
 
   test('logged-in paid user can create a new portfolio', async ({ page }) => {
     await loginTestUser(page);
-    await page.goto('/photosynthesis/');
+    await page.goto('/portfolios/');
 
     const portfolioName = `Playwright Portfolio ${Date.now()}`;
     const createForm = page.locator('form:has(input[name="add-portfolio"])');
     await createForm.locator('input[name="form_data[name]"]').fill(portfolioName);
     await createForm.locator('input[type="submit"][value="Create"]').click();
 
-    await expect(page).toHaveURL(/\/photosynthesis\/$/, { timeout: 10000 });
+    await expect(page).toHaveURL(/\/portfolios\/$/, { timeout: 10000 });
     // New portfolio appears as an <h1> heading (paid user view)
     await expect(page.locator('h1').filter({ hasText: portfolioName })).toBeVisible({ timeout: 15000 });
   });
 
   test('a bill can’t be added to another user’s portfolio', async ({ page }) => {
     await loginTestUser(page);
-    await page.goto('/photosynthesis/');
+    await page.goto('/portfolios/');
     const token = await page.locator('input[name="csrf_token"]').first().inputValue();
     // pwt04 is tester@example.com's.
     const resp = await page.request.post('/photosynthesis/process-actions.php', {
@@ -118,7 +118,7 @@ test.describe('Photosynthesis', () => {
 
   test('a bill or a portfolio can’t be deleted without the page’s token, or by a link', async ({ page }) => {
     await loginTestUser(page);
-    await page.goto('/photosynthesis/');
+    await page.goto('/portfolios/');
     const record = await page.locator('#listing-pwt01 form.delete-bill input[name="delete-bill"]').first().inputValue();
 
     const ajax = { 'X-Requested-With': 'XMLHttpRequest' };
@@ -126,18 +126,18 @@ test.describe('Photosynthesis', () => {
       const resp = await page.request.post('/photosynthesis/process-actions.php', { form, headers: ajax });
       expect(resp.status(), JSON.stringify(form)).toBe(403);
     }
-    // The old links, which a page elsewhere could have sent people to.
+    // The old links, which a page elsewhere could have sent people to, are gone.
     for (const path of [`/photosynthesis/delete/${record}/`, '/photosynthesis/portfolios/delete/pwt01/']) {
-      expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(405);
+      expect([404, 405], path).toContain((await page.request.get(path, { maxRedirects: 0 })).status());
     }
 
-    await page.goto('/photosynthesis/');
+    await page.goto('/portfolios/');
     await expect(page.locator(`#listing-pwt01 input[value="${record}"]`)).toHaveCount(1);
   });
 
   test('a portfolio’s name is shown as text, and the portfolio can be deleted', async ({ page }) => {
     await loginTestUser(page);
-    await page.goto('/photosynthesis/');
+    await page.goto('/portfolios/');
     const name = `<script>window.portfolioXss = 1</script><b>Bold</b> ${Date.now()}`;
     const createForm = page.locator('form:has(input[name="add-portfolio"])');
     await createForm.locator('input[name="form_data[name]"]').fill(name);
@@ -159,7 +159,7 @@ test.describe('Photosynthesis', () => {
   test('a user who never paid can make a second portfolio, and a smart portfolio', async ({ page }) => {
     // tester@example.com is a "free" user.
     await loginAs(page, 'tester@example.com');
-    await page.goto('/photosynthesis/');
+    await page.goto('/portfolios/');
     const stamp = Date.now();
 
     const normal = page.locator('form:has(input[name="add-portfolio"])');
@@ -172,7 +172,7 @@ test.describe('Photosynthesis', () => {
     await page.locator('a[href="#create-smart-portfolio"]').click();
     const smart = page.locator('form:has(input[name="add-smart-portfolio"])');
     await smart.locator('input[name="form_data[name]"]').fill(`Dogs ${stamp}`);
-    await smart.locator('input[name="form_data[tag]"]').fill('police dogs');
+    await smart.locator('#tag-1').fill('police dogs');
     await Promise.all([page.waitForNavigation(), smart.locator('input[type="submit"]').click()]);
 
     const dogs = page.locator('.portfolio', { has: page.locator('h1', { hasText: `Dogs ${stamp}` }) });
@@ -207,7 +207,7 @@ test.describe('Photosynthesis', () => {
     await page.reload();
     await expect(box('pwt01')).toBeChecked();
     await expect(box('pwtp1')).toBeChecked();
-    await page.goto('/photosynthesis/');
+    await page.goto('/portfolios/');
     await expect(page.locator('#listing-pwt01').getByRole('cell', { name: 'HB1561' })).toBeVisible();
     await expect(page.locator('#listing-pwtp1').getByRole('cell', { name: 'HB1561' })).toBeVisible();
 
@@ -267,22 +267,27 @@ test.describe('Photosynthesis', () => {
 
   test('a smart portfolio made by tag lists its bills, privately and publicly', async ({ page }) => {
     await loginAs(page, 'testuser@example.com');
-    await page.goto('/photosynthesis/');
+    await page.goto('/portfolios/');
     const name = `By tag ${Date.now()}`;
     await page.locator('a[href="#create-smart-portfolio"]').click();
     const form = page.locator('form:has(input[name="add-smart-portfolio"])');
     await form.locator('input[name="form_data[name]"]').fill(name);
     // The tag box suggests tags.
     await expect(form.locator('datalist option[value="police dogs"]')).toHaveCount(1);
-    await form.locator('input[name="form_data[tag]"]').fill('Police Dogs');
+    // Two tags, both of which a bill must have: of the bills tagged "tax credit," only HB1591 is
+    // also tagged "police dogs."
+    await form.locator('#tag-1').fill('Police Dogs');
+    await form.locator('#tag-2').fill('tax credit');
     await Promise.all([page.waitForNavigation(), form.locator('input[type="submit"]').click()]);
 
     const portfolio = page.locator('.portfolio', { has: page.locator('h1', { hasText: name }) });
-    await expect(portfolio.locator('.criteria')).toHaveText('Bills tagged police dogs.');
+    await expect(portfolio.locator('.criteria')).toHaveText('Bills tagged police dogs and tax credit.');
     await expect(portfolio.getByRole('cell', { name: 'HB1591' })).toBeVisible();
+    // (Each bill has a row, and a row for its notes.)
+    await expect(portfolio.locator(`#listing-${await hashOf(page, name)} tbody tr:not(.notes)`)).toHaveCount(1);
     const hash = await hashOf(page, name);
 
-    await page.goto(`/photosynthesis/${hash}/`);
+    await page.goto(`/portfolios/${hash}/`);
     await expect(page.locator('#public-portfolio')).toContainText('HB1591');
 
     expect((await act(page, { 'delete-portfolio': hash })).success).toBe(true);
@@ -295,10 +300,11 @@ test.describe('Photosynthesis', () => {
     expect((await act(page, { 'add-smart-portfolio': 'y', 'form_data[name]': name, 'form_data[patron_id]': '506', 'form_data[committee_id]': '6' })).success).toBe(true);
     const hash = await hashOf(page, name);
 
-    await page.goto(`/photosynthesis/portfolios/edit/${hash}/`);
+    await page.goto(`/portfolios/edit/${hash}/`);
     await expect(page.locator('#patron')).toHaveValue('506');
     await expect(page.locator('#committee')).toHaveValue('6');
-    await expect(page.locator('#tag')).toHaveValue('');
+    await expect(page.locator('input[name="form_data[tags][]"]')).toHaveCount(3);
+    await expect(page.locator('#tag-1')).toHaveValue('');
     await expect(page.locator('.warning')).toContainText('except those you’ve written notes on');
 
     // Taking every criterion away is refused.
@@ -309,7 +315,7 @@ test.describe('Photosynthesis', () => {
 
     // Without a criterion, it can't be made, either.
     expect((await act(page, { 'add-smart-portfolio': 'y', 'form_data[name]': name })).success).toBe(false);
-    await page.goto('/photosynthesis/');
+    await page.goto('/portfolios/');
     expect((await act(page, { 'delete-portfolio': hash })).success).toBe(true);
   });
 
@@ -327,17 +333,17 @@ test.describe('Photosynthesis', () => {
     await expect(page.locator('#track-bill .track-smart', { hasText: name })).toContainText('Hidden from');
 
     // It's listed as hidden, and isn't on the public page.
-    await page.goto('/photosynthesis/');
+    await page.goto('/portfolios/');
     await expect(page.locator(`#listing-${hash}`)).toHaveCount(0);
     const hidden = page.locator(`#hidden-${hash}`);
     await expect(hidden).toContainText('HB1591');
-    let html = await (await page.request.get(`/photosynthesis/${hash}/`)).text();
+    let html = await (await page.request.get(`/portfolios/${hash}/`)).text();
     expect(html).not.toContain('HB1591');
 
     // Shown again, from the private page.
     await Promise.all([page.waitForNavigation(), hidden.locator('button', { hasText: 'Show again' }).click()]);
     await expect(page.locator(`#listing-${hash}`).getByRole('cell', { name: 'HB1591' })).toBeVisible();
-    html = await (await page.request.get(`/photosynthesis/${hash}/`)).text();
+    html = await (await page.request.get(`/portfolios/${hash}/`)).text();
     expect(html).toContain('HB1591');
 
     // And hidden from the private page.
@@ -348,40 +354,40 @@ test.describe('Photosynthesis', () => {
   });
 
   test('public portfolio page shows pre-loaded bill', async ({ page }) => {
-    await page.goto('/photosynthesis/pwtp1/');
+    await page.goto('/portfolios/pwtp1/');
     await expect(page.locator('text=HB2049').first()).toBeVisible({ timeout: 10000 });
   });
 
   test('a public portfolio page shows its name, its description, and a smart portfolio’s criteria', async ({ page }) => {
-    await page.goto('/photosynthesis/pwtp1/');
+    await page.goto('/portfolios/pwtp1/');
     await expect(page.locator('h1')).toContainText('Public Test Portfolio');
     await expect(page.locator('#portfolio-about')).toContainText('Public portfolio for browser testing');
     await expect(page.locator('#portfolio-about p.criteria')).toHaveCount(0);
 
     // pwts1 is legislator@example.com's, of bills tagged "education."
-    await page.goto('/photosynthesis/pwts1/');
+    await page.goto('/portfolios/pwts1/');
     await expect(page.locator('h1')).toContainText('Education Bills');
     await expect(page.locator('#portfolio-about p.criteria')).toHaveText('Bills tagged education are added to this portfolio automatically.');
     await expect(page.locator('#public-portfolio')).toContainText('HB41');
 
     // An empty portfolio is a page, saying so.
-    await page.goto('/photosynthesis/pwte1/');
+    await page.goto('/portfolios/pwte1/');
     await expect(page.locator('h1')).toContainText('Empty Portfolio');
     await expect(page.locator('text=This portfolio has no bills.')).toBeVisible();
   });
 
   test('an email’s unsubscribe link asks, then stops the email, which preferences then show', async ({ page }) => {
     // pwtest04 is tester@example.com's unsubscribe hash.
-    await page.goto('/photosynthesis/unsubscribe/pwtest04/');
+    await page.goto('/portfolios/unsubscribe/pwtest04/');
     await Promise.all([page.waitForNavigation(), page.locator('#unsubscribe input[type="submit"]').click()]);
     await expect(page.locator('#messages')).toContainText('You won’t get any more email');
 
     // Following it again says so.
-    await page.goto('/photosynthesis/unsubscribe/pwtest04/');
+    await page.goto('/portfolios/unsubscribe/pwtest04/');
     await expect(page.locator('#content, body').first()).toContainText('already unsubscribed');
 
     await loginAs(page, 'tester@example.com');
-    await page.goto('/photosynthesis/preferences/');
+    await page.goto('/portfolios/preferences/');
     await expect(page.locator('#email-active-n')).toBeChecked();
 
     // Turned back on there.
@@ -390,11 +396,35 @@ test.describe('Photosynthesis', () => {
     await expect(page.locator('#email-active-y')).toBeChecked();
 
     // A link that isn't one is a 404.
-    expect((await page.request.get('/photosynthesis/unsubscribe/zzzzzzzz/')).status()).toBe(404);
+    expect((await page.request.get('/portfolios/unsubscribe/zzzzzzzz/')).status()).toBe(404);
   });
 
-  test('/photosynthesis/portfolios/ lists organizations with public portfolios', async ({ page }) => {
-    await page.goto('/photosynthesis/portfolios/');
+  test('Photosynthesis’s old addresses go to the new ones, but not when a form is sent', async ({ page }) => {
+    const moved = {
+      '/photosynthesis/': '/portfolios/',
+      '/photosynthesis/pwtp1/': '/portfolios/pwtp1/',
+      '/photosynthesis/rss/portfolio/pwtp1/': '/portfolios/pwtp1/rss/',
+      '/photosynthesis/portfolios/': '/portfolios/organizations/',
+      '/photosynthesis/portfolios/edit/pwtp1/': '/portfolios/edit/pwtp1/',
+      '/photosynthesis/preferences/': '/portfolios/preferences/',
+      '/photosynthesis/unsubscribe/pwtest04/': '/portfolios/unsubscribe/pwtest04/',
+    };
+    for (const [from, to] of Object.entries(moved)) {
+      const resp = await page.request.get(from, { maxRedirects: 0 });
+      expect(resp.status(), from).toBe(301);
+      expect(new URL(resp.headers().location).pathname, from).toBe(to);
+    }
+
+    // A form sent to an old address (from a page opened before the move) still works there.
+    await loginAs(page, 'testuser@example.com');
+    const resp = await page.request.post('/photosynthesis/portfolios/edit/pwt01/', { form: { submit: 'Save Changes' }, maxRedirects: 0 });
+    // It reached the edit page, which (with no token) asks for the change again.
+    expect(resp.status()).toBe(200);
+    expect(await resp.text()).toContain('This page was out of date');
+  });
+
+  test('/portfolios/organizations/ lists organizations with public portfolios', async ({ page }) => {
+    await page.goto('/portfolios/organizations/');
     await expect(page.locator('text=Test Organization')).toBeVisible({ timeout: 10000 });
   });
 });

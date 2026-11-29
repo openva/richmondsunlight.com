@@ -5,7 +5,7 @@
 #
 # PURPOSE
 # Stops portfolio email, from the link at the bottom of each message
-# (/photosynthesis/unsubscribe/{unsub_hash}/). Following the link asks; the button (a POST) stops
+# (/portfolios/unsubscribe/{unsub_hash}/). Following the link asks; the button (a POST) stops
 # it. Mail programs' one-click unsubscribing (the message's List-Unsubscribe-Post header) is a POST
 # to the same address, so it stops it at once. Email can be turned back on in preferences.
 #
@@ -24,7 +24,7 @@ $database = new Database();
 $database->connect_mysqli();
 
 # PAGE METADATA
-$page_title = 'Photosynthesis » Unsubscribe';
+$page_title = 'Portfolios » Unsubscribe';
 $site_section = 'photosynthesis';
 
 # The link's hash is the user's dashboard_user_data.unsub_hash. Nothing else is needed to stop
@@ -35,7 +35,7 @@ $subscribed = PortfolioDigest::subscribed($hash);
 if ($subscribed === null) {
     http_response_code(404);
     $page_body = '<p>Sorry, but that unsubscribe link doesn’t work. To stop getting email about your
-        portfolios, <a href="/photosynthesis/preferences/">change your preferences</a>.</p>';
+        portfolios, <a href="/portfolios/preferences/">change your preferences</a>.</p>';
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $user_id = PortfolioDigest::unsubscribe($hash);
 
@@ -48,14 +48,15 @@ if ($subscribed === null) {
 
     $page_body = '<div id="messages" class="updated">You won’t get any more email about your portfolios.</div>
         <p>If you change your mind, you can turn it back on in
-        <a href="/photosynthesis/preferences/">your preferences</a>.</p>';
+        <a href="/portfolios/preferences/">your preferences</a>.</p>';
 } elseif ($subscribed === false) {
     $page_body = '<p>You’re already unsubscribed: you don’t get email about your portfolios. You can
         turn it back on in <a href="/photosynthesis/preferences/">your preferences</a>.</p>';
+        turn it back on in <a href="/portfolios/preferences/">your preferences</a>.</p>';
 } else {
-    $page_body = '<form method="post" action="/photosynthesis/unsubscribe/' . htmlspecialchars($hash) . '/" id="unsubscribe">
+    $page_body = '<form method="post" action="/portfolios/unsubscribe/' . htmlspecialchars($hash) . '/" id="unsubscribe">
             <p>Stop sending you email about your portfolios? (You can turn it back on in
-            <a href="/photosynthesis/preferences/">your preferences</a>.)</p>
+            <a href="/portfolios/preferences/">your preferences</a>.)</p>
             <input type="submit" value="Stop sending me email" />
         </form>';
 }
