@@ -13,7 +13,6 @@
 # page to function.
 include_once $_SERVER['DOCUMENT_ROOT'] . '/includes/settings.inc.php';
 include_once $_SERVER['DOCUMENT_ROOT'] . '/includes/functions.inc.php';
-include_once $_SERVER['DOCUMENT_ROOT'] . '/includes/photosynthesis.inc.php';
 
 # LOCALIZE VARIABLES
 $hash = urldecode($_REQUEST['hash'] ?? '');
@@ -90,8 +89,8 @@ while ($bill = mysqli_fetch_array($result)) {
 
 $rss = Rss::feed(
     $portfolio['name'],
-    'https://www.richmondsunlight.com/photosynthesis/' . $hash . '/',
-    'https://www.richmondsunlight.com/photosynthesis/rss/portfolio/' . $hash . '/',
+    'https://www.richmondsunlight.com/portfolios/' . $hash . '/',
+    'https://www.richmondsunlight.com/portfolios/' . $hash . '/rss/',
     'Bills you’re tracking in the “' . $portfolio['name'] . '” portfolio.',
     $rss_content,
     $latest

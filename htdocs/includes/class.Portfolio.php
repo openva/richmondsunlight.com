@@ -43,11 +43,17 @@ class Portfolio
     ];
 
     /**
-     * A smart portfolio's criteria, as dashboard_watch_lists stores them: a tag, a patron (a
-     * people.id, as bills.chief_patron_id is, so it follows them from term to term), and a
-     * committee (a full committee's ID). A bill has to match all that are set.
+     * A smart portfolio's criteria: tags (dashboard_watch_list_tags), a patron (a people.id, as
+     * bills.chief_patron_id is, so it follows them from term to term), and a committee (a full
+     * committee's ID), the last two in dashboard_watch_lists. A bill has to match all that are
+     * set, and have every tag.
      */
-    const CRITERIA = ['tag', 'patron_id', 'committee_id'];
+    const CRITERIA = ['tags', 'patron_id', 'committee_id'];
+
+    /**
+     * How many tags a smart portfolio can have.
+     */
+    const MAX_TAGS = 5;
 
     /**
      * The referrals of the current session's bills to each committee (see referrals()).
@@ -88,10 +94,8 @@ class Portfolio
      */
     public static function for_user(int $user_id, bool $normal_only = false): array
     {
-        $sql = 'SELECT p.id, p.hash, p.name, p.notes, p.notify, p.public, p.watch_list_id,
-                w.' . implode(', w.', self::CRITERIA) . '
+        $sql = 'SELECT p.id, p.hash, p.name, p.notes, p.notify, p.public, p.watch_list_id
                 FROM dashboard_portfolios p
-                LEFT JOIN dashboard_watch_lists w ON w.id = p.watch_list_id AND w.user_id = p.user_id
                 WHERE p.user_id = ?' . ($normal_only ? ' AND p.watch_list_id IS NULL' : '') . '
                 ORDER BY p.name ASC, p.id ASC';
         $result = mysqli_execute_query($GLOBALS['db'], $sql, [$user_id]);
@@ -100,12 +104,13 @@ class Portfolio
         }
         $portfolios = [];
         while ($row = mysqli_fetch_assoc($result)) {
-            $criteria = array_intersect_key($row, array_flip(self::CRITERIA));
-            $portfolio = self::typed(array_diff_key($row, $criteria));
+            $portfolios[] = self::typed($row);
+        }
+        $criteria = self::criteria_for(array_filter(array_column($portfolios, 'watch_list_id')), $user_id);
+        foreach ($portfolios as &$portfolio) {
             if ($portfolio['type'] == 'smart') {
-                $portfolio['criteria'] = $criteria;
+                $portfolio['criteria'] = $criteria[$portfolio['watch_list_id']] ?? self::no_criteria();
             }
-            $portfolios[] = $portfolio;
         }
         return $portfolios;
     }
@@ -154,8 +159,9 @@ class Portfolio
     public static function describe(array $criteria): string
     {
         $parts = [];
-        if (!empty($criteria['tag'])) {
-            $parts[] = 'tagged <em>' . self::text($criteria['tag']) . '</em>';
+        $tags = array_map(fn($tag) => '<em>' . self::text($tag) . '</em>', $criteria['tags'] ?? []);
+        if (count($tags) > 0) {
+            $parts[] = 'tagged ' . self::and_list($tags);
         }
         if (!empty($criteria['patron_id'])) {
             $result = mysqli_execute_query(
@@ -178,6 +184,18 @@ class Portfolio
                 : 'in a committee that no longer exists';
         }
         return count($parts) > 0 ? 'Bills ' . implode(', ', $parts) : 'Bills matching nothing yet';
+    }
+
+    /**
+     * Words joined as a list: "a," "a and b," "a, b, and c."
+     */
+    private static function and_list(array $words): string
+    {
+        if (count($words) <= 2) {
+            return implode(' and ', $words);
+        }
+        $last = array_pop($words);
+        return implode(', ', $words) . ', and ' . $last;
     }
 
     /**
@@ -294,7 +312,7 @@ class Portfolio
         }
         $html = '';
         foreach ($portfolios as $portfolio) {
-            $html .= '<h6><a href="/photosynthesis/#' . self::text($portfolio['hash']) . '">'
+            $html .= '<h6><a href="/portfolios/#' . self::text($portfolio['hash']) . '">'
                 . self::text(stripslashes_nullsafe($portfolio['name'])) . '</a>'
                 . ($portfolio['public'] == 'y' ? '' : ' <span class="private">(private)</span>') . '</h6>';
             if ($portfolio['count'] == 0) {
@@ -309,11 +327,11 @@ class Portfolio
             }
             if ($portfolio['count'] > count($portfolio['bills'])) {
                 $more = $portfolio['count'] - count($portfolio['bills']);
-                $html .= '<p class="more"><a href="/photosynthesis/#' . self::text($portfolio['hash']) . '">and '
+                $html .= '<p class="more"><a href="/portfolios/#' . self::text($portfolio['hash']) . '">and '
                     . $more . ' more</a></p>';
             }
         }
-        return $html . '<p><a href="/photosynthesis/">View your portfolios »</a></p>';
+        return $html . '<p><a href="/portfolios/">View your portfolios »</a></p>';
     }
 
     /**
@@ -336,12 +354,8 @@ class Portfolio
         $portfolio = self::typed($portfolio);
 
         if ($portfolio['type'] == 'smart') {
-            $sql = 'SELECT ' . implode(', ', self::CRITERIA) . '
-                    FROM dashboard_watch_lists
-                    WHERE id = ? AND user_id = ?';
-            $result = mysqli_execute_query($GLOBALS['db'], $sql, [$portfolio['watch_list_id'], $user_id]);
-            $criteria = $result ? mysqli_fetch_assoc($result) : null;
-            $portfolio['criteria'] = $criteria ?: array_fill_keys(self::CRITERIA, null);
+            $criteria = self::criteria_for([$portfolio['watch_list_id']], $user_id);
+            $portfolio['criteria'] = $criteria[$portfolio['watch_list_id']] ?? self::no_criteria();
         }
         return $portfolio;
     }
@@ -358,12 +372,10 @@ class Portfolio
             return null;
         }
         $sql = 'SELECT p.id, p.user_id, p.hash, p.name, p.notes, p.public, p.watch_list_id,
-                users.name AS user_name, users.url, d.organization,
-                w.' . implode(', w.', self::CRITERIA) . '
+                users.name AS user_name, users.url, d.organization
                 FROM dashboard_portfolios p
                 JOIN users ON users.id = p.user_id
                 LEFT JOIN dashboard_user_data d ON d.user_id = p.user_id
-                LEFT JOIN dashboard_watch_lists w ON w.id = p.watch_list_id AND w.user_id = p.user_id
                 WHERE p.hash = ? AND p.public = "y"';
         $result = mysqli_execute_query($GLOBALS['db'], $sql, [$hash]);
         $row = $result ? mysqli_fetch_assoc($result) : null;
@@ -371,8 +383,7 @@ class Portfolio
             return null;
         }
         $row = array_map('stripslashes_nullsafe', $row);
-        $criteria = array_intersect_key($row, array_flip(self::CRITERIA));
-        $portfolio = self::typed(array_diff_key($row, $criteria, array_flip(['user_name', 'organization', 'url'])));
+        $portfolio = self::typed(array_diff_key($row, array_flip(['user_name', 'organization', 'url'])));
         $portfolio['user_id'] = (int) $portfolio['user_id'];
         $portfolio['owner'] = self::public_name($row['user_name'], $row['organization']);
         $portfolio['person'] = self::public_name($row['user_name']);
@@ -380,9 +391,91 @@ class Portfolio
         // The owner's link, only if it's to a web page.
         $portfolio['url'] = preg_match('#^https?://#i', (string) $row['url']) ? $row['url'] : null;
         if ($portfolio['type'] == 'smart') {
-            $portfolio['criteria'] = $criteria;
+            $criteria = self::criteria_for([$portfolio['watch_list_id']], $portfolio['user_id']);
+            $portfolio['criteria'] = $criteria[$portfolio['watch_list_id']] ?? self::no_criteria();
         }
         return $portfolio;
+    }
+
+    /**
+     * Smart portfolios' criteria, by watch list ID: tags (in the order they were added),
+     * patron_id, and committee_id. Only the user's own watch lists are found.
+     *
+     * @param int[] $watch_list_ids
+     * @return array<int, array>
+     */
+    private static function criteria_for(array $watch_list_ids, int $user_id): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $watch_list_ids)));
+        if (count($ids) == 0) {
+            return [];
+        }
+        $in = implode(', ', array_fill(0, count($ids), '?'));
+        $criteria = [];
+        $result = mysqli_execute_query(
+            $GLOBALS['db'],
+            'SELECT id, patron_id, committee_id FROM dashboard_watch_lists WHERE user_id = ? AND id IN (' . $in . ')',
+            [$user_id, ...$ids]
+        );
+        while ($result && ($row = mysqli_fetch_assoc($result))) {
+            $criteria[(int) $row['id']] = [
+                'tags' => [],
+                'patron_id' => $row['patron_id'] === null ? null : (int) $row['patron_id'],
+                'committee_id' => $row['committee_id'] === null ? null : (int) $row['committee_id'],
+            ];
+        }
+        $result = mysqli_execute_query(
+            $GLOBALS['db'],
+            'SELECT watch_list_id, tag FROM dashboard_watch_list_tags WHERE watch_list_id IN (' . $in . ') ORDER BY id',
+            $ids
+        );
+        while ($result && ($row = mysqli_fetch_assoc($result))) {
+            if (isset($criteria[(int) $row['watch_list_id']])) {
+                $criteria[(int) $row['watch_list_id']]['tags'][] = $row['tag'];
+            }
+        }
+        return $criteria;
+    }
+
+    /**
+     * Criteria with nothing set.
+     */
+    private static function no_criteria(): array
+    {
+        return ['tags' => [], 'patron_id' => null, 'committee_id' => null];
+    }
+
+    /**
+     * Whether any criterion is set (a smart portfolio needs at least one).
+     */
+    public static function has_criteria(?array $criteria): bool
+    {
+        return $criteria !== null
+            && (!empty($criteria['tags']) || !empty($criteria['patron_id']) || !empty($criteria['committee_id']));
+    }
+
+    /**
+     * Save a watch list's criteria: its patron and committee, and its tags (replacing any it had).
+     */
+    private static function save_criteria(int $watch_list_id, int $user_id, array $criteria): bool
+    {
+        $saved = mysqli_execute_query(
+            $GLOBALS['db'],
+            'UPDATE dashboard_watch_lists SET patron_id = ?, committee_id = ? WHERE id = ? AND user_id = ?',
+            [$criteria['patron_id'] ?? null, $criteria['committee_id'] ?? null, $watch_list_id, $user_id]
+        );
+        if (!$saved) {
+            return false;
+        }
+        mysqli_execute_query($GLOBALS['db'], 'DELETE FROM dashboard_watch_list_tags WHERE watch_list_id = ?', [$watch_list_id]);
+        foreach ($criteria['tags'] ?? [] as $tag) {
+            mysqli_execute_query(
+                $GLOBALS['db'],
+                'INSERT IGNORE INTO dashboard_watch_list_tags SET watch_list_id = ?, tag = ?',
+                [$watch_list_id, $tag]
+            );
+        }
+        return true;
     }
 
     /**
@@ -413,20 +506,20 @@ class Portfolio
             'owner' => $portfolio['owner'],
             'organization' => $portfolio['organization'],
             'url' => $portfolio['url'],
-            'page' => 'https://www.richmondsunlight.com/photosynthesis/' . $portfolio['hash'] . '/',
+            'page' => 'https://www.richmondsunlight.com/portfolios/' . $portfolio['hash'] . '/',
             'bills' => self::bills_for_api($portfolio['id']),
         ];
     }
 
     /**
-     * A smart portfolio's criteria, as the API gives them: the tag; the patron's shortname and
+     * A smart portfolio's criteria, as the API gives them: the tags; the patron's shortname and
      * name; the committee's shortname, chamber, and name; and all of them in words. Those not set
      * (or a patron or committee that's gone) are null.
      */
     private static function criteria_for_api(array $criteria): array
     {
         $api = [
-            'tag' => empty($criteria['tag']) ? null : $criteria['tag'],
+            'tags' => array_values($criteria['tags'] ?? []),
             'patron' => null,
             'committee' => null,
             'description' => self::plain_text(self::describe($criteria)),
@@ -532,21 +625,27 @@ class Portfolio
     }
 
     /**
-     * A smart portfolio's criteria from a form. Patrons and committees are named by their IDs.
-     * Criteria that weren't given are null.
+     * A smart portfolio's criteria from a form: tags (from tags[], or a single tag), and a patron
+     * and a committee, named by their IDs. Tags are lowercase, at most 30 characters, each once,
+     * and at most MAX_TAGS of them. A patron or committee that wasn't given is null.
      */
     public static function criteria(array $form): array
     {
-        $criteria = [];
-        foreach (self::CRITERIA as $field) {
-            $value = isset($form[$field]) && is_string($form[$field]) ? trim($form[$field]) : '';
-            if (in_array($field, ['patron_id', 'committee_id'])) {
-                $criteria[$field] = ctype_digit($value) && $value !== '0' ? (int) $value : null;
-            } else {
-                // Tags are lowercase, and at most 30 characters.
-                $value = mb_substr(mb_strtolower(preg_replace('/\s+/', ' ', $value)), 0, 30);
-                $criteria[$field] = $value === '' ? null : $value;
+        $given = isset($form['tags']) && is_array($form['tags']) ? $form['tags'] : [];
+        if (isset($form['tag'])) {
+            $given[] = $form['tag'];
+        }
+        $tags = [];
+        foreach ($given as $tag) {
+            $tag = is_string($tag) ? mb_substr(mb_strtolower(trim(preg_replace('/\s+/', ' ', $tag))), 0, 30) : '';
+            if ($tag !== '' && !in_array($tag, $tags, true)) {
+                $tags[] = $tag;
             }
+        }
+        $criteria = ['tags' => array_slice($tags, 0, self::MAX_TAGS)];
+        foreach (['patron_id', 'committee_id'] as $field) {
+            $value = isset($form[$field]) && is_string($form[$field]) ? trim($form[$field]) : '';
+            $criteria[$field] = ctype_digit($value) && $value !== '0' ? (int) $value : null;
         }
         return $criteria;
     }
@@ -565,19 +664,21 @@ class Portfolio
         if (($fields['name'] ?? '') === '') {
             return null;
         }
-        if ($criteria !== null && count(array_filter($criteria, fn($value) => $value !== null)) == 0) {
+        if ($criteria !== null && !self::has_criteria($criteria)) {
             return null;
         }
 
         $watch_list_id = null;
         if ($criteria !== null) {
-            $criteria = array_intersect_key($criteria, array_flip(self::CRITERIA));
-            $sql = 'INSERT INTO dashboard_watch_lists
-                    SET ' . implode(' = ?, ', array_keys($criteria)) . ' = ?, user_id = ?, date_created = NOW()';
-            if (!mysqli_execute_query($GLOBALS['db'], $sql, [...array_values($criteria), $user_id])) {
+            $sql = 'INSERT INTO dashboard_watch_lists SET user_id = ?, date_created = NOW()';
+            if (!mysqli_execute_query($GLOBALS['db'], $sql, [$user_id])) {
                 return null;
             }
-            $watch_list_id = mysqli_insert_id($GLOBALS['db']);
+            $watch_list_id = (int) mysqli_insert_id($GLOBALS['db']);
+            if (!self::save_criteria($watch_list_id, $user_id, $criteria)) {
+                mysqli_execute_query($GLOBALS['db'], 'DELETE FROM dashboard_watch_lists WHERE id = ? AND user_id = ?', [$watch_list_id, $user_id]);
+                return null;
+            }
         }
 
         $sql = 'INSERT INTO dashboard_portfolios
@@ -650,11 +751,8 @@ class Portfolio
         if (array_key_exists('notes', $fields) && $fields['notes'] === '') {
             $fields['notes'] = null;
         }
-        if ($criteria !== null && $portfolio['type'] == 'smart') {
-            $criteria = array_intersect_key($criteria, array_flip(self::CRITERIA));
-            if (count(array_filter($criteria, fn($value) => $value !== null)) == 0) {
-                return null;
-            }
+        if ($criteria !== null && $portfolio['type'] == 'smart' && !self::has_criteria($criteria)) {
+            return null;
         }
 
         if (count($fields) > 0) {
@@ -669,18 +767,12 @@ class Portfolio
         // Changing a smart portfolio's criteria fills it again, and takes out the bills that no
         // longer match (except those with notes).
         if ($criteria !== null && $portfolio['type'] == 'smart') {
-            $changed = false;
-            foreach ($criteria as $field => $value) {
-                if ((string) ($portfolio['criteria'][$field] ?? '') !== (string) $value) {
-                    $changed = true;
-                }
-            }
+            $saved = $portfolio['criteria'];
+            $changed = (string) ($saved['patron_id'] ?? '') !== (string) ($criteria['patron_id'] ?? '')
+                || (string) ($saved['committee_id'] ?? '') !== (string) ($criteria['committee_id'] ?? '')
+                || self::sorted($saved['tags'] ?? []) !== self::sorted($criteria['tags'] ?? []);
             if ($changed) {
-                $sql = 'UPDATE dashboard_watch_lists
-                        SET ' . implode(' = ?, ', array_keys($criteria)) . ' = ?
-                        WHERE id = ? AND user_id = ?';
-                $params = [...array_values($criteria), $portfolio['watch_list_id'], $user_id];
-                if (!mysqli_execute_query($GLOBALS['db'], $sql, $params)) {
+                if (!self::save_criteria($portfolio['watch_list_id'], $user_id, $criteria)) {
                     return null;
                 }
                 self::populate($portfolio['id'], true);
@@ -688,6 +780,15 @@ class Portfolio
         }
 
         return self::find($hash, $user_id);
+    }
+
+    /**
+     * Tags, sorted, to compare two lists of them.
+     */
+    private static function sorted(array $tags): array
+    {
+        sort($tags);
+        return $tags;
     }
 
     /**
@@ -705,9 +806,10 @@ class Portfolio
         $sql = ['bills.session_id = ?'];
         $params = [SESSION_ID];
         $any = false;
-        if (!empty($criteria['tag'])) {
+        // Every tag.
+        foreach ($criteria['tags'] ?? [] as $tag) {
             $sql[] = 'EXISTS (SELECT 1 FROM tags WHERE tags.bill_id = bills.id AND tags.tag = ?)';
-            $params[] = (string) $criteria['tag'];
+            $params[] = (string) $tag;
             $any = true;
         }
         if (!empty($criteria['patron_id'])) {
@@ -784,16 +886,14 @@ class Portfolio
      */
     public static function populate(int $portfolio_id, bool $prune = false): ?array
     {
-        $sql = 'SELECT p.id, p.user_id, ' . implode(', ', array_map(fn($field) => 'w.' . $field, self::CRITERIA)) . '
-                FROM dashboard_portfolios p
-                JOIN dashboard_watch_lists w ON w.id = p.watch_list_id
-                WHERE p.id = ?';
+        $sql = 'SELECT id, user_id, watch_list_id FROM dashboard_portfolios WHERE id = ? AND watch_list_id IS NOT NULL';
         $result = mysqli_execute_query($GLOBALS['db'], $sql, [$portfolio_id]);
         $portfolio = $result ? mysqli_fetch_assoc($result) : null;
-        if (!$portfolio) {
+        $criteria = $portfolio ? self::criteria_for([(int) $portfolio['watch_list_id']], (int) $portfolio['user_id']) : [];
+        if (!isset($criteria[(int) ($portfolio['watch_list_id'] ?? 0)])) {
             return null;
         }
-        $matching = self::matching($portfolio);
+        $matching = self::matching($criteria[(int) $portfolio['watch_list_id']]);
         if ($matching === null) {
             return ['added' => 0, 'removed' => 0];
         }

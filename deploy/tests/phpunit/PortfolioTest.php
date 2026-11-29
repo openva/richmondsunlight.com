@@ -85,14 +85,50 @@ class PortfolioTest extends TestCase
     {
         $criteria = Portfolio::criteria(['tag' => ' Education ', 'status' => 'introduced', 'patron_id' => '12x']);
         // Tags are lowercase; only a tag, a patron, and a committee are criteria.
-        $this->assertSame(['tag' => 'education', 'patron_id' => null, 'committee_id' => null], $criteria);
+        $this->assertSame(['tags' => ['education'], 'patron_id' => null, 'committee_id' => null], $criteria);
 
         $portfolio = $this->make(self::USER, ['name' => 'Education'], $criteria);
         $this->assertSame('smart', $portfolio['type']);
-        $this->assertSame('education', $portfolio['criteria']['tag']);
+        $this->assertSame(['education'], $portfolio['criteria']['tags']);
 
         // Not without a criterion.
         $this->assertNull(Portfolio::create(self::USER, ['name' => 'Nothing'], Portfolio::criteria([])));
+    }
+
+    public function testASmartPortfolioCanHaveSeveralTags(): void
+    {
+        // From the form's boxes, and a single tag: lowercase, each once, the empty ones left out,
+        // and no more than MAX_TAGS.
+        $criteria = Portfolio::criteria(['tags' => ['Education', '', ' High  School ', 'education', ['x']], 'tag' => 'civics']);
+        $this->assertSame(['education', 'high school', 'civics'], $criteria['tags']);
+        $many = Portfolio::criteria(['tags' => ['a', 'b', 'c', 'd', 'e', 'f', 'g']]);
+        $this->assertCount(Portfolio::MAX_TAGS, $many['tags']);
+        $this->assertFalse(Portfolio::has_criteria(Portfolio::criteria(['tags' => ['', ' ']])));
+
+        // A bill must have every tag.
+        $portfolio = $this->make(self::USER, ['name' => 'Both'], Portfolio::criteria(['tags' => ['education', 'high school']]));
+        $this->assertSame(['education', 'high school'], $portfolio['criteria']['tags']);
+        $expected = $this->numbers(
+            'id IN (SELECT bill_id FROM tags WHERE tag = ?) AND id IN (SELECT bill_id FROM tags WHERE tag = ?)',
+            ['education', 'high school']
+        );
+        $this->assertContains('hb41', $expected);
+        $this->assertLessThan(count($this->numbers('id IN (SELECT bill_id FROM tags WHERE tag = ?)', ['education'])), count($expected));
+        $this->assertSame($expected, array_keys($this->bills_in($portfolio['id'])));
+
+        // Taking a tag away gathers the rest; the order they're in isn't a change.
+        $same = Portfolio::update($portfolio['hash'], self::USER, ['name' => 'Both'], Portfolio::criteria(['tags' => ['high school', 'education']]));
+        $this->assertSame(['education', 'high school'], $same['criteria']['tags']);
+        $one = Portfolio::update($portfolio['hash'], self::USER, ['name' => 'One'], Portfolio::criteria(['tags' => ['education']]));
+        $this->assertSame(['education'], $one['criteria']['tags']);
+        $this->assertSame(
+            $this->numbers('id IN (SELECT bill_id FROM tags WHERE tag = ?)', ['education']),
+            array_keys($this->bills_in($portfolio['id']))
+        );
+
+        // Its tags go with it.
+        Portfolio::delete($portfolio['hash'], self::USER);
+        $this->assertSame(0, $this->rows('SELECT COUNT(*) FROM dashboard_watch_list_tags WHERE watch_list_id = ?', [$portfolio['watch_list_id']]));
     }
 
     public function testListsAUsersPortfolios(): void
@@ -176,7 +212,7 @@ class PortfolioTest extends TestCase
         $this->assertNull(Portfolio::update($smart['hash'], self::OTHER_USER, ['name' => 'Smart'], Portfolio::criteria(['tag' => 'taxes'])));
 
         $updated = Portfolio::update($smart['hash'], self::USER, ['name' => 'Smart'], Portfolio::criteria(['tag' => 'taxes']));
-        $this->assertSame('taxes', $updated['criteria']['tag']);
+        $this->assertSame(['taxes'], $updated['criteria']['tags']);
 
         // A smart portfolio needs a criterion.
         $this->assertNull(Portfolio::update($smart['hash'], self::USER, ['name' => 'Smart'], Portfolio::criteria([])));
@@ -282,10 +318,12 @@ class PortfolioTest extends TestCase
 
     public function testDescribesASmartPortfoliosCriteria(): void
     {
-        $this->assertSame('Bills tagged <em>education</em>', Portfolio::describe(['tag' => 'education']));
+        $this->assertSame('Bills tagged <em>education</em>', Portfolio::describe(['tags' => ['education']]));
+        $this->assertSame('Bills tagged <em>a</em> and <em>b</em>', Portfolio::describe(['tags' => ['a', 'b']]));
+        $this->assertSame('Bills tagged <em>a</em>, <em>b</em>, and <em>c</em>', Portfolio::describe(['tags' => ['a', 'b', 'c']]));
         $this->assertSame(
             'Bills tagged <em>&lt;b&gt;</em>, patroned by Green, Chad',
-            Portfolio::describe(['tag' => '<b>', 'patron_id' => 506])
+            Portfolio::describe(['tags' => ['<b>'], 'patron_id' => 506])
         );
         $committee = mysqli_fetch_assoc(mysqli_query($GLOBALS['db'], 'SELECT id, name, chamber FROM committees WHERE parent_id IS NULL LIMIT 1'));
         if ($committee) {
@@ -320,7 +358,7 @@ class PortfolioTest extends TestCase
         $this->assertSame('normal', $record['type']);
         $this->assertNull($record['criteria']);
         $this->assertSame('Test Organization', $record['owner']);
-        $this->assertSame('https://www.richmondsunlight.com/photosynthesis/pwtp1/', $record['page']);
+        $this->assertSame('https://www.richmondsunlight.com/portfolios/pwtp1/', $record['page']);
         $bills = array_column($record['bills'], null, 'number');
         $this->assertArrayHasKey('hb2049', $bills);
         $this->assertSame('https://www.richmondsunlight.com/bill/' . SESSION_YEAR . '/hb2049/', $bills['hb2049']['url']);
@@ -343,7 +381,7 @@ class PortfolioTest extends TestCase
         $record = Portfolio::record_for_api($portfolio['hash']);
         $this->assertSame('smart', $record['type']);
         $this->assertSame('Mostly & civics', $record['notes']);
-        $this->assertSame('education', $record['criteria']['tag']);
+        $this->assertSame(['education'], $record['criteria']['tags']);
         $this->assertSame(['shortname' => 'wcgreen', 'name' => 'Green, Chad'], $record['criteria']['patron']);
         $this->assertSame($committee, $record['criteria']['committee']);
         $this->assertSame(

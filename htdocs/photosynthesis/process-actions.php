@@ -16,7 +16,6 @@
 # page to function.
 include_once '../includes/settings.inc.php';
 include_once '../includes/functions.inc.php';
-include_once '../includes/photosynthesis.inc.php';
 
 # DECLARATIVE FUNCTIONS
 # Run those functions that are necessary prior to loading this specific
@@ -50,7 +49,7 @@ function finish($success, $status = 200, $data = [])
     if (!$success && isset($data['error'])) {
         $_SESSION['photosynthesis_error'] = $data['error'];
     }
-    $back = '/photosynthesis/';
+    $back = '/portfolios/';
     $referer = parse_url((string) ($_SERVER['HTTP_REFERER'] ?? ''));
     if (
         isset($referer['path']) && str_starts_with($referer['path'], '/')

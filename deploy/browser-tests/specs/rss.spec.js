@@ -8,7 +8,7 @@ const feeds = [
   '/rss/tag/education/',
   '/rss/legislator/wcgreen/',
   '/rss/comments/',
-  '/photosynthesis/rss/portfolio/pwt01/',
+  '/portfolios/pwt01/rss/',
   '/rss/days/',
 ];
 

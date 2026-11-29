@@ -25,7 +25,7 @@ const pages = [
   '/statistics/',
   '/places/',
   '/places/richmond/',
-  '/photosynthesis/',
+  '/portfolios/',
   '/account/register/',
   '/account/login/',
   '/about/',

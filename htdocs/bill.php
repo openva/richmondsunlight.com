@@ -201,7 +201,7 @@ if ($bill['session_id'] == SESSION_ID) {
                 $hidden = $record['excluded'];
                 $smart .= '
             <p class="track-smart" data-record="' . $hash . '-' . $record['record_id'] . '">'
-                    . ($hidden ? 'Hidden from ' : 'In ') . '<a href="/photosynthesis/#' . $hash . '"><em>' . $name . '</em></a> ('
+                    . ($hidden ? 'Hidden from ' : 'In ') . '<a href="/portfolios/#' . $hash . '"><em>' . $name . '</em></a> ('
                     . lcfirst(Portfolio::describe($portfolio['criteria'] ?? [])) . ').
                 <button type="button" class="track-smart-toggle" data-action="' . ($hidden ? 'show-bill' : 'hide-bill') . '">'
                     . ($hidden ? 'Show it again' : 'Hide it from this portfolio') . '</button></p>';
@@ -219,7 +219,7 @@ if ($bill['session_id'] == SESSION_ID) {
             <ul class="track-portfolios">' . $checkboxes . '
             </ul>' . $smart . '
             <p class="track-message" aria-live="polite"></p>
-            <p><a href="/photosynthesis/">Your portfolios »</a></p>
+            <p><a href="/portfolios/">Your portfolios »</a></p>
         </div>';
 
         $html_head .= '<script>
@@ -280,7 +280,7 @@ $(document).ready(function() {
     $ps_portfolios = null;
     if (count($trackers) > 0) {
         $links = array_map(
-            fn($tracker) => '<a href="/photosynthesis/' . Portfolio::text($tracker['hash']) . '/">'
+            fn($tracker) => '<a href="/portfolios/' . Portfolio::text($tracker['hash']) . '/">'
                 . Portfolio::text($tracker['name']) . '</a>',
             $trackers
         );
@@ -297,7 +297,7 @@ $(document).ready(function() {
     if ($ps_status !== null || $ps_portfolios !== null) {
         $page_sidebar .= '
 		<div class="box">
-			<h3>Photosynthesis</h3>' . ($ps_portfolios ?? '') . ($ps_status ?? '') . '
+			<h3>Portfolios</h3>' . ($ps_portfolios ?? '') . ($ps_status ?? '') . '
 		</div>';
     }
 }
@@ -1378,7 +1378,7 @@ if (isset($comments) && is_array($comments)) {
         // If this is a Photosynthesis comment, rather than a comment directly on the bill.
         if (isset($comment['type']) && ($comment['type'] == 'photosynthesis')) {
             $page_body .= '
-			<a href="/photosynthesis/' . Portfolio::text($comment['hash']) . '/"><cite>' . Portfolio::text($comment['name']) . '</cite><strong>, tracking this bill in Photosynthesis</a>, notes</strong>:<br />';
+			<a href="/portfolios/' . Portfolio::text($comment['hash']) . '/"><cite>' . Portfolio::text($comment['name']) . '</cite><strong>, tracking this bill in a portfolio</a>, notes</strong>:<br />';
         }
 
         // Otherwise, credit it as a comment.

@@ -189,8 +189,8 @@ class PortfolioDigest
      */
     public static function render(array $recipient, array $digest): array
     {
-        $unsubscribe = self::BASE_URL . '/photosynthesis/unsubscribe/' . $recipient['unsub_hash'] . '/';
-        $portfolios_url = self::BASE_URL . '/photosynthesis/';
+        $unsubscribe = self::BASE_URL . '/portfolios/unsubscribe/' . $recipient['unsub_hash'] . '/';
+        $portfolios_url = self::BASE_URL . '/portfolios/';
 
         if ($digest['bills'] == 1) {
             $subject = 'News on ' . strtoupper($digest['portfolios'][0]['bills'][0]['number']);

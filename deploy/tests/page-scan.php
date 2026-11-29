@@ -130,7 +130,7 @@ $pages =
         'http_status' => '404',
     ],
     [
-        'url' => '/photosynthesis/portfolios/',
+        'url' => '/portfolios/organizations/',
         'http_status' => '200',
         'string' => '',
     ],

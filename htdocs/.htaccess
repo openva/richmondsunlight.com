@@ -215,22 +215,38 @@ RewriteRule ^schedule$ /schedule/ [R]
 RewriteRule ^video$ /video/ [R]
 php_value error_reporting 7
 
-# Photosynthesis
-RewriteRule ^photosynthesis/delete/([a-z0-9]{5})-([0-9]+)?/?$ /photosynthesis/process-actions.php?delete-bill=$1-$2 [QSA]
-RewriteRule ^photosynthesis/add/([A-Za-z0-9]+)?/?$ /photosynthesis/process-actions.php?add-bill=$1 [QSA]
-RewriteRule ^photosynthesis/edit/([a-z0-9]{5})-([0-9]+)?/?$ /photosynthesis/edit-bill.php?hash=$1&bill=$2 [QSA]
-RewriteRule ^photosynthesis/portfolios?/?$ /photosynthesis/list-portfolios.php [QSA]
-RewriteRule ^photosynthesis/portfolios/([a-z0-9]{5})?/?$ /photosynthesis/portfolio.php?hash=$1 [QSA]
-RewriteRule ^photosynthesis/portfolios/add/([A-Za-z0-9]+)?/?$ /photosynthesis/process-actions.php?add-portfolio=$1 [QSA]
-RewriteRule ^photosynthesis/portfolios/delete/([a-z0-9]{5})?/?$ /photosynthesis/process-actions.php?delete-portfolio=$1 [QSA]
-RewriteRule ^photosynthesis/portfolios/edit/([a-z0-9]{5})?/?$ /photosynthesis/edit-portfolio.php?hash=$1 [QSA]
-RewriteRule ^photosynthesis/notes/([a-z0-9]{5})-([0-9]+)?/?$ /photosynthesis/bill-notes.php?hash=$1&id=$2 [QSA]
-RewriteRule ^photosynthesis/notes-ajax/([a-z0-9]{5})-([0-9]+)?/?$ /photosynthesis/ajax-bill-notes.php?hash=$1&id=$2 [QSA]
-RewriteRule ^photosynthesis/preferences?/?$ /photosynthesis/preferences.php [QSA]
-RewriteRule ^photosynthesis/([a-z0-9]{5})/$ /photosynthesis/public-portfolio.php?hash=$1 [QSA]
-RewriteRule ^photosynthesis/unsubscribe/([a-z0-9]{8})/$ /photosynthesis/unsubscribe.php?hash=$1 [QSA]
-RewriteRule ^photosynthesis/pro?/?$ pro.php [QSA]
-RewriteRule ^photosynthesis/rss/portfolio/([a-z0-9]{5})?/?$ /photosynthesis/rss/portfolio.php?hash=$1 [QSA]
+# Portfolios. (Their code is in photosynthesis/, Photosynthesis being their old name.)
+RewriteRule ^portfolios/?$ /photosynthesis/index.php [QSA,L]
+RewriteRule ^portfolios/organizations/?$ /photosynthesis/list-portfolios.php [QSA,L]
+RewriteRule ^portfolios/preferences/?$ /photosynthesis/preferences.php [QSA,L]
+RewriteRule ^portfolios/edit/([a-z0-9]{5})/?$ /photosynthesis/edit-portfolio.php?hash=$1 [QSA,L]
+RewriteRule ^portfolios/notes/([a-z0-9]{5})-([0-9]+)/?$ /photosynthesis/bill-notes.php?hash=$1&id=$2 [QSA,L]
+RewriteRule ^portfolios/unsubscribe/([a-z0-9]{8})/$ /photosynthesis/unsubscribe.php?hash=$1 [QSA,L]
+RewriteRule ^portfolios/([a-z0-9]{5})/$ /photosynthesis/public-portfolio.php?hash=$1 [QSA,L]
+RewriteRule ^portfolios/([a-z0-9]{5})/rss/$ /photosynthesis/rss/portfolio.php?hash=$1 [QSA,L]
+
+# Photosynthesis's old addresses go to the new ones. (Not a POST, whose form a redirect would lose:
+# that's handled at the old address, below.)
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteRule ^photosynthesis/?$ /portfolios/ [R=301,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteRule ^photosynthesis/portfolios/?$ /portfolios/organizations/ [R=301,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteRule ^photosynthesis/portfolios/edit/([a-z0-9]{5})/?$ /portfolios/edit/$1/ [R=301,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteRule ^photosynthesis/preferences/?$ /portfolios/preferences/ [R=301,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteRule ^photosynthesis/notes/([a-z0-9]{5})-([0-9]+)/?$ /portfolios/notes/$1-$2/ [R=301,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteRule ^photosynthesis/unsubscribe/([a-z0-9]{8})/$ /portfolios/unsubscribe/$1/ [R=301,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteRule ^photosynthesis/rss/portfolio/([a-z0-9]{5})/?$ /portfolios/$1/rss/ [R=301,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteRule ^photosynthesis/([a-z0-9]{5})/$ /portfolios/$1/ [R=301,L]
+RewriteRule ^photosynthesis/portfolios/edit/([a-z0-9]{5})/?$ /photosynthesis/edit-portfolio.php?hash=$1 [QSA,L]
+RewriteRule ^photosynthesis/preferences/?$ /photosynthesis/preferences.php [QSA,L]
+RewriteRule ^photosynthesis/notes/([a-z0-9]{5})-([0-9]+)/?$ /photosynthesis/bill-notes.php?hash=$1&id=$2 [QSA,L]
+RewriteRule ^photosynthesis/unsubscribe/([a-z0-9]{8})/$ /photosynthesis/unsubscribe.php?hash=$1 [QSA,L]
 
 # Block bandwidth abusers
 RewriteCond %{HTTP_USER_AGENT} BDBot/1.0 [NC,OR]

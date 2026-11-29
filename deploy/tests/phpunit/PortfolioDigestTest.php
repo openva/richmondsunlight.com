@@ -131,8 +131,8 @@ class PortfolioDigestTest extends TestCase
             $body = $message[$part];
             $this->assertStringContainsString('https://www.richmondsunlight.com/bill/2026/hb1/', $body);
             $this->assertStringContainsString('https://www.richmondsunlight.com/bill/2026/sb3/', $body);
-            $this->assertStringContainsString('https://www.richmondsunlight.com/photosynthesis/', $body);
-            $this->assertStringContainsString('https://www.richmondsunlight.com/photosynthesis/unsubscribe/abcd1234/', $body);
+            $this->assertStringContainsString('https://www.richmondsunlight.com/portfolios/', $body);
+            $this->assertStringContainsString('https://www.richmondsunlight.com/portfolios/unsubscribe/abcd1234/', $body);
             $this->assertStringContainsString('HB1', $body);
             $this->assertStringContainsString('SB3', $body);
             $this->assertStringContainsString('January 26', $body);
@@ -148,7 +148,7 @@ class PortfolioDigestTest extends TestCase
         $this->assertStringNotContainsString('<libraries>', $message['html']);
         $this->assertStringNotContainsString('<b>', $message['html']);
 
-        $this->assertSame('<https://www.richmondsunlight.com/photosynthesis/unsubscribe/abcd1234/>', $message['headers']['List-Unsubscribe']);
+        $this->assertSame('<https://www.richmondsunlight.com/portfolios/unsubscribe/abcd1234/>', $message['headers']['List-Unsubscribe']);
         $this->assertSame('List-Unsubscribe=One-Click', $message['headers']['List-Unsubscribe-Post']);
 
         // One bill is named in the subject.

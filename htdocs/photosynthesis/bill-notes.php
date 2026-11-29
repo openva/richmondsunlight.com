@@ -13,7 +13,6 @@
 # page to function.
 include_once '../includes/functions.inc.php';
 include_once '../includes/settings.inc.php';
-include_once '../includes/photosynthesis.inc.php';
 
 # DECLARATIVE FUNCTIONS
 # Run those functions that are necessary prior to loading this specific
@@ -22,7 +21,7 @@ $database = new Database();
 $database->connect_mysqli();
 
 # PAGE METADATA
-$page_title = 'Photosynthesis &raquo; Bill Notes';
+$page_title = 'Portfolios &raquo; Bill Notes';
 $site_section = 'photosynthesis';
 
 # ADDITIONAL HTML HEADERS
@@ -32,7 +31,7 @@ $html_head = '<link rel="stylesheet" href="/css/photosynthesis.css" type="text/c
 function notes_form($notes, $hash, $id)
 {
     $returned_data =
-    '<form method="post" action="/photosynthesis/notes/' . Portfolio::text($hash) . '-' . (int) $id . '/">
+    '<form method="post" action="/portfolios/notes/' . Portfolio::text($hash) . '-' . (int) $id . '/">
 		' . Csrf::field() . '
 		<textarea rows="10" cols="80" name="notes">' . Portfolio::text($notes['notes']) . '</textarea><br />
 		<small>(Limited HTML is OK: &lt;a&gt;, &lt;em&gt;, &lt;strong&gt;, &lt;blockquote&gt;,
@@ -57,7 +56,7 @@ $user_id = (int) $user['id'];
 $hash = (string) ($_GET['hash'] ?? '');
 $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 if ($id === false || Portfolio::find($hash, $user_id) === null) {
-    header('Location: /photosynthesis/');
+    header('Location: /portfolios/');
     exit;
 }
 
@@ -71,7 +70,7 @@ if (isset($_POST['submit'])) {
     } else {
         # Photosynthesis notes are among a bill's comments.
         Portfolio::expire_bills([$bill_id]);
-        header('Location: /photosynthesis/#' . $hash);
+        header('Location: /portfolios/#' . $hash);
         exit();
     }
 }
@@ -86,7 +85,7 @@ $sql = 'SELECT dashboard_bills.id, dashboard_bills.notes, bills.number, bills.ca
 		WHERE dashboard_bills.id = ? AND dashboard_bills.user_id = ? AND dashboard_portfolios.hash = ?';
 $result = mysqli_execute_query($GLOBALS['db'], $sql, [$id, $user_id, $hash]);
 if ($result === false || mysqli_num_rows($result) == 0) {
-    header('Location: /photosynthesis/');
+    header('Location: /portfolios/');
     exit;
 }
 $notes = mysqli_fetch_array($result);
@@ -108,7 +107,7 @@ $page_body .= @notes_form($notes, $hash, $id);
 
 $page_body .= '
 	<p style="margin-top: 2em; font-family: Georgia, Palatino, \'Times New Roman\', Times, sans-serif; margin-left: 1em; font-size: 1.2em;">
-		<a href="/photosynthesis/">&lt;&lt; Back to Your Bills</a>
+		<a href="/portfolios/">&lt;&lt; Back to Your Bills</a>
 	</p>
 ';
 

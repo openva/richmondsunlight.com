@@ -313,7 +313,7 @@ if (isset($_POST['submit'])) {
 
 				<p style="font-family: Georgia, Palatino, \'Times New Roman\', Times, sans-serif;
 					font-size: 2em; text-align: center; margin: 2em 0;">
-					<a href="/photosynthesis/">Get Started &gt;&gt;</a>
+					<a href="/portfolios/">Get Started &gt;&gt;</a>
 				</p>
 
 				<p>(Or, if you prefer, you can just <a href="/">go back to the home page</a>.)';

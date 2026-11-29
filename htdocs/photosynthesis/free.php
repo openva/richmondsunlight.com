@@ -15,7 +15,7 @@
     include_once '../includes/functions.inc.php';
 
     # PAGE METADATA
-    $page_title = 'Photosynthesis';
+    $page_title = 'Portfolios';
     $site_section = 'photosynthesis';
 
     # PAGE CONTENT
@@ -31,7 +31,7 @@
 			from any bill’s page, or by number.</li>
 
 			<li><strong>Smart portfolios.</strong> Describe the bills you’re interested
-			in—by tag, by patron, or by committee—and they’re gathered for you, and
+			in—by tags, by patron, or by committee—and they’re gathered for you, and
 			kept up to date as bills are filed, tagged, and referred.</li>
 
 			<li><strong>Notes.</strong> Write notes on each bill you’re tracking: whether it
@@ -39,7 +39,7 @@
 
 			<li><strong>Public portfolios.</strong> Keep a portfolio to yourself, or share it: it gets
 			its own page, and your notes on its bills are shown on those bills’ pages.
-			Organizations’ public portfolios are <a href="/photosynthesis/portfolios/">listed
+			Organizations’ public portfolios are <a href="/portfolios/organizations/">listed
 			here</a>.</li>
 
 			<li><strong>RSS feeds.</strong> Every portfolio has its own feed, so you, your coworkers,
@@ -47,7 +47,7 @@
 
 		</ul>
 
-		<p><a href="/photosynthesis/">Get started</a>: all you need is a Richmond Sunlight
+		<p><a href="/portfolios/">Get started</a>: all you need is a Richmond Sunlight
 		account.</p>
 EOD;
 

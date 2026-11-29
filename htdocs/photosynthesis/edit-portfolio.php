@@ -13,7 +13,6 @@
 # page to function.
 include_once '../includes/functions.inc.php';
 include_once '../includes/settings.inc.php';
-include_once '../includes/photosynthesis.inc.php';
 
 # DECLARATIVE FUNCTIONS
 # Run those functions that are necessary prior to loading this specific
@@ -22,7 +21,7 @@ $database = new Database();
 $database->connect_mysqli();
 
 # PAGE METADATA
-$page_title = 'Photosynthesis » Edit Portfolio';
+$page_title = 'Portfolios » Edit Portfolio';
 $site_section = 'photosynthesis';
 
 # ADDITIONAL HTML HEADERS
@@ -43,7 +42,7 @@ $user_id = (int) $user['id'];
 $hash = (string) ($_GET['hash'] ?? '');
 $portfolio = Portfolio::find($hash, $user_id);
 if ($portfolio === null) {
-    header('Location: /photosynthesis/');
+    header('Location: /portfolios/');
     exit;
 }
 
@@ -63,12 +62,12 @@ if (isset($_POST['submit'])) {
         # A smart portfolio's criteria are changed too, and then it's filled again (by update()).
         $criteria = $portfolio['type'] == 'smart' ? Portfolio::criteria($form_data) : null;
         $updated = Portfolio::update($hash, $user_id, $form_data, $criteria);
-        if ($updated === null && $criteria !== null && count(array_filter($criteria, fn($value) => $value !== null)) == 0) {
+        if ($updated === null && $criteria !== null && !Portfolio::has_criteria($criteria)) {
             $message = '<div id="messages" class="errors">A smart portfolio needs a tag, a patron, or a committee.</div>';
         } elseif ($updated === null) {
             $message = '<div id="messages" class="errors">Sorry: This portfolio could not be edited.</div>';
         } else {
-            header('Location: /photosynthesis/#' . $updated['hash']);
+            header('Location: /portfolios/#' . $updated['hash']);
             exit;
         }
     }
@@ -85,9 +84,9 @@ $portfolio = array_map('stripslashes_nullsafe', array_merge($criteria, $portfoli
 
 // DISPLAY THE APPROPRIATE FORM
 if ($portfolio['type'] == 'smart') {
-    $page_body .= @smart_portfolio_form($portfolio);
+    $page_body .= PortfolioView::smart_form($portfolio);
 } else {
-    $page_body .= @portfolio_form($portfolio);
+    $page_body .= PortfolioView::form($portfolio);
 }
 
 // OUTPUT THE PAGE

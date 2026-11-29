@@ -218,12 +218,12 @@ $sql = 'SELECT organization AS name, dashboard_portfolios.hash AS url
 $result = mysqli_query($GLOBALS['db'], $sql);
 if (mysqli_num_rows($result) > 0) {
     $page_body .= '
-		<h2>Newest Photosynthesis Organizations</h2>
-		<p>These are the last ten organizations to sign up for Photosynthesis.</p>
+		<h2>Newest Portfolio Organizations</h2>
+		<p>These are the last ten organizations to start keeping portfolios.</p>
 		<p>';
     while ($organization = mysqli_fetch_array($result)) {
         $organization = array_map('stripslashes_nullsafe', $organization);
-        $page_body .= '<a href="/photosynthesis/' . $organization['url'] . '/">'
+        $page_body .= '<a href="/portfolios/' . $organization['url'] . '/">'
             . $organization['name'] . '</a>, ';
     }
     $page_body .= '</p>';
