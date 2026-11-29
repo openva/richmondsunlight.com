@@ -197,8 +197,11 @@ VALUES (90001, 77600, (SELECT id FROM dashboard_portfolios WHERE hash='pwtp1'), 
 -- Public portfolios of legislator@example.com, for the API's tests (rs-api's deploy/tests/api.sh):
 -- a smart portfolio of bills tagged "education" (pwts1), with those bills (as rs-machine would fill
 -- it), and an empty portfolio (pwte1).
-INSERT INTO dashboard_watch_lists (user_id, tag, date_created)
-VALUES (90003, 'education', NOW());
+INSERT INTO dashboard_watch_lists (user_id, date_created)
+VALUES (90003, NOW());
+
+INSERT INTO dashboard_watch_list_tags (watch_list_id, tag)
+VALUES ((SELECT MAX(id) FROM dashboard_watch_lists WHERE user_id = 90003), 'education');
 
 INSERT INTO dashboard_portfolios (
     user_id, name, hash, notes, notify, public, watch_list_id, view_count, date_created
@@ -209,7 +212,7 @@ INSERT INTO dashboard_portfolios (
     'Every bill tagged education',
     'none',
     'y',
-    (SELECT id FROM dashboard_watch_lists WHERE user_id = 90003 AND tag = 'education' ORDER BY id DESC LIMIT 1),
+    (SELECT MAX(id) FROM dashboard_watch_lists WHERE user_id = 90003),
     0,
     NOW()
 );

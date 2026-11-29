@@ -555,7 +555,6 @@ DROP TABLE IF EXISTS `dashboard_watch_lists`;
 CREATE TABLE `dashboard_watch_lists` (
   `id` mediumint(8) unsigned NOT NULL AUTO_INCREMENT,
   `user_id` int(5) unsigned NOT NULL,
-  `tag` varchar(30) CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL,
   `patron_id` smallint(6) DEFAULT NULL,
   `committee_id` tinyint(3) unsigned DEFAULT NULL,
   `date_created` datetime NOT NULL,
@@ -563,6 +562,23 @@ CREATE TABLE `dashboard_watch_lists` (
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=34 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `dashboard_watch_list_tags`
+--
+
+DROP TABLE IF EXISTS `dashboard_watch_list_tags`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `dashboard_watch_list_tags` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `watch_list_id` mediumint(8) unsigned NOT NULL,
+  `tag` varchar(30) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `watch_list_tag` (`watch_list_id`,`tag`),
+  CONSTRAINT `watch_list_tags_watch_list` FOREIGN KEY (`watch_list_id`) REFERENCES `dashboard_watch_lists` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
