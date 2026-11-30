@@ -415,7 +415,7 @@ else {
 $page = new Page();
 $page->page_title = $page_title;
 $page->page_body = $page_body;
-$page->page_sidebar = $page_sidebar;
+$page->page_sidebar = $page_sidebar ?? null;
 $page->site_section = $site_section;
-$page->html_head = $html_head;
+$page->html_head = $html_head ?? null;
 $page->process();
