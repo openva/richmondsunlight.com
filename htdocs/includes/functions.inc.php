@@ -469,15 +469,16 @@ function district_to_id($number, $chamber)
         return false;
     }
 
-    # Select the information from the database.
+    # Select the information from the database. (The number comes from Open States, by way of
+    # Location::coords_to_districts().)
     $sql = 'SELECT id
 			FROM districts
-			WHERE number = ' . $number . ' AND chamber = "' . $chamber . '"
+			WHERE number = ? AND chamber = ?
 			AND date_ended IS NULL';
-    $result = mysqli_query($GLOBALS['db'], $sql);
+    $result = mysqli_execute_query($GLOBALS['db'], $sql, [(string) $number, (string) $chamber]);
 
     # Continue if we've got a match.
-    if (mysqli_num_rows($result) > 0) {
+    if ($result !== false && mysqli_num_rows($result) > 0) {
         # Return the database ID.
         $district = mysqli_fetch_array($result);
         return $district['id'];
