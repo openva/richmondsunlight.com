@@ -708,7 +708,7 @@ class Bill2
          * between the two; since, the paragraphs have nothing between them, the "§" is often
          * followed by a non-breaking space, and a section the bill adds begins with <ins>.)
          */
-        if (preg_match('/:\s*(?:<ins>)?§(?:\s|&nbsp;|\x{a0})/u', $this->text, $match, PREG_OFFSET_CAPTURE) !== 1) {
+        if (preg_match('/:\s*(?:<ins>)?§(?:\s|&nbsp;)/u', $this->text, $match, PREG_OFFSET_CAPTURE) !== 1) {
             return false;
         }
         $this->text = substr($this->text, $match[0][1] + strpos($match[0][0], '§'));
