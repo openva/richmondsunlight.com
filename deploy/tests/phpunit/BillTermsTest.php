@@ -119,15 +119,25 @@ class BillTermsTest extends TestCase
 
         $this->assertStringEndsWith('&section=' . self::SECTION, $bill->requested);
         $this->assertStringContainsString('var section_number = "' . self::SECTION . '"', $bill->javascript);
-        $this->assertSame([
-            '/(?<!\w)person of interest(s?)(?!\w)(?![^<]*>)/i',
-            '/(?<!\w)person(s?)(?!\w)(?![^<]*>)/i',
-            '/(?<!\w)Board(s?)(?!\w)(?![^<]*>)/',
-        ], $bill->term_pcres);
+        $this->assertSame(
+            ['/(?<!\w)(?:(?i:person of interest)|(?i:person)|Board)(s?)(?!\w)(?![^<]*>)/u'],
+            $bill->term_pcres
+        );
 
         $marked = preg_replace_callback($bill->term_pcres, 'replace_terms', 'The Board shall notify persons. <a title="board">x</a>');
         $this->assertSame('The <span class="dictionary">Board</span> shall notify <span class="dictionary">persons</span>. <a title="board">x</a>', $marked);
         $this->assertSame('the board met', preg_replace_callback($bill->term_pcres, 'replace_terms', 'the board met'));
+    }
+
+    /**
+     * Where a longer term is marked, a shorter one in it isn't marked within it.
+     */
+    public function testATermInALongerTermIsntMarkedAgain(): void
+    {
+        $bill = $this->terms('["person", "person of interest"]');
+
+        $marked = preg_replace_callback($bill->term_pcres, 'replace_terms', 'A person of interest, and a person.');
+        $this->assertSame('A <span class="dictionary">person of interest</span>, and a <span class="dictionary">person</span>.', $marked);
     }
 
     /**
