@@ -329,75 +329,17 @@ function create_session_id()
 }
 
 
-# Determine whether the current user has an account or, more accurately, whether he's logged into an
-# account. If we pass the word "registered" to this function, then it goes a step further and checks
-# to see whether this user hasn't just interacted in a way that has made a faux account, but has
-# actually signed up.
-#
-# NOTE that this functionality is duplicated -- and modernized -- in the User class.
+# Whether the visitor has an account: they're logged in, or they've commented, voted, etc., which
+# gives them one. With "registered", whether they've actually signed up (their account has a
+# password). User::logged_in() does the work, and caches which it is.
 function logged_in($registered = '')
 {
-
-    /*
-     * If there's no session ID, they can't be registered.
-     */
-    if (empty($_SESSION['id'])) {
+    $user = new User();
+    if ($user->logged_in() !== true) {
         return false;
     }
 
-    /*
-     * If this session ID is stored in Memcached, then we don't need to query the database.
-     */
-    if (MEMCACHED_SERVER != '') {
-        $mc = new Memcached();
-        $mc->addServer(MEMCACHED_SERVER, MEMCACHED_PORT);
-        $result = $mc->get('user-session-' . $_SESSION['id']);
-        if ($mc->getResultCode() == Memcached::RES_SUCCESS) {
-            return true;
-        }
-    }
-
-    /*
-     * If this is a registered visitor (as opposed to somebody who has posted comments,
-     * voted, etc., but hasn't created an account).
-     */
-    if ($registered == 'registered') {
-        $sql = 'SELECT id
-				FROM users
-				WHERE cookie_hash="' . mysqli_real_escape_string($GLOBALS['db'], $_SESSION['id']) . '"
-				AND password IS NOT NULL';
-    }
-
-    /*
-     * If this is not a registered user.
-     */
-    else {
-        $sql = 'SELECT id
-				FROM users
-				WHERE cookie_hash="' . mysqli_real_escape_string($GLOBALS['db'], $_SESSION['id']) . '"';
-    }
-    $result = mysqli_query($GLOBALS['db'], $sql);
-
-    /*
-     * If one result is returned, then this user does have an account.
-     */
-    if (mysqli_num_rows($result) == 1) {
-        if ($registered == 'registered') {
-            $is_registered = true;
-        } else {
-            $is_registered = false;
-        }
-        /*
-         * Store this session in Memcached for the next 30 minutes.
-         */
-        if (MEMCACHED_SERVER != '') {
-            $mc->set('user-session-' . $_SESSION['id'], $is_registered, (60 * 30));
-        }
-
-        return true;
-    }
-
-    return false;
+    return $registered === 'registered' ? $user->registered === true : true;
 }
 
 # Determine whether the current user is blacklisted from participating, by looking at his cumulative

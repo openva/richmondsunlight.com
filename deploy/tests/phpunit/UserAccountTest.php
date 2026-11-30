@@ -281,6 +281,35 @@ class UserAccountTest extends TestCase
         $this->assertFalse((new User())->logged_in());
     }
 
+    /**
+     * logged_in('registered') is whether they've signed up, even once logged_in() has cached that
+     * they're a user.
+     */
+    public function testLoggedInAsARegisteredUser(): void
+    {
+        $this->user();
+        $this->assertTrue(logged_in());
+        $this->assertFalse(logged_in('registered'));
+
+        $this->user(['password' => Password::hash('secret')]);
+        $this->assertTrue(logged_in('registered'));
+        $this->assertTrue(logged_in('registered'));
+    }
+
+    /**
+     * A check that they're a user (logged_in()) mustn't leave a registered user cached as
+     * unregistered, for User.
+     */
+    public function testARegisteredUserStaysRegistered(): void
+    {
+        $this->user(['password' => Password::hash('secret')]);
+        $this->assertTrue(logged_in());
+
+        $user = new User();
+        $this->assertTrue($user->logged_in());
+        $this->assertTrue($user->registered);
+    }
+
     public function testDeletingAUser(): void
     {
         $hash = $this->user();

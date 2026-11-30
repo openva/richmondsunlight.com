@@ -101,6 +101,13 @@ if (isset($_POST['submit'])) {
                 );
             }
 
+            # A new session ID for the logged-in session, if the browser brought one, so that one
+            # somebody else knew (or set) before doesn't become theirs. (A session started by this
+            # request is new already, and regenerating it would send a second cookie.) The new
+            # cookie lasts three months from now.
+            if (($_COOKIE[session_name()] ?? '') === session_id()) {
+                session_regenerate_id(true);
+            }
             $_SESSION['id'] = $user['cookie_hash'];
 
             # We store the user's name in session data because it's a handy shortcut to refer

@@ -90,3 +90,53 @@ test('can log out and see login link', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('a', { hasText: 'Log In' })).toBeVisible({ timeout: 10000 });
 });
+
+// Logging in gives a new session ID, so that one somebody else knew (or set) before isn't logged
+// in, and its cookie lasts three months (92 days: htdocs/.htaccess).
+test('logging in starts a new session, which lasts three months', async ({ playwright }) => {
+  const request = await playwright.request.newContext({ baseURL: process.env.PLAYWRIGHT_BASE_URL });
+  const sessionOf = (response) => {
+    const match = (response.headers()['set-cookie'] || '').match(/PHPSESSID=([^;]+)[^\n]*/);
+    return match ? { id: match[1], cookie: match[0] } : null;
+  };
+  const loggedIn = async (id) => {
+    const page = await request.get('/', { headers: { Cookie: `PHPSESSID=${id}` } });
+    return (await page.text()).includes('Log Out');
+  };
+
+  const before = sessionOf(await request.get('/account/login/'));
+  expect(before).not.toBeNull();
+
+  const login = await request.post('/account/login/', {
+    headers: { Cookie: `PHPSESSID=${before.id}` },
+    form: {
+      'form_data[email]': 'tester@example.com',
+      'form_data[password]': 'password123',
+      submit: 'Log In',
+      'form_data[return_uri]': '/',
+    },
+    maxRedirects: 0,
+  });
+  const after = sessionOf(login);
+
+  expect(after).not.toBeNull();
+  expect(after.id).not.toBe(before.id);
+  expect(after.cookie).toMatch(/Max-Age=7948800/i);
+  expect(await loggedIn(after.id)).toBe(true);
+  expect(await loggedIn(before.id)).toBe(false);
+  await request.dispose();
+
+  // Logging in without a session gives just one (a new one).
+  const fresh = await playwright.request.newContext({ baseURL: process.env.PLAYWRIGHT_BASE_URL });
+  const freshLogin = await fresh.post('/account/login/', {
+    form: {
+      'form_data[email]': 'tester@example.com',
+      'form_data[password]': 'password123',
+      submit: 'Log In',
+      'form_data[return_uri]': '/',
+    },
+    maxRedirects: 0,
+  });
+  expect((freshLogin.headers()['set-cookie'] || '').match(/PHPSESSID=/g)).toHaveLength(1);
+  await fresh.dispose();
+});
