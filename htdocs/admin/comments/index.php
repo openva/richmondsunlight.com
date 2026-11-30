@@ -63,29 +63,18 @@ if (!empty($op)) {
         Cloudflare::purge_bills([$bill['id']]);
     }
 
-    if ($op == 'spam') {
-        $sql = 'UPDATE comments
-				SET status="spam"
-				WHERE id=' . $id;
-        $result = mysqli_query($GLOBALS['db'], $sql);
-        if ($result === true) {
-            header('Location: https://' . $_SERVER['SERVER_NAME'] . '/admin/comments/');
-            exit();
-        }
-    } elseif ($op == 'delete') {
-        $sql = 'UPDATE comments
-				SET status="deleted"
-				WHERE id=' . $id;
-        $result = mysqli_query($GLOBALS['db'], $sql);
+    if ($op == 'spam' || $op == 'delete') {
+        $result = mysqli_execute_query(
+            $GLOBALS['db'],
+            'UPDATE comments SET status = ? WHERE id = ?',
+            [$op == 'spam' ? 'spam' : 'deleted', $id]
+        );
         if ($result === true) {
             header('Location: ' . SITE_BASE_URL . '/admin/comments/', true, 303);
             exit();
         }
     } elseif ($op == 'pick') {
-        $sql = 'UPDATE comments
-				SET editors_pick="y"
-				WHERE id=' . $id;
-        $result = mysqli_query($GLOBALS['db'], $sql);
+        $result = mysqli_execute_query($GLOBALS['db'], 'UPDATE comments SET editors_pick = "y" WHERE id = ?', [$id]);
         if ($result === true) {
             $page_body = '<p>Comment marked as an editor’s pick.</p>';
         }
