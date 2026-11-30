@@ -275,9 +275,9 @@ if (isset($_POST['submit'])) {
             $location = new Location();
             $location->zip = $form_data['zip'];
             $coordinates = $location->get_coordinates();
-            if (is_array($coordinates) && is_numeric($coordinates['lat'] ?? null) && is_numeric($coordinates['lng'] ?? null)) {
-                $new_user['latitude'] = $coordinates['lat'];
-                $new_user['longitude'] = $coordinates['lng'];
+            if (is_array($coordinates) && is_numeric($coordinates['latitude'] ?? null) && is_numeric($coordinates['longitude'] ?? null)) {
+                $new_user['latitude'] = $coordinates['latitude'];
+                $new_user['longitude'] = $coordinates['longitude'];
             }
         }
 
