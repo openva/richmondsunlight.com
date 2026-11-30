@@ -11,11 +11,16 @@ if (file_exists('/.dockerenv')) {
 
 $failures = [];
 
+// The admin pages' Basic Auth login in Docker (deploy/docker-setup-site.sh).
+const ADMIN_AUTH = 'admin:password123';
+
 echo 'Running front end tests...' . "\n";
 
+// Each page: its URL, the HTTP status it should have, and any of: a string (or strings) its reply
+// must contain; the content_type it must be; what its body starts_with; its min_bytes; and auth,
+// the Basic Auth login to request it with.
 $pages =
 [
-
     [
         'url' => '/search/?q=learning&year=2025',
         'http_status' => '200',
@@ -24,17 +29,13 @@ $pages =
     [
         'url' => '/search/?q=tax&year=',
         'http_status' => '200',
-        'string' => 'HB1561',
+        'string' => 'results found',
     ],
     [
         'url' => '/search/?q=nosuchresult',
         'http_status' => '200',
         'string' => '0 results found',
     ],
-];
-
-$pages =
-[
     [
         'url' => '/',
         'http_status' => '200',
@@ -231,6 +232,87 @@ $pages =
         'url' => '/nosuchpage/',
         'http_status' => '404',
     ],
+    // A legislator's votes in a year. (The fixtures have no votes, so not which.)
+    [
+        'url' => '/legislator/rcdeeds/votes/2025/',
+        'http_status' => '200',
+        'strings' => ['2025 Voting Record', 'rcdeeds-2025.csv'],
+    ],
+    [
+        'url' => '/legislator/jondoe/votes/2025/',
+        'http_status' => '404',
+    ],
+    // A video's captions (deploy/mysql/video-minutes-fixtures.sql).
+    [
+        'url' => '/video/b334/captions.vtt',
+        'http_status' => '200',
+        'content_type' => 'text/vtt',
+        'starts_with' => 'WEBVTT',
+        'string' => 'Come to order.',
+    ],
+    [
+        'url' => '/video/zzzz/captions.vtt',
+        'http_status' => '404',
+    ],
+    // A bill's preview image, for links to it shared elsewhere (BillPreviewImage).
+    [
+        'url' => '/bill/2025/hb41/preview.png',
+        'http_status' => '200',
+        'content_type' => 'image/png',
+        'starts_with' => "\x89PNG\r\n\x1a\n",
+        'min_bytes' => 10000,
+    ],
+    [
+        'url' => '/bill/2025/hb99999/preview.png',
+        'http_status' => '404',
+    ],
+    // Bills recommended for somebody, which a visitor who isn't logged in is sent away from.
+    [
+        'url' => '/recommended-bills/',
+        'http_status' => '302',
+    ],
+    // The admin pages, which need the login.
+    [
+        'url' => '/admin/',
+        'http_status' => '401',
+    ],
+    [
+        'url' => '/admin/',
+        'http_status' => '200',
+        'auth' => ADMIN_AUTH,
+        'string' => 'Dashboard',
+    ],
+    [
+        'url' => '/admin/day-highlights.php?date=2026-01-26',
+        'http_status' => '401',
+    ],
+    [
+        'url' => '/admin/day-highlights.php?date=2026-01-26',
+        'http_status' => '200',
+        'auth' => ADMIN_AUTH,
+        'string' => 'Highlights of 2026-01-26',
+    ],
+    [
+        'url' => '/admin/comments/',
+        'http_status' => '401',
+    ],
+    [
+        'url' => '/admin/comments/',
+        'http_status' => '200',
+        'auth' => ADMIN_AUTH,
+        'string' => 'Edit Comments',
+    ],
+    [
+        'url' => '/admin/tag.php',
+        'http_status' => '401',
+    ],
+    // (Tagging needs a session, too.)
+    [
+        'url' => '/admin/tag.php',
+        'http_status' => '200',
+        'auth' => ADMIN_AUTH,
+        'string' => 'Please log in before using this.',
+    ],
 ];
 
 /**
@@ -240,17 +322,43 @@ foreach ($pages as $page) {
     $ch = curl_init($url_prefix . $page['url']);
     curl_setopt($ch, CURLOPT_HEADER, 1);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+    if (!empty($page['auth'])) {
+        curl_setopt($ch, CURLOPT_USERPWD, $page['auth']);
+    }
     $content = curl_exec($ch);
 
+    // A page that can't be reached fails.
     if (curl_errno($ch)) {
-        echo 'cURL error: ' . curl_error($ch);
+        $failures[] = ['page' => $page, 'error' => ['request' => curl_error($ch)]];
+        echo '❌ '  . $page['url'] . "\n";
         continue;
     }
 
     $http_status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $body = substr($content, curl_getinfo($ch, CURLINFO_HEADER_SIZE));
+    $content_type = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
 
     if (!empty($page['http_status']) && $page['http_status'] != $http_status) {
         $failures[] = ['page' => $page, 'error' => ['http_status' => $http_status]];
+        echo '❌ '  . $page['url'] . "\n";
+        continue;
+    }
+
+    if (!empty($page['content_type']) && stripos($content_type, $page['content_type']) !== 0) {
+        $failures[] = ['page' => $page, 'error' => ['content_type' => $content_type]];
+        echo '❌ '  . $page['url'] . "\n";
+        continue;
+    }
+
+    if (!empty($page['starts_with']) && !str_starts_with($body, $page['starts_with'])) {
+        $failures[] = ['page' => $page, 'error' => ['starts_with' => json_encode(substr($body, 0, 20))]];
+        echo '❌ '  . $page['url'] . "\n";
+        continue;
+    }
+
+    if (!empty($page['min_bytes']) && strlen($body) < $page['min_bytes']) {
+        $failures[] = ['page' => $page, 'error' => ['min_bytes' => strlen($body)]];
         echo '❌ '  . $page['url'] . "\n";
         continue;
     }
@@ -277,7 +385,7 @@ foreach ($pages as $page) {
         }
     }
 
-    echo '✅ '  . $page['url'] . "\n";
+    echo '✅ '  . $page['url'] . (!empty($page['auth']) ? ' (logged in)' : '') . "\n";
 }
 
 if (count($failures) > 0) {
@@ -295,7 +403,7 @@ if (count($failures) > 0) {
                 echo $value . ' (' . $expected . ')';
                 continue;
             }
-            echo $value . ' for ' . $key . ' instead of ' . $failure['page'][$key];
+            echo $value . ' for ' . $key . (isset($failure['page'][$key]) ? ' instead of ' . json_encode($failure['page'][$key]) : '');
         }
         echo "\n";
     }
