@@ -60,6 +60,7 @@ session_start();
 $comment = array();
 $comment['comment']     = $_POST['comment'] ?? '';
 $comment['bill_id']     = $_POST['bill_id'] ?? '';
+$comment['subscribe']   = $_POST['subscribe'] ?? '';
 
 # RENAME VARIABLES
 # These had faux names to deter spammers.  Give them proper names.
@@ -304,41 +305,26 @@ if (!$result) {
  */
 $comment['id'] = mysqli_insert_id($GLOBALS['db']);
 
-# If this thread has subscribers, e-mail a this comment to those subscribers.
-
-# Create a new instance of the comments-subscription class
+# Email this comment to the bill's subscribers (but not to its author).
 $subscription = new CommentSubscription();
-
-# Pass this bill's ID to $subscription, and have it return a listing of subscriptions
-# to the discussion of this bill (if any).
 $subscription->bill_id = $comment['bill_id'];
 $subscriptions = $subscription->listing();
-
-# If there are any subscriptions to this discussion, we want to send an e-mail to those
-# subscribers.
 if ($subscriptions !== false) {
-    # Pass the comment data to $subscriptions, first removing the HTML and any slashes.
-    $comment['name'] = strip_tags($comment['name']);
-    $comment['comment'] = strip_tags($comment['comment']);
-    $subscription->comment = $comment;
-
-    # And pass the subscription data to $subscriptions.
     $subscription->subscriptions = $subscriptions;
-
-    # Finally, send out the e-mails.
-    $subscription->send_email();
+    $subscription->comment = [
+        'name' => $comment['name'],
+        'comment' => $comment['comment'],
+        'user_id' => $user['id'] ?? null,
+    ];
+    $subscription->send_email(new PhpMailerMailer());
 }
 
-# If the user has asked to be subscribed to this bill's comments, do so.
-if (isset($comment['subscribe']) && ($comment['subscribe'] == 'y')) {
-    # create a new instance of the comments-subscription class
+# If they've asked to be emailed this bill's comments, subscribe them. Only somebody logged in to
+# an account they've registered can: a commenter's email address could be anybody's.
+if ($comment['subscribe'] === 'y' && !empty($user['id']) && logged_in('registered')) {
     $subscription = new CommentSubscription();
-
-    # pass the user ID and the bill ID
     $subscription->user_id = $user['id'];
     $subscription->bill_id = $comment['bill_id'];
-
-    # subscribe this person
     $subscription->save();
 }
 

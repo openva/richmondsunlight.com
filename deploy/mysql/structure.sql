@@ -415,7 +415,8 @@ CREATE TABLE `comments_subscriptions` (
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp(),
   `date_created` datetime NOT NULL,
   PRIMARY KEY (`id`),
-  KEY `user_id` (`user_id`,`bill_id`,`hash`)
+  UNIQUE KEY `subscriber` (`user_id`,`bill_id`),
+  UNIQUE KEY `hash` (`hash`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1545 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
