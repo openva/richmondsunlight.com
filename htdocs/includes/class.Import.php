@@ -3173,11 +3173,12 @@ class Import
             }
 
             if ($law_start === true) {
-                $segment = str_replace('<em class=new>', '<ins>', $segment);
-                $segment = str_replace('</em>', '</ins>', $segment);
                 $full_text_clean .= $segment . "\n";
             }
         }
+
+        // Only the added language's <em>, so that any other emphasis stays emphasis.
+        $full_text_clean = preg_replace('/<em class=(["\']?)new\1>(.*?)<\/em>/is', '<ins>$2</ins>', $full_text_clean);
 
         $allowed_tags = '<p><b><i><em><strong><u><a><br><center><s><strike><ins>';
 
