@@ -611,19 +611,25 @@ class Bill2
             usort($terms, 'sort_by_length');
 
             /*
-             * A pattern for each term, for preg_replace_callback(), which inserts the definitions.
-             * It matches the term (or its plural), not as part of a longer word (nor between
-             * letters, for a term that begins or ends with punctuation, like "Fund (the Fund)"),
-             * and not within a tag. A term with capitals is matched only with them ("Board"); one
-             * without, in any case. Its characters are only its own: a term with a "/" or a "("
-             * would otherwise make its pattern, and with it every term's replacement (which is
-             * the bill's whole summary), fail.
+             * One pattern of all the terms, for preg_replace_callback() and replace_terms(), which
+             * insert the definitions. It's one, so that the text is marked in one pass: at each
+             * place, the longest term there ("person of interest", not the "person" in it) is
+             * marked, and nothing that's marked is marked again within. (A pattern for each term
+             * would mark "person" inside "person of interest".)
+             *
+             * It matches a term (or its plural), not as part of a longer word (nor between letters,
+             * for a term that begins or ends with punctuation, like "Fund (the Fund)"), and not
+             * within a tag. A term with capitals is matched only with them ("Board"); one without,
+             * in any case. Its characters are only its own: a term with a "/" or a "(" would
+             * otherwise make the pattern, and with it the marking of the bill's whole summary,
+             * fail.
              */
-            $term_pcres = array();
+            $alternatives = array();
             foreach ($terms as $term) {
-                $case = preg_match('/[A-Z]/', $term) === 1 ? '' : 'i';
-                $term_pcres[] = '/(?<!\w)' . preg_quote($term, '/') . '(s?)(?!\w)(?![^<]*>)/' . $case;
+                $quoted = preg_quote($term, '/');
+                $alternatives[] = preg_match('/[A-Z]/', $term) === 1 ? $quoted : '(?i:' . $quoted . ')';
             }
+            $term_pcres = array('/(?<!\w)(?:' . implode('|', $alternatives) . ')(s?)(?!\w)(?![^<]*>)/u');
 
             /*
              * Make the PCREs available externally.
