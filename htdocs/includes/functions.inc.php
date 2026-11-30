@@ -153,111 +153,66 @@ function seconds_to_time($seconds, $lpad = false)
 }
 
 
-# Create a new user. We wrap the function in function_exists() because WordPress 2.6 turns out
-# to use exactly the same function name, thus preventing the Richmond Sunlight blog from
-# working. So here's the solution. We don't need create_user() on the blog, anyway.
+# Create a new user, and start their session (their session ID is their account's cookie_hash).
+# $options are the account's fields, by name; a field it can't have is left out, and so is an empty
+# one. With 'dashboard' => 'y' (register.php), they also get a Photosynthesis record, which holds
+# 'organization', 'type' and 'expires'. We wrap the function in function_exists() because WordPress
+# 2.6 turns out to use exactly the same function name, thus preventing the Richmond Sunlight blog
+# from working. So here's the solution. We don't need create_user() on the blog, anyway.
 if (!function_exists('create_user')) {
-    function create_user($options = '')
+    function create_user(array $options = [])
     {
-        # Turn the URL-style options into an array. (parse_str() decodes the values. Decoding them
-        # again would turn, e.g., a "+" in a name or password into a space.)
-        parse_str($options, $options);
-
-        # Only allow known column names to prevent parameter injection attacks, where
-        # an attacker injects extra keys into the query string (e.g., via an unencoded
-        # form value like "22030&malicious_col=value") that then get used as SQL column
-        # names.
-        $allowed_keys = [
-            'dashboard', 'name', 'email', 'password', 'private_hash',
-            'organization', 'type', 'expires', 'url', 'zip', 'mailing_list',
-            'latitude', 'longitude',
+        $users_fields = [
+            'name', 'email', 'password', 'private_hash', 'url', 'zip', 'mailing_list', 'latitude',
+            'longitude',
         ];
-        $options = array_intersect_key($options, array_flip($allowed_keys));
+        $dashboard_fields = ['organization', 'type', 'expires'];
 
         # Store a hash of the password, never the password. (A blank one is no password at all.)
         if (isset($options['password'])) {
-            if (trim($options['password']) === '') {
-                unset($options['password']);
-            } else {
-                $options['password'] = Password::hash($options['password']);
-            }
+            $options['password'] = trim($options['password']) === '' ? '' : Password::hash($options['password']);
         }
+        $options = array_filter($options, static fn($value) => $value !== null && $value !== '');
 
-        $is_dashboard_user = (isset($options['dashboard']) && $options['dashboard'] == 'y');
-        $sql_inserts = '';
-        $users_inserts = '';
-        $dashboard_inserts = '';
-
-        # If this isn't a Dashboard user, parse the variables in the standard way.
-        if (!$is_dashboard_user) {
-            if (count($options) > 0) {
-                foreach ($options as $key => $value) {
-                    $value = mysqli_real_escape_string($GLOBALS['db'], $value);
-                    if (empty($value)) {
-                        $sql_inserts .= ', ' . $key . ' = NULL';
-                    } else {
-                        $sql_inserts .= ', ' . $key . ' = "' . $value . '"';
-                    }
-                }
-            }
-        }
-
-        # But if this is a Dashboard user, parse the variables out into two separate SQL inserts.
-        elseif ($is_dashboard_user) {
-            if (count($options) > 0) {
-                foreach ($options as $key => $value) {
-                    # Make the data safe for the database.
-                    $value = mysqli_real_escape_string($GLOBALS['db'], $value);
-
-                    # Determine which SQL string this data should be appended to.
-                    if (($key == 'organization') || ($key == 'type') || ($key == 'expires')) {
-                        $dashboard_inserts .= ', ' . $key . ' = "' . $value . '"';
-                    } elseif ($key == 'dashboard') {
-                        while (false);
-                    } else {
-                        $users_inserts .= ', ' . $key . ' = "' . $value . '"';
-                    }
-                }
-            }
-        }
+        $user = array_intersect_key($options, array_flip($users_fields));
+        $dashboard = array_intersect_key($options, array_flip($dashboard_fields));
 
         # Generate a session ID -- the cookie hash.
         $_SESSION['id'] = create_session_id();
 
-        # Insert the user data.
-        $sql = 'INSERT INTO users
-				SET cookie_hash="' . $_SESSION['id'] . '",
-				ip="' . $_SERVER['REMOTE_ADDR'] . '", date_created=now()';
-        if (!empty($users_inserts)) {
-            $sql .= $users_inserts;
+        $sql = 'INSERT INTO users SET cookie_hash = ?, ip = ?, date_created = NOW()';
+        $params = [$_SESSION['id'], $_SERVER['REMOTE_ADDR'] ?? null];
+        foreach ($user as $field => $value) {
+            $sql .= ', ' . $field . ' = ?';
+            $params[] = $value;
         }
-        if (!empty($sql_inserts)) {
-            $sql .= $sql_inserts;
+        try {
+            $result = mysqli_execute_query($GLOBALS['db'], $sql, $params);
+        } catch (mysqli_sql_exception $e) {
+            $result = false;
         }
-        $result = mysqli_query($GLOBALS['db'], $sql);
-        if (!$result) {
+        if ($result === false) {
             $log = new Log();
-            $log->put('A user registration failed: ' . $sql, 6);
+            $log->put('A user registration failed: ' . mysqli_error($GLOBALS['db']), 6);
             return false;
         }
-        if ($is_dashboard_user) {
-            # Get the user's ID.
-            $user_id = mysqli_insert_id($GLOBALS['db']);
 
-            # Generate a random eight-digit hash to send out in e-mails for unsubscribing
-            # instantly.
-            $chars = 'bcdfghjklmnpqrstvxyz0123456789';
-            $hash = mb_substr(str_shuffle($chars), 0, 8);
+        if (($options['dashboard'] ?? '') === 'y') {
+            # A random eight-character hash to send out in e-mails for unsubscribing instantly.
+            $hash = mb_substr(str_shuffle('bcdfghjklmnpqrstvxyz0123456789'), 0, 8);
 
-            # Insert the Dashboard user data.
             $sql = 'INSERT INTO dashboard_user_data
-					SET user_id = ' . $user_id . ', email_active="y", last_access=now(),
-					date_created=now(), unsub_hash="' . $hash . '"';
-            if (!empty($dashboard_inserts)) {
-                $sql .= $dashboard_inserts;
+                SET user_id = ?, email_active = "y", last_access = NOW(), date_created = NOW(),
+                unsub_hash = ?';
+            $params = [mysqli_insert_id($GLOBALS['db']), $hash];
+            foreach ($dashboard as $field => $value) {
+                $sql .= ', ' . $field . ' = ?';
+                $params[] = $value;
             }
-            mysqli_query($GLOBALS['db'], $sql);
+            mysqli_execute_query($GLOBALS['db'], $sql, $params);
         }
+
+        return true;
     }
 }
 
@@ -305,15 +260,14 @@ function get_user()
     return $user;
 }
 
-# Update a user's data.
-function update_user($options)
+# Update the current user's account. $options are the fields to change, by name; a field it can't
+# have is left out, and an empty one is emptied (but a blank password is no new password). Returns
+# whether it was updated.
+function update_user(array $options)
 {
-    parse_str($options, $options);
-
-    # Only allow known column names to prevent parameter injection attacks.
     $allowed_keys = [
-        'name', 'email', 'password', 'url', 'zip', 'mailing_list',
-        'latitude', 'longitude', 'organization',
+        'name', 'email', 'password', 'url', 'zip', 'city', 'mailing_list', 'latitude', 'longitude',
+        'house_district_id', 'senate_district_id',
     ];
     $options = array_intersect_key($options, array_flip($allowed_keys));
 
@@ -326,31 +280,47 @@ function update_user($options)
         }
     }
 
-    if (count($options) < 1) {
-        return false;
-    }
-    if (empty($_SESSION['id'])) {
+    if (count($options) < 1 || empty($_SESSION['id'])) {
         return false;
     }
 
-    # Assemble the SQL string.
     $sql = 'UPDATE users SET ';
-    $first = 'yes';
-    foreach ($options as $key => $value) {
-        $value = mysqli_real_escape_string($GLOBALS['db'], $value);
-        if (!isset($first)) {
-            $sql .= ', ';
-        } else {
-            unset($first);
-        }
-        $sql .= $key . ' = "' . $value . '"';
+    $params = [];
+    foreach ($options as $field => $value) {
+        $sql .= ($params === [] ? '' : ', ') . $field . ' = ?';
+        $params[] = $value === '' ? null : $value;
     }
-    $sql .= ' WHERE cookie_hash="' . mysqli_real_escape_string($GLOBALS['db'], $_SESSION['id']) . '"';
-    $result = mysqli_query($GLOBALS['db'], $sql);
-    if (!$result) {
+    $sql .= ' WHERE cookie_hash = ?';
+    $params[] = $_SESSION['id'];
+    try {
+        $result = mysqli_execute_query($GLOBALS['db'], $sql, $params);
+    } catch (mysqli_sql_exception $e) {
+        $result = false;
+    }
+    if ($result === false) {
         return false;
     }
+
+    # get_user() keeps a copy of the user's record for an hour.
+    if (MEMCACHED_SERVER != '') {
+        $mc = new Memcached();
+        $mc->addServer(MEMCACHED_SERVER, MEMCACHED_PORT);
+        $mc->delete('user-' . $_SESSION['id']);
+    }
+
     return true;
+}
+
+# Whether this request came from a page on this site: its Origin, or failing that its Referer, is
+# this site. The admin pages change things only then, since a page elsewhere could otherwise have an
+# administrator's browser (which sends their Basic Auth login along) make the change.
+function same_site_request(): bool
+{
+    $origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? $_SERVER['HTTP_REFERER'] ?? '');
+    $host = parse_url($origin, PHP_URL_HOST);
+    $site = parse_url('//' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST);
+
+    return is_string($host) && $host !== '' && is_string($site) && strcasecmp($host, $site) === 0;
 }
 
 # Resume the visitor's session, if they have one, without starting one for anybody who doesn't.
@@ -371,75 +341,17 @@ function create_session_id()
 }
 
 
-# Determine whether the current user has an account or, more accurately, whether he's logged into an
-# account. If we pass the word "registered" to this function, then it goes a step further and checks
-# to see whether this user hasn't just interacted in a way that has made a faux account, but has
-# actually signed up.
-#
-# NOTE that this functionality is duplicated -- and modernized -- in the User class.
+# Whether the visitor has an account: they're logged in, or they've commented, voted, etc., which
+# gives them one. With "registered", whether they've actually signed up (their account has a
+# password). User::logged_in() does the work, and caches which it is.
 function logged_in($registered = '')
 {
-
-    /*
-     * If there's no session ID, they can't be registered.
-     */
-    if (empty($_SESSION['id'])) {
+    $user = new User();
+    if ($user->logged_in() !== true) {
         return false;
     }
 
-    /*
-     * If this session ID is stored in Memcached, then we don't need to query the database.
-     */
-    if (MEMCACHED_SERVER != '') {
-        $mc = new Memcached();
-        $mc->addServer(MEMCACHED_SERVER, MEMCACHED_PORT);
-        $result = $mc->get('user-session-' . $_SESSION['id']);
-        if ($mc->getResultCode() == Memcached::RES_SUCCESS) {
-            return true;
-        }
-    }
-
-    /*
-     * If this is a registered visitor (as opposed to somebody who has posted comments,
-     * voted, etc., but hasn't created an account).
-     */
-    if ($registered == 'registered') {
-        $sql = 'SELECT id
-				FROM users
-				WHERE cookie_hash="' . mysqli_real_escape_string($GLOBALS['db'], $_SESSION['id']) . '"
-				AND password IS NOT NULL';
-    }
-
-    /*
-     * If this is not a registered user.
-     */
-    else {
-        $sql = 'SELECT id
-				FROM users
-				WHERE cookie_hash="' . mysqli_real_escape_string($GLOBALS['db'], $_SESSION['id']) . '"';
-    }
-    $result = mysqli_query($GLOBALS['db'], $sql);
-
-    /*
-     * If one result is returned, then this user does have an account.
-     */
-    if (mysqli_num_rows($result) == 1) {
-        if ($registered == 'registered') {
-            $is_registered = true;
-        } else {
-            $is_registered = false;
-        }
-        /*
-         * Store this session in Memcached for the next 30 minutes.
-         */
-        if (MEMCACHED_SERVER != '') {
-            $mc->set('user-session-' . $_SESSION['id'], $is_registered, (60 * 30));
-        }
-
-        return true;
-    }
-
-    return false;
+    return $registered === 'registered' ? $user->registered === true : true;
 }
 
 # Determine whether the current user is blacklisted from participating, by looking at his cumulative
@@ -488,60 +400,42 @@ function balloon($bill, $type)
 }
 
 
-# Convert the abbreviated, database-stored description of a bill's
-# status into meaningful description.
+# Convert the abbreviated, database-stored description of a bill's status (bills.status, which
+# rs-machine's RsMachine\StatusTranslation sets) into a meaningful description. A status it doesn't
+# know is returned as it is.
 function explain_status($status)
 {
     if (empty($status)) {
         return false;
     }
-    if ($status == 'continued') {
-        return 'Continued to Next Session';
-    }
-    if ($status == 'introduced') {
-        return 'Introduced';
-    }
-    if ($status == 'committee') {
-        return 'In Committee';
-    }
-    if ($status == 'in committee') {
-        return 'In Committee';
-    }
-    if ($status == 'in subcommittee') {
-        return 'In Subcommittee';
-    }
-    if ($status == 'failed subcommittee') {
-        return 'Subcommittee Recommends Killing the Bill';
-    }
-    if ($status == 'passed subcommittee') {
-        return 'Subcommittee Recommends Passing the Bill';
-    }
-    if ($status == 'failed committee') {
-        return 'Failed to Pass in Committee';
-    }
-    if ($status == 'stricken') {
-        return 'Bill Killed at Sponsor’s Request';
-    }
-    if ($status == 'passed house') {
-        return 'Passed the House';
-    }
-    if ($status == 'passed senate') {
-        return 'Passed the Senate';
-    }
-    if ($status == 'passed') {
-        return 'Passed the General Assembly';
-    }
-    if ($status == 'failed') {
-        return 'Failed to Advance';
-    }
-    if ($status == 'approved') {
-        return 'Signed into Law';
-    }
-    if ($status == 'incorporated') {
-        return 'Incorporated into Another Bill';
-    } else {
-        return $status;
-    }
+
+    $descriptions = [
+        'introduced' => 'Introduced',
+        'committee' => 'In Committee',
+        'in committee' => 'In Committee',
+        'in subcommittee' => 'In Subcommittee',
+        'failed subcommittee' => 'Subcommittee Recommends Killing the Bill',
+        'passed subcommittee' => 'Subcommittee Recommends Passing the Bill',
+        'failed committee' => 'Failed to Pass in Committee',
+        'passed committee' => 'Passed Committee',
+        'continued' => 'Continued to Next Session',
+        'stricken' => 'Bill Killed at Sponsor’s Request',
+        'incorporated' => 'Incorporated into Another Bill',
+        'passed house' => 'Passed the House',
+        'failed house' => 'Failed in the House',
+        'passed senate' => 'Passed the Senate',
+        'failed senate' => 'Failed in the Senate',
+        'passed' => 'Passed the General Assembly',
+        'failed' => 'Failed to Advance',
+        'approved' => 'Signed into Law',
+        'signed by governor' => 'Signed into Law',
+        'vetoed' => 'Vetoed by the Governor',
+        'vetoed by governor' => 'Vetoed by the Governor',
+        // Without the governor's signature, or over a veto.
+        'enacted' => 'Became Law',
+    ];
+
+    return $descriptions[$status] ?? $status;
 }
 
 # A simple wrapper for CURL.
@@ -575,15 +469,16 @@ function district_to_id($number, $chamber)
         return false;
     }
 
-    # Select the information from the database.
+    # Select the information from the database. (The number comes from Open States, by way of
+    # Location::coords_to_districts().)
     $sql = 'SELECT id
 			FROM districts
-			WHERE number = ' . $number . ' AND chamber = "' . $chamber . '"
+			WHERE number = ? AND chamber = ?
 			AND date_ended IS NULL';
-    $result = mysqli_query($GLOBALS['db'], $sql);
+    $result = mysqli_execute_query($GLOBALS['db'], $sql, [(string) $number, (string) $chamber]);
 
     # Continue if we've got a match.
-    if (mysqli_num_rows($result) > 0) {
+    if ($result !== false && mysqli_num_rows($result) > 0) {
         # Return the database ID.
         $district = mysqli_fetch_array($result);
         return $district['id'];
@@ -1103,61 +998,16 @@ function sort_by_length($a, $b)
     return mb_strlen($b) - mb_strlen($a);
 }
 
-# This is used as the preg_replace_callback function that inserts dictionary links into text.
+# The preg_replace_callback() function that marks a defined term in a bill's text (with the pattern
+# that Bill2::get_terms() makes), for its definition to be shown. The term is the whole match.
 function replace_terms($term)
 {
     if (!isset($term)) {
         return false;
     }
 
-    /*
-     * If the provided term is an array of terms, just use the first one. This might seem odd,
-     * but note that this function is written to be used within preg_replace_callback(), the
-     * PCRE provides an array-based word listing, and we only want the first one.
-     */
     if (is_array($term)) {
         $term = $term[0];
-    }
-
-    /*
-     * If we have already marked this term as blacklisted -- that is, as a word that is a subset
-     * of a longer term -- then just return the term without marking it as a dictionary term.
-     */
-    if (isset($term_blacklist) && (in_array(mb_strtolower($term), $term_blacklist))) {
-        return $term;
-    }
-
-    /*
-     * Determine whether this term is made up of multiple words, so that we can eliminate any
-     * terms from our arrays of terms that are any of the individual words that make up this
-     * term. That is, if this term is "person or people," and "person" is another term in our
-     * array, then we want to drop "person," to avoid display overlapping terms.
-     */
-    $num_spaces = mb_substr_count($term, ' ');
-
-    if ($num_spaces > 0) {
-        /*
-         * Use that separator to break the term up into an array of words.
-         */
-        $term_components = explode(' ', $term);
-
-        /*
-         * Step through each the the words that make up this phrase, and add each of them to
-         * the blacklist, so that we can skip this word next time it appears in this law.
-         */
-        foreach ($term_components as $word) {
-            $term_blacklist[] = mb_strtolower($word);
-        }
-
-        /*
-         * Now step through each two-word sub-phrase that make up this 3+-word phrase (assuming
-         * that there are any) and add each of them to the blacklist.
-         */
-        if ($num_spaces > 1) {
-            for ($i = 0; $i < $num_spaces; $i++) {
-                $term_blacklist[] = mb_strtolower($term_components[$i] . ' ' . $term_components[$i + 1]);
-            }
-        }
     }
 
     return '<span class="dictionary">' . $term . '</span>';

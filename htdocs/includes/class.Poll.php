@@ -26,15 +26,16 @@ class Poll
         $database = new Database();
         $database->connect_mysqli();
 
-        $sql = 'SELECT *
+        $sql = 'SELECT 1
 				FROM polls
-				WHERE user_id=
+				WHERE user_id =
 					(SELECT id
 					FROM users
-					WHERE cookie_hash = "' . $_SESSION['id'] . '")
-				AND bill_id=' . $this->bill_id;
-        $result = mysqli_query($GLOBALS['db'], $sql);
-        if (mysqli_num_rows($result) === 0) {
+					WHERE cookie_hash = ?)
+				AND bill_id = ?
+				LIMIT 1';
+        $result = mysqli_execute_query($GLOBALS['db'], $sql, [(string) $_SESSION['id'], (int) $this->bill_id]);
+        if ($result === false || mysqli_num_rows($result) === 0) {
             return false;
         }
 
@@ -76,15 +77,11 @@ class Poll
         $database = new Database();
         $database->connect_mysqli();
 
-        $sql = 'SELECT COUNT(*) AS total,
-                    (SELECT COUNT(*)
-                    FROM polls
-                    WHERE bill_id = ' . $this->bill_id . '
-                    AND vote = "y") AS yes
+        $sql = 'SELECT COUNT(*) AS total, COALESCE(SUM(vote = "y"), 0) AS yes
                 FROM polls
-                WHERE bill_id= ' . $this->bill_id;
-        $result = mysqli_query($GLOBALS['db'], $sql);
-        if (mysqli_num_rows($result) == 0) {
+                WHERE bill_id = ?';
+        $result = mysqli_execute_query($GLOBALS['db'], $sql, [(int) $this->bill_id]);
+        if ($result === false || mysqli_num_rows($result) == 0) {
             return false;
         }
 

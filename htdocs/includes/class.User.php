@@ -272,7 +272,7 @@ class User
         if (isset($bills) && is_array($bills) && count($bills) > 0) {
             $bills = array_slice($bills, 0, 10);
         } else {
-            $bill = false;
+            $bills = false;
         }
 
         # Store this user's recommendations in Memcached for the next half-hour. We keep it brief

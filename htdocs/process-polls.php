@@ -59,7 +59,7 @@ function respond($status, $json)
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode($json);
     } else {
-        header('Location: https://' . $_SERVER['SERVER_NAME'] . $return_to);
+        header('Location: ' . SITE_BASE_URL . $return_to);
     }
     exit;
 }

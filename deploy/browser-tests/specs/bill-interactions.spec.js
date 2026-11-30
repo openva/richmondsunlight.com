@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { postComment } = require('../comments');
 
 const billPath = '/bill/2025/hb41/';
 const apiBaseUrl = process.env.PLAYWRIGHT_API_BASE_URL;
@@ -81,21 +82,13 @@ test.describe('Bill interactions', () => {
 
     await page.goto(billPath);
     const billId = await page.locator('#bill_id').first().inputValue();
-    const commentResponse = await request.post('/process-comments.php', {
-      // The bizarre field names are an anti-spam measure.
-      form: {
-        expiration_date: 'Playwright Tester',
-        zip: 'playwright@example.com',
-        age: 'https://example.com',
-        bill_id: billId,
-        comment: commentText,
-      },
+    await postComment(request, {
+      expiration_date: 'Playwright Tester',
+      zip: 'playwright@example.com',
+      age: 'https://example.com',
+      bill_id: billId,
+      comment: commentText,
     });
-
-    if (!commentResponse.ok()) {
-        const body = await commentResponse.text();
-        throw new Error(`Comment POST failed: ${commentResponse.status()} ${body}`);
-    }
 
     await page.reload();
     await expect(page.locator('#comment-list')).toContainText(commentText, { timeout: 15000 });
@@ -107,23 +100,14 @@ test.describe('Bill interactions', () => {
     const commentText = `Playwright logged-in comment ${Date.now()}`;
 
     await page.goto(billPath);
-    // sleep for 5 seconds to avoid rate limiting
-    await page.waitForTimeout(5000);
     const billId = await page.locator('#bill_id').first().inputValue();
-    const commentResponse = await page.request.post('/process-comments.php', {
-      form: {
-        expiration_date: 'Playwright Tester',
-        zip: 'testuser@example.com',
-        age: 'https://example.com',
-        bill_id: billId,
-        comment: commentText,
-      },
+    await postComment(page.request, {
+      expiration_date: 'Playwright Tester',
+      zip: 'testuser@example.com',
+      age: 'https://example.com',
+      bill_id: billId,
+      comment: commentText,
     });
-
-    if (!commentResponse.ok()) {
-        const body = await commentResponse.text();
-        throw new Error(`Comment POST failed: ${commentResponse.status()} ${body}`);
-    }
 
     await page.reload();
     await expect(page.locator('#comment-list')).toContainText(commentText, { timeout: 15000 });

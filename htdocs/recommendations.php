@@ -31,7 +31,7 @@ resume_session();
 if (@logged_in() === false) {
     # If the user isn't logged in, he shouldn't even be seeing this page in the first place.
     # Send him to the home page, for lack of any better idea.
-    header('Location: http://' . $_SERVER['SERVER_NAME'] . '/');
+    header('Location: ' . SITE_BASE_URL . '/');
     exit;
 }
 

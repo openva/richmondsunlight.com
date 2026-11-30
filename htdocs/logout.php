@@ -35,6 +35,6 @@ session_destroy();
 if (!empty($_SERVER['HTTP_REFERER'])) {
     header('Location: ' . $_SERVER['HTTP_REFERER']);
 } else {
-    header('Location: http://' . $_SERVER['SERVER_NAME'] . '/');
+    header('Location: ' . SITE_BASE_URL . '/');
 }
 exit;

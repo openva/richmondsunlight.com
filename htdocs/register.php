@@ -257,37 +257,38 @@ if (isset($_POST['submit'])) {
         $chars = 'bcdfghjklmnpqrstvxyz0123456789';
         $hash = mb_substr(str_shuffle($chars), 0, 8);
 
-        # Assemble the URL-style account creation/update data.
-        $user_query = 'dashboard=y&type=free&name=' . urlencode($form_data['name']) . '&email=' . urlencode($form_data['email']) .
-            '&password=' . urlencode($form_data['password']) . '&private_hash=' . urlencode($hash);
-        if (!empty($form_data['organization'])) {
-            $user_query .= '&organization=' . urlencode($form_data['organization']);
-        }
-        if (!empty($form_data['url'])) {
-            $user_query .= '&url=' . urlencode($form_data['url']);
-        }
+        # The account's fields. (create_user() leaves out the empty ones.)
+        $new_user = [
+            'dashboard' => 'y',
+            'type' => 'free',
+            'name' => $form_data['name'],
+            'email' => $form_data['email'],
+            'password' => $form_data['password'],
+            'private_hash' => $hash,
+            'organization' => $form_data['organization'] ?? '',
+            'url' => $form_data['url'] ?? '',
+            'zip' => $form_data['zip'] ?? '',
+            'mailing_list' => $form_data['mailing_list'] ?? '',
+        ];
         if (!empty($form_data['zip'])) {
-            $user_query .= '&zip=' . urlencode($form_data['zip']);
-
             # Get this user's coordinates.
             $location = new Location();
             $location->zip = $form_data['zip'];
             $coordinates = $location->get_coordinates();
-            if (is_numeric($coordinates['lat']) && is_numeric($coordinates['lng'])) {
-                $user_query .= '&latitude=' . $coordinates['lat'] . '&longitude=' . $coordinates['lng'];
+            if (is_array($coordinates) && is_numeric($coordinates['latitude'] ?? null) && is_numeric($coordinates['longitude'] ?? null)) {
+                $new_user['latitude'] = $coordinates['latitude'];
+                $new_user['longitude'] = $coordinates['longitude'];
             }
-        }
-        if (!empty($form_data['mailing_list'])) {
-            $user_query .= '&mailing_list=' . urlencode($form_data['mailing_list']);
         }
 
         # Create a brand-new account. Though it's tempting to merge this new account with
         # any existing account data, it's really just more trouble than it's worth.
-        $result = create_user($user_query);
+        $result = create_user($new_user);
 
         if ($result === false) {
+            # (Not what they entered, which includes their password. create_user() logs why.)
             $log->put('Somebody tried to create an account, and it failed entirely. They are '
-                . 'frustrated now. Input: ' . $user_query, 6);
+                . 'frustrated now.', 6);
             $page_body = '<p>Your registration has failed mysteriously, in a way that indicates
 				that some sort of a bug is at work. Please do us a favor and <a
 				href="/contact/">contact us</a> to report that you got this error. We’ll figure

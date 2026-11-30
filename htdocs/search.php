@@ -83,7 +83,7 @@ if (!empty($q)) {
     # If it's a bill, just redirect to the bill page.
     if (preg_match('/([hs]{1})([bjr]{1})([[:space:]]?)([0-9]+)/Di', $q)) {
         $q = str_replace(' ', '', $q);
-        header('Location: http://' . $_SERVER['SERVER_NAME'] . '/bill/' . SESSION_YEAR . '/' . mb_strtolower($q) . '/');
+        header('Location: ' . SITE_BASE_URL . '/bill/' . SESSION_YEAR . '/' . mb_strtolower($q) . '/');
         exit;
     }
 
@@ -126,10 +126,9 @@ if (!empty($q)) {
         $page_body .= '<p>' . number_format($result['total_found']) . ' results found.</p>
 		<div class="results">';
 
-        # Iterate through the results and build up a list of IDs.
-        foreach ($result['matches'] as $law_id => $details) {
-            $ids[] = $law_id;
-        }
+        # Iterate through the results and build up a list of IDs. (With none, Sphinx gives no
+        # matches.)
+        $ids = array_keys($result['matches'] ?? []);
 
         # Feed the resulting list of IDs to the function that will retrieve them.
         $bills = new Bill2();
@@ -137,12 +136,17 @@ if (!empty($q)) {
         $i = 0;
         $documents = array();
 
+        # (Only a bill with a summary gets an excerpt: an empty document crashes Sphinx's searchd, and
+        # with it, until it restarts, everybody's searches.)
         foreach ($ids as $bills->id) {
             $tmp = $bills->info();
             $bill_list->$i = $tmp;
-            $documents[] = strip_tags($tmp['summary']);
+            $summary = trim(strip_tags((string) ($tmp['summary'] ?? '')));
+            if ($summary !== '') {
+                $documents[$i] = $summary;
+            }
             $i++;
-        };
+        }
 
         # Define the options that we'll use for our excerption query.
         $options = array(
@@ -154,14 +158,21 @@ if (!empty($q)) {
             'single_passage'    => true,
         );
 
-        # Ask Sphinx to provide us with excerpts for each of these results.
-        $excerpts = $sphinx->BuildExcerpts($documents, 'bills', $q, $options);
+        # Ask Sphinx to provide us with excerpts for each of these results, which it gives in the same
+        # order, and put each with its bill.
+        $excerpts = array();
+        if (count($documents) > 0) {
+            $built = $sphinx->BuildExcerpts(array_values($documents), 'bills', $q, $options);
+            if (is_array($built)) {
+                $excerpts = array_combine(array_keys($documents), $built);
+            }
+        }
 
         $i = 0;
         foreach ($bill_list as $search_result) {
             $page_body .= '<h2><a href="' . $search_result['url'] . '">' . $search_result['catch_line']
                 . ' (' . mb_strtoupper($search_result['number']) . ')</a></h2>
-				<p class="excerpt">' . $excerpts[$i] . '</p>
+				<p class="excerpt">' . ($excerpts[$i] ?? '') . '</p>
 				<p class="url"><a href="'
                     . $search_result['url'] . '">' . htmlspecialchars($search_result['url']) . '</a></p>';
             $i++;

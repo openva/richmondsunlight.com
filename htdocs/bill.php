@@ -1361,7 +1361,7 @@ if (isset($comments) && is_array($comments)) {
         }
 
         // If this comment is an editor's pick, apply a special style and add a note.
-        elseif ($comment['editors_pick'] == 'y') {
+        elseif (($comment['editors_pick'] ?? '') == 'y') {
             $page_body .= ' editors-pick';
             $badge = '<div class="notice">Editor’s Pick</div>';
         }
@@ -1420,31 +1420,26 @@ if (($bill['session_id'] == SESSION_ID)) {
 		<textarea rows="16" cols="60" name="comment[comment]" id="comment" required></textarea><br />
 		<small>(Limited HTML is OK: &lt;a&gt;, &lt;em&gt;, &lt;strong&gt;, &lt;s&gt)</small><br />';
 
-    if (isset($user)) {
-        // Create a new instance of the comments-subscription class
+    // Somebody logged in to an account they've registered can be emailed this bill's comments.
+    // (process-comments.php subscribes nobody else: a commenter's email address could be anybody's.)
+    if (isset($user) && logged_in('registered')) {
         $subscription = new CommentSubscription();
-        // Give it the user's ID and the bill's ID.
         $subscription->user_id = $user['id'];
         $subscription->bill_id = $bill['id'];
 
-        // Get the user's subscription status. (Either false or, if true, we get a hash of the
-        // subscription ID.
+        // false, or the subscription's hash.
         $subscription_status = $subscription->is_subscribed();
 
         $debug_timing['subscription determined'] = microtime(true);
 
-        // If the person isn't already subscribed to this bill's comments.
-       /*if ($subscription_status === false) {
+        if ($subscription_status === false) {
             $page_body .= '<input type="checkbox" value="y" name="comment[subscribe]"'
             . ' id="subscribe" /> <label for="subscribe"><strong>Subscribe</strong> <small>get future'
-            . ' comments by e-mail</small></label><br />';
+            . ' comments by email</small></label><br />';
+        } else {
+            $page_body .= '<strong>You are subscribed</strong> to be emailed future comments
+                on this bill. <a href="/unsubscribe/' . $subscription_status . '/">Unsubscribe?</a><br />';
         }
-
-        // Otherwise, if the person is subscribed to this bill's comments.
-        else {
-            $page_body .= '<strong>You are subscribed</strong> to be e-mailed future comments
-                to this bill. <a href="/unsubscribe/' . $subscription_status . '/">Unsubscribe?</a><br />';
-        }*/
     }
 
     $page_body .= '
@@ -1469,7 +1464,7 @@ if (($bill['session_id'] == SESSION_ID)) {
                         age = $("#age").val(),
                         comment = $("#comment").val(),
                         bill_id = $("#bill_id").val(),
-                        subscribe = $("#subscribe").val();
+                        subscribe = $("#subscribe").is(":checked") ? "y" : "";
 
                     var posting = $.post(
                         "/process-comments.php",

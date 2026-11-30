@@ -18,7 +18,7 @@
 --
 
 INSERT IGNORE INTO `minutes` (`id`, `date`, `chamber`, `text`) VALUES
-(90001,'2026-01-26','house','Called to order at 12 m. by Don Scott, Speaker
+(9001,'2026-01-26','house','Called to order at 12 m. by Don Scott, Speaker
 
 Mace placed on Speaker''s table by Sergeant at Arms
 

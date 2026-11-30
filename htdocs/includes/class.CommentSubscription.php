@@ -1,168 +1,220 @@
 <?php
 
-# Allow people to subscribe to (or cease subscribing to) comments to particular bills via e-mail.
+/**
+ * Subscriptions to a bill's comments: somebody with an account who has asked, when commenting, to be
+ * emailed the comments posted after theirs. Each subscription's hash is in the link that stops it
+ * (/unsubscribe/{hash}/, unsubscribe.php).
+ */
 class CommentSubscription
 {
     public $user_id;
     public $bill_id;
     public $hash;
+
+    /** The bill's subscribers, from listing(), for send_email(). */
     public $subscriptions;
+
+    /** The comment to send, for send_email(): its name, comment, and user_id (its author's). */
     public $comment;
 
-    # Save a new subscription for a given user for a given bill.
-    public function save()
+    /**
+     * Subscribe the user to the bill's comments. Subscribing again changes nothing.
+     */
+    public function save(): bool
     {
-        if (!isset($this->user_id) || !isset($this->bill_id)) {
+        if (empty($this->user_id) || empty($this->bill_id)) {
+            return false;
+        }
+        if ($this->is_subscribed() !== false) {
+            return true;
+        }
+
+        $database = new Database();
+        $database->connect_mysqli();
+
+        // Eight hex characters, as the unsubscribe link's address requires.
+        $result = mysqli_execute_query(
+            $GLOBALS['db'],
+            'INSERT INTO comments_subscriptions SET user_id = ?, bill_id = ?, hash = ?, date_created = NOW()',
+            [(int) $this->user_id, (int) $this->bill_id, bin2hex(random_bytes(4))]
+        );
+
+        return $result !== false;
+    }
+
+    /**
+     * End the subscription whose hash this is.
+     */
+    public function delete(): bool
+    {
+        if (empty($this->hash)) {
             return false;
         }
 
         $database = new Database();
         $database->connect_mysqli();
 
-        $sql = 'INSERT INTO comments_subscriptions
-				SET user_id=' . $this->user_id . ', bill_id=' . $this->bill_id . ',
-				hash="' . generate_hash(8) . '", date_created=now()';
-        $result = mysqli_query($GLOBALS['db'], $sql);
-        if ($result === false) {
-            return false;
-        }
+        $result = mysqli_execute_query($GLOBALS['db'], 'DELETE FROM comments_subscriptions WHERE hash = ?', [(string) $this->hash]);
 
-        return true;
+        return $result !== false;
     }
 
-    # Terminate an existing subscription. Requires the unique hash.
-    public function delete()
+    /**
+     * The subscription whose hash this is, with its bill (number, year, and catch_line), or null if
+     * there's none.
+     */
+    public static function find(string $hash): ?array
     {
-        if (!isset($this->hash)) {
-            return false;
+        if (preg_match('/^[0-9a-z]{8}$/', $hash) !== 1) {
+            return null;
         }
 
         $database = new Database();
         $database->connect_mysqli();
 
-        $sql = 'DELETE FROM comments_subscriptions
-                WHERE hash="' . $this->hash . '"';
-        $result = mysqli_query($GLOBALS['db'], $sql);
-        if ($result === false) {
-            return false;
-        }
+        $result = mysqli_execute_query(
+            $GLOBALS['db'],
+            'SELECT comments_subscriptions.hash, comments_subscriptions.user_id,
+                    comments_subscriptions.bill_id, bills.number, bills.catch_line, sessions.year
+                FROM comments_subscriptions
+                LEFT JOIN bills
+                    ON comments_subscriptions.bill_id = bills.id
+                LEFT JOIN sessions
+                    ON bills.session_id = sessions.id
+                WHERE comments_subscriptions.hash = ?',
+            [$hash]
+        );
 
-        return true;
+        return ($result !== false ? mysqli_fetch_assoc($result) : null) ?: null;
     }
 
-    # Get a listing of all subscriptions for a given bill. We call this "listing" and not "list"
-    # because list() is an existing PHP function.
+    /**
+     * The bill's subscribers (those with an email address): each one's user_id, name, email, and
+     * hash. (It's "listing" because list() is PHP's.)
+     *
+     * @return array|false False if there are none.
+     */
     public function listing()
     {
-        if (!isset($this->bill_id)) {
+        if (empty($this->bill_id)) {
             return false;
         }
 
         $database = new Database();
         $database->connect_mysqli();
 
-        $sql = 'SELECT users.name, users.email, comments_subscriptions.hash
-				FROM comments_subscriptions LEFT JOIN users
-				ON comments_subscriptions.user_id=users.id
-				WHERE comments_subscriptions.bill_id=' . $this->bill_id;
-        $result = mysqli_query($GLOBALS['db'], $sql);
-        if (($result === false) || (mysqli_num_rows($result) < 1)) {
+        $result = mysqli_execute_query(
+            $GLOBALS['db'],
+            'SELECT users.id AS user_id, users.name, users.email, comments_subscriptions.hash
+                FROM comments_subscriptions
+                JOIN users
+                    ON comments_subscriptions.user_id = users.id
+                WHERE comments_subscriptions.bill_id = ? AND users.email IS NOT NULL AND users.email != ""
+                ORDER BY comments_subscriptions.id',
+            [(int) $this->bill_id]
+        );
+        if ($result === false || mysqli_num_rows($result) < 1) {
             return false;
         }
 
-        # Initialize the array that will store a list of the subscribers for this bill.
-        $subscriptions = array();
-
-        # Build up that array.
-        while ($subscriber = mysqli_fetch_array($result)) {
-            $subscriber = array_map('stripslashes_nullsafe', $subscriber);
-            $subscriptions[] = $subscriber;
+        $subscriptions = [];
+        while ($subscriber = mysqli_fetch_assoc($result)) {
+            $subscriptions[] = array_map('stripslashes_nullsafe', $subscriber);
         }
 
         return $subscriptions;
     }
 
-    # Determine whether a given user is subscribed to a given bill already. If not, returns false.
-    # if so, returns the subscription hash.
+    /**
+     * Whether the user is subscribed to the bill's comments.
+     *
+     * @return string|false The subscription's hash, or false if they're not subscribed.
+     */
     public function is_subscribed()
     {
-        if (!isset($this->user_id) || !isset($this->bill_id)) {
+        if (empty($this->user_id) || empty($this->bill_id)) {
             return false;
         }
 
         $database = new Database();
         $database->connect_mysqli();
 
-        $sql = 'SELECT hash
-				FROM comments_subscriptions
-				WHERE user_id=' . $this->user_id . ' AND bill_id=' . $this->bill_id;
-        $result = mysqli_query($GLOBALS['db'], $sql);
-        if (mysqli_num_rows($result) < 1) {
-            return false;
-        }
-        $subscription = mysqli_fetch_array($result);
+        $result = mysqli_execute_query(
+            $GLOBALS['db'],
+            'SELECT hash FROM comments_subscriptions WHERE user_id = ? AND bill_id = ? LIMIT 1',
+            [(int) $this->user_id, (int) $this->bill_id]
+        );
+        $subscription = $result !== false ? mysqli_fetch_assoc($result) : null;
 
-        return $subscription['hash'];
+        return $subscription['hash'] ?? false;
     }
 
-    # Send out an e-mail notifying a list of subscribers that a new comment has been posted to a
-    # bill.
-    public function send_email()
+    /**
+     * Email the comment to the bill's subscribers, but not to its author.
+     *
+     * @return int|false How many were sent, or false without subscribers, a comment, or the bill.
+     */
+    public function send_email(Mailer $mailer)
     {
-        # Make sure that we have a list of subscriptions to this bill.
-        if (!isset($this->subscriptions) || !array($this->subscriptions) || (count($this->subscriptions) < 1)) {
+        if (empty($this->subscriptions) || !is_array($this->subscriptions)) {
             return false;
         }
-
-        # And make sure that we have an array containing the comment, its author, etc.
-        if (!isset($this->comment) || !array($this->comment) || (count($this->comment) < 1)) {
+        if (empty($this->comment) || !is_array($this->comment) || !isset($this->comment['comment'])) {
             return false;
         }
 
         $tmp = new Bill2();
         $tmp->id = $this->bill_id;
         $bill = $tmp->info();
-
-        // Mail.php isn't guaranteed in local/test environments; skip notifications if missing.
-        $mail_path = stream_resolve_include_path('Mail.php');
-        if ($mail_path === false) {
+        if (empty($bill)) {
             return false;
         }
-        include_once $mail_path;
 
-        # Iterate through every subscriber and e-mail them.
-        // I have to suspect that PEAR::Mail can handle this without iterating through, in one
-        // fell swoop.
+        $sent = 0;
         foreach ($this->subscriptions as $subscriber) {
-            # Put together the headers for our e-mail.
-            $headers['Content-Type'] = "text/plain; charset=\"UTF-8\"";
-            $headers['Content-Transfer-Encoding'] = "8bit";
-            $headers['From'] = '"Richmond Sunlight" <do_not_reply@richmondsunlight.com>';
-            $headers['Subject'] = 'Comment on: ' . $bill['catch_line'] . ' ('
-                . mb_strtoupper($bill['number']) . ')';
-            //$headers['To'] = '"'.$subscriber['name'].'" <'.$subscriber['email'].'>';
-            $headers['To'] = '"Waldo Jaquith" <waldo@jaquith.org>';
+            if (isset($this->comment['user_id']) && (int) $subscriber['user_id'] === (int) $this->comment['user_id']) {
+                continue;
+            }
+            $message = self::message($bill, $this->comment, $subscriber['hash']);
+            if ($mailer->send($subscriber['email'], (string) $subscriber['name'], $message['subject'], $message['text'], $message['html'], $message['headers'])) {
+                $sent++;
+            }
+        }
 
-            # Specify the recipient as being the same as the "To" field.
-            $recipient = $headers['To'];
+        return $sent;
+    }
 
-            # Assemble the body of the e-mail.
-            $body = 'In response to "' . $bill['catch_line'] . '" (' . mb_strtoupper($bill['number']) . '), '
-                . $this->comment['name'] . ' wrote:' . "\r\r" . $this->comment['comment'] . "\r\r"
-                . $bill['url'] . "\r\rUnsubscribe from this Discussion \r"
-                . 'https://www.richmondsunlight.com/unsubscribe/' . $subscriber['hash'] . '/';
+    /**
+     * The email about a comment: subject, text, html, and headers (List-Unsubscribe, for one-click
+     * unsubscribing).
+     */
+    private static function message(array $bill, array $comment, string $hash): array
+    {
+        $number = mb_strtoupper($bill['number']);
+        $catch_line = html_entity_decode(strip_tags((string) $bill['catch_line']), ENT_QUOTES);
+        $name = trim(strip_tags((string) ($comment['name'] ?? '')));
+        $text = trim(html_entity_decode(strip_tags((string) $comment['comment']), ENT_QUOTES));
+        $discussion = $bill['url'] . '#comments';
+        $unsubscribe = 'https://www.richmondsunlight.com/unsubscribe/' . $hash . '/';
+        $html = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
-            # Send the e-mail.
-            // THIS SHOULD REALLY BE DONE AS A BASE-64 E-MAIL. 7-bit e-mails are limited to 998
-            // characters per line, which is a problem for some of these e-mails. Besides, the
-            // content of these e-mails often contain HTML, so that'd be a chance to render those
-            // fully, rather than stripping out the HTML.
-            /*
-             * $mail_object =& Mail::factory( 'mail' );
-             * $mail_object->send($recipient, $headers, $body);
-             */
-        } // end foreach
-
-        return true;
-    } // end send_email
+        return [
+            'subject' => 'Comment on ' . $number . ': ' . $catch_line,
+            'text' => $name . ' commented on ' . $number . ' (' . $catch_line . "):\n\n" . $text . "\n\n"
+                . 'Read the discussion: ' . $discussion . "\n\n"
+                . 'You get these because you asked to, when you commented on ' . $number . '. To stop '
+                . 'them, unsubscribe: ' . $unsubscribe . "\n",
+            'html' => '<div style="font-family: Georgia, serif; max-width: 40em;">'
+                . '<p><strong>' . $html($name) . '</strong> commented on <a href="' . $html($discussion) . '">'
+                . $html($number) . '</a> (' . $html($catch_line) . '):</p>'
+                . '<blockquote>' . nl2br($html($text)) . '</blockquote>'
+                . '<p><a href="' . $html($discussion) . '">Read the discussion</a>.</p>'
+                . '<p style="font-size: small;">You get these because you asked to, when you commented on '
+                . $html($number) . '. To stop them, <a href="' . $html($unsubscribe) . '">unsubscribe</a>.</p></div>',
+            'headers' => [
+                'List-Unsubscribe' => '<' . $unsubscribe . '>',
+                'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click',
+            ],
+        ];
+    }
 }
