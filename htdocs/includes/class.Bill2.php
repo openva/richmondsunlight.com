@@ -570,11 +570,12 @@ class Bill2
             $this->javascript = '<script>var section_number = "' . $code_sections[0]['section_number'] . '";</script>';
 
             /*
-             * Check Memcached.
+             * Check Memcached, which keeps a bill's patterns indefinitely. (The key's version is
+             * that of the patterns.)
              */
             $cache = $this->getCache();
             if ($cache !== null) {
-                $this->term_pcres = $cache->get('definitions-' . $bill_id);
+                $this->term_pcres = $cache->get('definitions-2-' . $bill_id);
                 if ($cache->getResultCode() == Memcached::RES_SUCCESS) {
                     return true;
                 }
@@ -590,59 +591,38 @@ class Bill2
              * works.
              */
             $url .= $code_sections[0]['section_number'];
-            $terms = $this->fetchTerms(urldecode($url));
-            $terms = (array) json_decode($terms);
+            $response = $this->fetchTerms(urldecode($url));
+            $decoded = $response === false ? null : json_decode($response, true);
+
+            // The terms: a list of words and phrases. (Anything else in a reply isn't a term.)
+            $terms = array_values(array_filter(
+                is_array($decoded) && array_is_list($decoded) ? $decoded : [],
+                fn($term) => is_string($term) && trim($term) !== ''
+            ));
             if (count($terms) == 0) {
                 return false;
             }
 
             /*
-             * If we now have terms, put them to work.
+             * Arrange our terms from longest to shortest. This is to ensure that the most specific
+             * terms are defined (e.g. "person of interest") rather than the broadest terms (e.g.
+             * "person").
              */
-            if ($terms !== false) {
-                /*
-                 * Arrange our terms from longest to shortest. This is to ensure that the most specific
-                 * terms are defined (e.g. "person of interest") rather than the broadest terms (e.g.
-                 * "person").
-                 */
-                usort($terms, 'sort_by_length');
+            usort($terms, 'sort_by_length');
 
-                /*
-                 * Store a list of the dictionary terms as an array, which is required for
-                 * preg_replace_callback, the function that we use to insert the definitions.
-                 */
-                $term_pcres = array();
-                foreach ($terms as $term) {
-                    /*
-                     * Step through each character in this word.
-                     */
-                    for ($i = 0; $i < mb_strlen($term); $i++) {
-                        /*
-                         * If there are any uppercase characters, then make this PCRE string case
-                         * sensitive.
-                         */
-                        if ((ord($term[$i]) >= 65) && (ord($term[$i]) <= 90)) {
-                            $term_pcres[] = '/\b' . $term . '(s?)\b(?![^<]*>)/';
-                            $caps = true;
-                            break;
-                        }
-                    }
-
-                    /*
-                     * If we have determined that this term does not contain capitalized letters, then
-                     * create a case-insensitive PCRE string.
-                     */
-                    if (!isset($caps)) {
-                        $term_pcres[] = '/\b' . $term . '(s?)\b(?![^<]*>)/i';
-                    }
-
-                    /*
-                     * Unset our flag -- we don't want to have it set the next time through.
-                     */
-                    if (isset($caps)) {
-                        unset($caps);
-                    }
-                }
+            /*
+             * A pattern for each term, for preg_replace_callback(), which inserts the definitions.
+             * It matches the term (or its plural), not as part of a longer word (nor between
+             * letters, for a term that begins or ends with punctuation, like "Fund (the Fund)"),
+             * and not within a tag. A term with capitals is matched only with them ("Board"); one
+             * without, in any case. Its characters are only its own: a term with a "/" or a "("
+             * would otherwise make its pattern, and with it every term's replacement (which is
+             * the bill's whole summary), fail.
+             */
+            $term_pcres = array();
+            foreach ($terms as $term) {
+                $case = preg_match('/[A-Z]/', $term) === 1 ? '' : 'i';
+                $term_pcres[] = '/(?<!\w)' . preg_quote($term, '/') . '(s?)(?!\w)(?![^<]*>)/' . $case;
             }
 
             /*
@@ -654,7 +634,7 @@ class Bill2
              * Save this list of definitions.
              */
             if ($cache !== null) {
-                $cache->set('definitions-' . $bill_id, $this->term_pcres);
+                $cache->set('definitions-2-' . $bill_id, $this->term_pcres);
             }
 
             return true;
@@ -692,11 +672,12 @@ class Bill2
         $this->text_hash = md5($this->text);
 
         /*
-         * See if we have this cached.
+         * See if we have this cached. (The key's version is that of this method's results.)
          */
         $cache = $this->getCache();
+        $cache_key = 'bill-changes-2-' . $this->text_hash;
         if ($cache !== null) {
-            $this->changes = $cache->get('bill-changes-' . $this->text_hash);
+            $this->changes = $cache->get($cache_key);
             if ($cache->getResultCode() == Memcached::RES_SUCCESS) {
                 return $this->changes;
             }
@@ -704,28 +685,35 @@ class Bill2
         unset($this->changes);
 
         /*
-         * If the phrase "A BILL to amend and reenact" is found in the first 500 characters of this
-         * bill, then it's amending an existing law.
+         * Only a bill that amends existing law has changes to it: its title (which bills' text has
+         * begun with until 2025) is "A BILL to amend and reenact…", and its enacting clause (with
+         * which bills' text begins since) says that sections are "amended and reenacted."
          */
-        if (mb_strpos(mb_substr($this->text, 0, 500), 'A BILL to amend and reenact') === false) {
+        if (
+            mb_strpos(mb_substr($this->text, 0, 500), 'A BILL to amend and reenact') === false
+            && mb_stripos($this->text, 'amended and reenacted') === false
+        ) {
             return false;
         }
 
         /*
-         * Figure out where the law actually starts.
+         * The law begins after the enacting clause's "as follows:", with the first section it
+         * amends ("§ 40.1-28.10. Minimum wages."). (Bills' text until 2025 had a space or a line
+         * between the two; since, the paragraphs have nothing between them, the "§" is often
+         * followed by a non-breaking space, and a section the bill adds begins with <ins>.)
          */
-        $parts = preg_split('/(:{1})(\s+)(§{1})(\s{1})/', $this->text);
-        if (($parts === false) || count($parts) < 2) {
+        if (preg_match('/:\s*(?:<ins>)?§(?:\s|&nbsp;|\x{a0})/u', $this->text, $match, PREG_OFFSET_CAPTURE) !== 1) {
             return false;
         }
-        $start = mb_strlen($parts[0]);
+        $this->text = substr($this->text, $match[0][1] + strpos($match[0][0], '§'));
 
         /*
-         * Hack off everything prior to the start of the proposed modifications.
+         * Hack off the section's heading, the rest of its line.
          */
-        $this->text = mb_substr($this->text, ($start + 10));
         $start = mb_strpos($this->text, "\n");
-        $this->text = mb_substr($this->text, ($start + 1));
+        if ($start !== false) {
+            $this->text = mb_substr($this->text, ($start + 1));
+        }
 
         /*
          * Rewrap the lines.
@@ -734,77 +722,50 @@ class Bill2
         $this->text = str_replace('</p><p>', "</p>\n\n<p>", $this->text);
 
         /*
-         * Figure out what the text of the law is currently.
+         * Each insertion and deletion, and where it is in the law as it stands (the text without
+         * the insertions), whose 50 characters on either side are its context. (The context is
+         * that law's, without markup, so that a change beside it isn't in it.)
          */
-        $before = preg_replace('/<ins>(.+)<\/ins>/sU', '\\2', $this->text);
-        $before = str_replace('<s>', '', $before);
-        $before = str_replace('</s>', '', $before);
-
-        /*
-         * Figure out what the text of the law would be under this bill.
-         */
-        $after = preg_replace('/<s>(.+)<\/s>/sU', '\\2', $this->text);
-        $after = str_replace('<ins>', '', $after);
-        $after = str_replace('</ins>', '', $after);
-
-        /*
-         * Extract the added and deleted text from this bill. Make an ungreedy match that includes
-         * newlines.
-         */
-        preg_match_all('/(.{0,50})<(ins|s)>(.+)<\/(ins|s)>(.{0,50}?)/sU', $this->text, $matches);
-
-        /*
-         * Establish an array in which we'll store the changes to the text.
-         */
-        $this->changes = array();
-
-        /*
-         * Iterate through every insertion and deletion.
-         */
-        $i = 0;
-        foreach ($matches[2] as $key => $type) {
-            /*
-             * Verbosely specify what type of change this is.
-             */
-            if ($type == 'ins') {
-                $type = 'insert';
+        $parts = preg_split('/(<ins>.*?<\/ins>|<s>.*?<\/s>)/su', $this->text, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
+        $law = '';
+        $found = [];
+        foreach ($parts === false ? [] : $parts as $part) {
+            if (preg_match('/^<(ins|s)>(.*)<\/\1>$/su', $part, $change) === 1) {
+                $found[] = [
+                    'type' => $change[1] === 'ins' ? 'insert' : 'delete',
+                    'text' => mb_convert_encoding($change[2], 'UTF-8', 'UTF-8'),
+                    'position' => mb_strlen($law),
+                ];
+                if ($change[1] === 's') {
+                    $law .= $change[2];
+                }
             } else {
-                $type = 'delete';
+                $law .= $part;
             }
-            $this->changes[$i]['type'] = $type;
+        }
+        $law = mb_convert_encoding($law, 'UTF-8', 'UTF-8');
 
-            /*
-             * Include the text in question.
-             */
-            $this->changes[$i]['text'] = mb_convert_encoding($matches[3][$i], 'UTF-8', 'UTF-8');
+        $this->changes = array();
+        foreach ($found as $change) {
+            $start = $change['position'];
+            $end = $start + ($change['type'] === 'delete' ? mb_strlen($change['text']) : 0);
+            $preceded_by = mb_substr($law, max(0, $start - 50), min(50, $start));
+            $followed_by = mb_substr($law, $end, 50);
+            $tag = $change['type'] === 'insert' ? 'ins' : 's';
 
-            /*
-             * Include the text and immediately precedes and follows the text in question.
-             */
-            $this->changes[$i]['preceded_by'] = mb_convert_encoding($matches[1][$i], 'UTF-8', 'UTF-8');
-            $this->changes[$i]['followed_by'] = mb_convert_encoding($matches[5][$i], 'UTF-8', 'UTF-8');
-
-            /*
-             * Include both the original and the new text, which is to say that we apply the
-             * transformation.
-             */
-            if ($type == 'insert') {
-                $this->changes[$i]['original'] = $this->changes[$i]['preceded_by'] . $this->changes[$i]['followed_by'];
-                $this->changes[$i]['new'] = $this->changes[$i]['preceded_by'] . $this->changes[$i]['text'] . $this->changes[$i]['followed_by'];
-            } elseif ($type == 'delete') {
-                $this->changes[$i]['original'] = $this->changes[$i]['preceded_by'] . $this->changes[$i]['text'] . $this->changes[$i]['followed_by'];
-                $this->changes[$i]['new'] = $this->changes[$i]['preceded_by'] . $this->changes[$i]['followed_by'];
-            }
-
-            $this->changes[$i]['diff'] = mb_convert_encoding($matches[0][$i], 'UTF-8', 'UTF-8');
-
-            /*
-             * Indicate at what point we are in the text, which is useful as only an approximate
-             * measure, to help provide guidance as to where this patch should be applied.
-             */
-            $this->changes[$i]['position'] = mb_strpos($this->text, $this->changes[$i]['diff']);
-
-            $i++;
+            $this->changes[] = [
+                'type' => $change['type'],
+                'text' => $change['text'],
+                'preceded_by' => $preceded_by,
+                'followed_by' => $followed_by,
+                // The passage as it is, and as the bill would make it.
+                'original' => $preceded_by . ($change['type'] === 'delete' ? $change['text'] : '') . $followed_by,
+                'new' => $preceded_by . ($change['type'] === 'insert' ? $change['text'] : '') . $followed_by,
+                'diff' => $preceded_by . '<' . $tag . '>' . $change['text'] . '</' . $tag . '>' . $followed_by,
+                // Where it is in the law as it stands (which is only approximately where to apply
+                // it, since the start of the law is found approximately).
+                'position' => $start,
+            ];
         }
 
         /*
@@ -818,7 +779,7 @@ class Bill2
          * Cache the results for three days.
          */
         if ($cache !== null) {
-            $cache->set('bill-changes-' . $this->text_hash, $this->changes, (60 * 60 * 24 * 3));
+            $cache->set($cache_key, $this->changes, (60 * 60 * 24 * 3));
         }
 
         return $this->changes;
