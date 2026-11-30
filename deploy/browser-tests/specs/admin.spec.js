@@ -114,5 +114,6 @@ test('a logged-in user’s recommended bills', async ({ page }) => {
   const response = await page.goto('/recommended-bills/');
   expect(response.status()).toBe(200);
   await expect(page.locator('h1')).toContainText('Recommended Bills');
-  await expect(page.locator('#interests')).toContainText('Based on Your Interests');
+  // Bills like those they've looked at, or (if they haven't looked at enough yet) none.
+  await expect(page.locator('#interests')).toContainText(/Based on Your Interests|don’t have any bills to recommend/);
 });
