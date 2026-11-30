@@ -79,8 +79,9 @@ class Poll
 
         $sql = 'SELECT COUNT(*) AS total, COALESCE(SUM(vote = "y"), 0) AS yes
                 FROM polls
-        $result = mysqli_query($GLOBALS['db'], $sql);
-        if (mysqli_num_rows($result) == 0) {
+                WHERE bill_id = ?';
+        $result = mysqli_execute_query($GLOBALS['db'], $sql, [(int) $this->bill_id]);
+        if ($result === false || mysqli_num_rows($result) == 0) {
             return false;
         }
 
