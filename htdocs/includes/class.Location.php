@@ -36,7 +36,7 @@ class Location
             . $q . '&maxLocations=1&f=pjson';
 
         # Fetch the result
-        $response = get_content($url);
+        $response = $this->fetch($url);
 
         # If the response is no good.
         if ($response === false) {
@@ -84,7 +84,7 @@ class Location
                 . $this->latitude . '&lng=' . $this->longitude;
 
         # Retrieve the resulting JSON..
-        $district = get_content($url);
+        $district = $this->fetch($url);
 
         # If we couldn't retrieve that content, then bail.
         if ($district === false) {
@@ -124,5 +124,16 @@ class Location
         }
 
         return $result;
+    }
+
+    /**
+     * What a geocoding service (VGIN's, or Open States') answers at a URL, or false. (A test
+     * answers for them.)
+     *
+     * @return string|false
+     */
+    protected function fetch(string $url)
+    {
+        return get_content($url);
     }
 }
