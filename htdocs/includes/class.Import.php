@@ -3155,7 +3155,7 @@ class Import
             return '';
         }
 
-        $normalized = str_replace('</p> <p', "</p>\n<p", $draft_text);
+        $normalized = preg_replace('/<\/p>\s*<p/i', "</p>\n<p", $draft_text);
         $segments = explode("\n", $normalized);
 
         $full_text_clean = '';
