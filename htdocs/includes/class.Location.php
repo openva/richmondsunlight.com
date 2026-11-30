@@ -27,6 +27,8 @@ class Location
             $q = '?SingleLine=' . urlencode($this->address);
         } elseif (isset($this->zip)) {
             $q = '?ZIP=' . urlencode($this->zip);
+        } else {
+            return false;
         }
 
         # Assemble our URL, instructing the Virginia GIS server
