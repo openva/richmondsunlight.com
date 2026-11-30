@@ -72,7 +72,7 @@ if (!empty($op)) {
 				WHERE id=' . $id;
         $result = mysqli_query($GLOBALS['db'], $sql);
         if ($result === true) {
-            header('Location: https://' . $_SERVER['SERVER_NAME'] . '/admin/comments/');
+            header('Location: ' . SITE_BASE_URL . '/admin/comments/', true, 303);
             exit();
         }
     } elseif ($op == 'pick') {

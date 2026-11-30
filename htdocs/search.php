@@ -83,7 +83,7 @@ if (!empty($q)) {
     # If it's a bill, just redirect to the bill page.
     if (preg_match('/([hs]{1})([bjr]{1})([[:space:]]?)([0-9]+)/Di', $q)) {
         $q = str_replace(' ', '', $q);
-        header('Location: http://' . $_SERVER['SERVER_NAME'] . '/bill/' . SESSION_YEAR . '/' . mb_strtolower($q) . '/');
+        header('Location: ' . SITE_BASE_URL . '/bill/' . SESSION_YEAR . '/' . mb_strtolower($q) . '/');
         exit;
     }
 

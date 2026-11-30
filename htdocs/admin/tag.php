@@ -27,8 +27,14 @@ $page_title = 'Tag Bills';
 $site_section = 'admin';
 
 # PAGE CONTENT
+$page_body = '';
 if (!empty($_POST)) {
-    $bills = $_POST['bill'];
+    # Only the form on this page may tag bills.
+    if (!same_site_request()) {
+        http_response_code(403);
+        die('This can only be done from this page.');
+    }
+    $bills = (array) ($_POST['bill'] ?? []);
 
     # Connect to Memcached.
     if (MEMCACHED_SERVER != '') {
@@ -36,11 +42,14 @@ if (!empty($_POST)) {
         $mc->addServer(MEMCACHED_SERVER, MEMCACHED_PORT);
     }
 
-    # Iterate through every bill's tags.
+    # Iterate through every bill's tags (a string of them, each bill's box).
     foreach ($bills as $bill_id => $tags) {
+        $bill_id = (int) $bill_id;
+        unset($assembled_tag);
+
         # If we don't have any tags, just skip to the next bill.
-        if (count($tags) == 0) {
-            next;
+        if ($bill_id <= 0 || !is_string($tags) || trim($tags) === '') {
+            continue;
         }
 
         # Explode the tags into an array to be inserted individually.
@@ -68,21 +77,19 @@ if (!empty($_POST)) {
             # Don't proceed if it's blank.
             if ((!empty($tag[$i])) && (!isset($assembled_tag))) {
                 # Make sure it's safe.
-                $tag[$i] = preg_replace("/[[:punct:]]/D", '', $tag[$i]);
-                $tag[$i] = trim(mysqli_real_escape_string($GLOBALS['db'], $tag[$i]));
+                $tag[$i] = trim(preg_replace("/[[:punct:]]/D", '', $tag[$i]));
 
                 # Check one more time to make sure it's not empty.
                 if (!empty($tag[$i])) {
-                    # Assemble the insertion SQL
-                    $sql = 'INSERT INTO tags
-							SET bill_id=' . $bill_id . ', tag="' . $tag[$i] . '",
-							ip="' . $_SERVER['REMOTE_ADDR'] . '", user_id=
-								(SELECT id
-								FROM users
-								WHERE cookie_hash = "' . ($_SESSION['id'] ?? '') . '"),
-							date_created=now()';
                     $page_body .= '.';
-                    mysqli_query($GLOBALS['db'], $sql);
+                    mysqli_execute_query(
+                        $GLOBALS['db'],
+                        'INSERT INTO tags
+                            SET bill_id = ?, tag = ?, ip = ?,
+                            user_id = (SELECT id FROM users WHERE cookie_hash = ?),
+                            date_created = NOW()',
+                        [$bill_id, $tag[$i], $_SERVER['REMOTE_ADDR'] ?? '', $_SESSION['id'] ?? '']
+                    );
 
                     # Delete this from the cache.
                     if (MEMCACHED_SERVER != '') {
@@ -198,6 +205,6 @@ if (!empty($_POST)) {
 $page = new Page();
 $page->page_title = $page_title;
 $page->page_body = $page_body;
-$page->page_sidebar = $page_sidebar;
+$page->page_sidebar = $page_sidebar ?? null;
 $page->site_section = $site_section;
 $page->process();

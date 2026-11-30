@@ -32,8 +32,7 @@ if (!Day::is_date($date)) {
 
 # Hide a highlight, or show it again. Only a form on this site may do this.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $origin = $_SERVER['HTTP_ORIGIN'] ?? $_SERVER['HTTP_REFERER'] ?? '';
-    if (parse_url($origin, PHP_URL_HOST) !== parse_url('//' . $_SERVER['HTTP_HOST'], PHP_URL_HOST)) {
+    if (!same_site_request()) {
         http_response_code(403);
         die('This can only be done from this page.');
     }

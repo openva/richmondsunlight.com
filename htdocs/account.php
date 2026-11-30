@@ -201,7 +201,7 @@ if (isset($_POST['submit'])) {
 				WHERE user_id=' . $user['id'];
         $result = mysqli_query($GLOBALS['db'], $sql);
 
-        header('Location: http://' . $_SERVER['SERVER_NAME'] . '/account/?updated');
+        header('Location: ' . SITE_BASE_URL . '/account/?updated');
         exit();
     }
 }
