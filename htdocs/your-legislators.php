@@ -99,12 +99,14 @@ if ($has_address || $has_coordinates) {
                         && !empty($_GET['zip'])
                         && !empty($_GET['city'])
                     ) {
-                        update_user('zip=' . $_GET['zip'] .
-                            '&city=' . $_GET['city'] .
-                            '&latitude=' . $coordinates['latitude'] .
-                            '&longitude=' . $coordinates['longitude'] .
-                            '&house_district_id=' . $house_district_id .
-                            '&senate_district_id=' . $senate_district_id);
+                        update_user([
+                            'zip' => (string) $_GET['zip'],
+                            'city' => (string) $_GET['city'],
+                            'latitude' => $coordinates['latitude'],
+                            'longitude' => $coordinates['longitude'],
+                            'house_district_id' => $house_district_id ?? null,
+                            'senate_district_id' => $senate_district_id ?? null,
+                        ]);
                     }
                 }
             }

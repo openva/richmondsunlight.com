@@ -153,111 +153,66 @@ function seconds_to_time($seconds, $lpad = false)
 }
 
 
-# Create a new user. We wrap the function in function_exists() because WordPress 2.6 turns out
-# to use exactly the same function name, thus preventing the Richmond Sunlight blog from
-# working. So here's the solution. We don't need create_user() on the blog, anyway.
+# Create a new user, and start their session (their session ID is their account's cookie_hash).
+# $options are the account's fields, by name; a field it can't have is left out, and so is an empty
+# one. With 'dashboard' => 'y' (register.php), they also get a Photosynthesis record, which holds
+# 'organization', 'type' and 'expires'. We wrap the function in function_exists() because WordPress
+# 2.6 turns out to use exactly the same function name, thus preventing the Richmond Sunlight blog
+# from working. So here's the solution. We don't need create_user() on the blog, anyway.
 if (!function_exists('create_user')) {
-    function create_user($options = '')
+    function create_user(array $options = [])
     {
-        # Turn the URL-style options into an array. (parse_str() decodes the values. Decoding them
-        # again would turn, e.g., a "+" in a name or password into a space.)
-        parse_str($options, $options);
-
-        # Only allow known column names to prevent parameter injection attacks, where
-        # an attacker injects extra keys into the query string (e.g., via an unencoded
-        # form value like "22030&malicious_col=value") that then get used as SQL column
-        # names.
-        $allowed_keys = [
-            'dashboard', 'name', 'email', 'password', 'private_hash',
-            'organization', 'type', 'expires', 'url', 'zip', 'mailing_list',
-            'latitude', 'longitude',
+        $users_fields = [
+            'name', 'email', 'password', 'private_hash', 'url', 'zip', 'mailing_list', 'latitude',
+            'longitude',
         ];
-        $options = array_intersect_key($options, array_flip($allowed_keys));
+        $dashboard_fields = ['organization', 'type', 'expires'];
 
         # Store a hash of the password, never the password. (A blank one is no password at all.)
         if (isset($options['password'])) {
-            if (trim($options['password']) === '') {
-                unset($options['password']);
-            } else {
-                $options['password'] = Password::hash($options['password']);
-            }
+            $options['password'] = trim($options['password']) === '' ? '' : Password::hash($options['password']);
         }
+        $options = array_filter($options, static fn($value) => $value !== null && $value !== '');
 
-        $is_dashboard_user = (isset($options['dashboard']) && $options['dashboard'] == 'y');
-        $sql_inserts = '';
-        $users_inserts = '';
-        $dashboard_inserts = '';
-
-        # If this isn't a Dashboard user, parse the variables in the standard way.
-        if (!$is_dashboard_user) {
-            if (count($options) > 0) {
-                foreach ($options as $key => $value) {
-                    $value = mysqli_real_escape_string($GLOBALS['db'], $value);
-                    if (empty($value)) {
-                        $sql_inserts .= ', ' . $key . ' = NULL';
-                    } else {
-                        $sql_inserts .= ', ' . $key . ' = "' . $value . '"';
-                    }
-                }
-            }
-        }
-
-        # But if this is a Dashboard user, parse the variables out into two separate SQL inserts.
-        elseif ($is_dashboard_user) {
-            if (count($options) > 0) {
-                foreach ($options as $key => $value) {
-                    # Make the data safe for the database.
-                    $value = mysqli_real_escape_string($GLOBALS['db'], $value);
-
-                    # Determine which SQL string this data should be appended to.
-                    if (($key == 'organization') || ($key == 'type') || ($key == 'expires')) {
-                        $dashboard_inserts .= ', ' . $key . ' = "' . $value . '"';
-                    } elseif ($key == 'dashboard') {
-                        while (false);
-                    } else {
-                        $users_inserts .= ', ' . $key . ' = "' . $value . '"';
-                    }
-                }
-            }
-        }
+        $user = array_intersect_key($options, array_flip($users_fields));
+        $dashboard = array_intersect_key($options, array_flip($dashboard_fields));
 
         # Generate a session ID -- the cookie hash.
         $_SESSION['id'] = create_session_id();
 
-        # Insert the user data.
-        $sql = 'INSERT INTO users
-				SET cookie_hash="' . $_SESSION['id'] . '",
-				ip="' . $_SERVER['REMOTE_ADDR'] . '", date_created=now()';
-        if (!empty($users_inserts)) {
-            $sql .= $users_inserts;
+        $sql = 'INSERT INTO users SET cookie_hash = ?, ip = ?, date_created = NOW()';
+        $params = [$_SESSION['id'], $_SERVER['REMOTE_ADDR'] ?? null];
+        foreach ($user as $field => $value) {
+            $sql .= ', ' . $field . ' = ?';
+            $params[] = $value;
         }
-        if (!empty($sql_inserts)) {
-            $sql .= $sql_inserts;
+        try {
+            $result = mysqli_execute_query($GLOBALS['db'], $sql, $params);
+        } catch (mysqli_sql_exception $e) {
+            $result = false;
         }
-        $result = mysqli_query($GLOBALS['db'], $sql);
-        if (!$result) {
+        if ($result === false) {
             $log = new Log();
-            $log->put('A user registration failed: ' . $sql, 6);
+            $log->put('A user registration failed: ' . mysqli_error($GLOBALS['db']), 6);
             return false;
         }
-        if ($is_dashboard_user) {
-            # Get the user's ID.
-            $user_id = mysqli_insert_id($GLOBALS['db']);
 
-            # Generate a random eight-digit hash to send out in e-mails for unsubscribing
-            # instantly.
-            $chars = 'bcdfghjklmnpqrstvxyz0123456789';
-            $hash = mb_substr(str_shuffle($chars), 0, 8);
+        if (($options['dashboard'] ?? '') === 'y') {
+            # A random eight-character hash to send out in e-mails for unsubscribing instantly.
+            $hash = mb_substr(str_shuffle('bcdfghjklmnpqrstvxyz0123456789'), 0, 8);
 
-            # Insert the Dashboard user data.
             $sql = 'INSERT INTO dashboard_user_data
-					SET user_id = ' . $user_id . ', email_active="y", last_access=now(),
-					date_created=now(), unsub_hash="' . $hash . '"';
-            if (!empty($dashboard_inserts)) {
-                $sql .= $dashboard_inserts;
+                SET user_id = ?, email_active = "y", last_access = NOW(), date_created = NOW(),
+                unsub_hash = ?';
+            $params = [mysqli_insert_id($GLOBALS['db']), $hash];
+            foreach ($dashboard as $field => $value) {
+                $sql .= ', ' . $field . ' = ?';
+                $params[] = $value;
             }
-            mysqli_query($GLOBALS['db'], $sql);
+            mysqli_execute_query($GLOBALS['db'], $sql, $params);
         }
+
+        return true;
     }
 }
 
@@ -305,15 +260,14 @@ function get_user()
     return $user;
 }
 
-# Update a user's data.
-function update_user($options)
+# Update the current user's account. $options are the fields to change, by name; a field it can't
+# have is left out, and an empty one is emptied (but a blank password is no new password). Returns
+# whether it was updated.
+function update_user(array $options)
 {
-    parse_str($options, $options);
-
-    # Only allow known column names to prevent parameter injection attacks.
     $allowed_keys = [
-        'name', 'email', 'password', 'url', 'zip', 'mailing_list',
-        'latitude', 'longitude', 'organization',
+        'name', 'email', 'password', 'url', 'zip', 'city', 'mailing_list', 'latitude', 'longitude',
+        'house_district_id', 'senate_district_id',
     ];
     $options = array_intersect_key($options, array_flip($allowed_keys));
 
@@ -326,30 +280,34 @@ function update_user($options)
         }
     }
 
-    if (count($options) < 1) {
-        return false;
-    }
-    if (empty($_SESSION['id'])) {
+    if (count($options) < 1 || empty($_SESSION['id'])) {
         return false;
     }
 
-    # Assemble the SQL string.
     $sql = 'UPDATE users SET ';
-    $first = 'yes';
-    foreach ($options as $key => $value) {
-        $value = mysqli_real_escape_string($GLOBALS['db'], $value);
-        if (!isset($first)) {
-            $sql .= ', ';
-        } else {
-            unset($first);
-        }
-        $sql .= $key . ' = "' . $value . '"';
+    $params = [];
+    foreach ($options as $field => $value) {
+        $sql .= ($params === [] ? '' : ', ') . $field . ' = ?';
+        $params[] = $value === '' ? null : $value;
     }
-    $sql .= ' WHERE cookie_hash="' . mysqli_real_escape_string($GLOBALS['db'], $_SESSION['id']) . '"';
-    $result = mysqli_query($GLOBALS['db'], $sql);
-    if (!$result) {
+    $sql .= ' WHERE cookie_hash = ?';
+    $params[] = $_SESSION['id'];
+    try {
+        $result = mysqli_execute_query($GLOBALS['db'], $sql, $params);
+    } catch (mysqli_sql_exception $e) {
+        $result = false;
+    }
+    if ($result === false) {
         return false;
     }
+
+    # get_user() keeps a copy of the user's record for an hour.
+    if (MEMCACHED_SERVER != '') {
+        $mc = new Memcached();
+        $mc->addServer(MEMCACHED_SERVER, MEMCACHED_PORT);
+        $mc->delete('user-' . $_SESSION['id']);
+    }
+
     return true;
 }
 

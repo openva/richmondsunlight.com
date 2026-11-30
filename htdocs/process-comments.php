@@ -196,10 +196,12 @@ if (!empty($comment['url'])) {
 //$comment['comment'] = $purifier->purify($comment['comment']);
 
 # See if they're logged in and deal with them accordingly.
+# (The comment has its own name and email. An account's email is how its owner logs in, so a
+# comment doesn't change it.)
 if (logged_in() === true) {
-    update_user('name=' . urlencode($comment['name']) . '&email=' . urlencode($comment['email']) . '&url=' . urlencode($comment['url']));
+    update_user(['name' => $comment['name'], 'url' => $comment['url']]);
 } else {
-    create_user('name=' . urlencode($comment['name']) . '&email=' . urlencode($comment['email']) . '&url=' . urlencode($comment['url']));
+    create_user(['name' => $comment['name'], 'email' => $comment['email'], 'url' => $comment['url']]);
     $user = @get_user();
 }
 
