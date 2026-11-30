@@ -207,7 +207,7 @@ class PortfolioView
 				WHERE dashboard_bills.user_id = ?
 				AND dashboard_bills.portfolio_id = ?
 				AND bills.session_id = ?
-				ORDER BY last_date DESC';
+				ORDER BY STR_TO_DATE(last_date, "%m/%d/%y") DESC';
         $result = mysqli_execute_query($GLOBALS['db'], $sql, [$user_id, (int) $portfolio['id'], SESSION_ID]);
 
         $rows = '';
