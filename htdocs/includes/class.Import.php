@@ -3149,6 +3149,15 @@ class Import
         return false;
     }
 
+    /**
+     * A bill's text as stored: from its enacting clause (or a resolution's first WHEREAS or
+     * RESOLVED) on, with the language it adds to the law in <ins>, and only basic tags.
+     *
+     * LIS has separated paragraphs with a space, and (since 2025) with nothing, and has marked
+     * added language as <em class=new> and (since 2025) <em class="new">.
+     *
+     * @param string $draft_text The DraftText of LIS's GetLegislationTextByIDAsync.
+     */
     private function sanitize_bill_text($draft_text)
     {
         if ($draft_text === '') {
