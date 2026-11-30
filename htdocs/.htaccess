@@ -60,6 +60,14 @@ Header always edit Set-Cookie (.*) "$1; SameSite=Strict"
 	ExpiresDefault "access 1 month"
 </IfModule>
 
+# Other sites load the portfolio script from here (and can't change its address to get a new one),
+# so a change to it should reach them within an hour.
+<Files "portfolio-embed.js">
+	<IfModule mod_expires.c>
+		ExpiresDefault "access plus 1 hour"
+	</IfModule>
+</Files>
+
 <FilesMatch ".(html|php)$">
 	Header setifempty Cache-Control "max-age=0, private"
 </FilesMatch>
@@ -83,6 +91,12 @@ RewriteRule .* - [F]
 
 # Bill preview images (must come before static asset bypass)
 RewriteRule ^bill/([0-9]{4})/([hs][bjr]{1,2}[0-9]{1,4})/preview\.png$ /bill-preview.php?year=$1&bill=$2 [QSA,L]
+
+# A portfolio's script, for showing it on another site (must come before static asset bypass), is
+# the same for every portfolio: it reads the portfolio's ID from its own address. (Real files, like
+# portfolio-notes.js, aren't portfolios.)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^js/portfolio-([a-z0-9]{5})\.js$ /js/portfolio-embed.js [L]
 
 # Bypass rewrites for static assets
 RewriteRule \.(?:js|css|png|jpe?g|gif|svg|ico|json|map|woff2?|ttf|eot)$ - [L]

@@ -127,6 +127,33 @@ class PortfolioView
     }
 
     /**
+     * How to show a public portfolio on another website, with htdocs/js/portfolio-embed.js: the
+     * line to paste into a page, and a button to copy it (which htdocs/js/portfolio-edit.js shows).
+     * A private portfolio can't be shown, so it just says so, with a link to make it public.
+     */
+    public static function embed(array $portfolio): string
+    {
+        $hash = Portfolio::text($portfolio['hash']);
+        if ($portfolio['public'] != 'y') {
+            return ' To show it on your website, <a href="/portfolios/edit/' . $hash . '/" data-dialog="edit-' . $hash . '">make it public</a>.';
+        }
+
+        $script = '<script src="' . SITE_BASE_URL . '/js/portfolio-' . $portfolio['hash'] . '.js"></script>';
+        return '
+			<details class="embed">
+				<summary>Show this on your website</summary>
+				<label for="embed-' . $hash . '">Paste this into your web page where you want this portfolio to appear:</label>
+				<div class="embed-code">
+					<textarea id="embed-' . $hash . '" readonly rows="2" spellcheck="false">' . Portfolio::text($script) . '</textarea>
+					<button type="button" class="copy" data-for="embed-' . $hash . '" hidden>Copy</button>
+				</div>
+				<p>It shows the portfolio’s name, its bills and their status, and your notes on them, in
+				your site’s own fonts and colors. Changes here appear there within an hour. If you make
+				this portfolio private, it will no longer appear on your site.</p>
+			</details>';
+    }
+
+    /**
      * The dialog for editing a portfolio, with its form. It goes outside the portfolio's listing,
      * whose styles it would otherwise take.
      */

@@ -535,4 +535,97 @@ test.describe('Photosynthesis', () => {
     await page.goto('/portfolios/organizations/');
     await expect(page.locator('text=Test Organization')).toBeVisible({ timeout: 10000 });
   });
+
+  // htdocs/js/portfolio-embed.js, on somebody else's site, loaded from this one as
+  // /js/portfolio-{ID}.js (or, if it's given as copied, from that site, with the ID put in the file).
+  // The portfolio comes from the local API, not api.richmondsunlight.com.
+  async function embed(page, src, copied = null) {
+    await page.route('http://example.test/**', async (route) => {
+      if (route.request().url().endsWith('/portfolio-embed.js')) {
+        const script = (await (await page.request.get('/js/portfolio-embed.js')).text())
+          .replace("var PORTFOLIO_ID = '';", `var PORTFOLIO_ID = '${copied}';`);
+        expect(script).toContain(`'${copied}'`);
+        return route.fulfill({ contentType: 'text/javascript', body: script });
+      }
+      return route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><title>A site</title><h1>Our bills</h1>'
+          + `<script src="${src}"></script><p id="after">The end.</p>`,
+      });
+    });
+    // Chromium won't let a page on the internet load the script straight from this one, which is on a
+    // private network here (but not in production), so Playwright gets it.
+    await page.route(`${process.env.PLAYWRIGHT_BASE_URL}/js/**`, async (route) => (
+      route.fulfill({ response: await route.fetch() })
+    ));
+    await page.route('https://api.richmondsunlight.com/**', async (route) => {
+      const url = route.request().url().replace('https://api.richmondsunlight.com', process.env.PLAYWRIGHT_API_BASE_URL);
+      return route.fulfill({ response: await route.fetch({ url }) });
+    });
+    await page.goto('http://example.test/');
+    return page.locator('section.richmond-sunlight-portfolio');
+  }
+
+  const remote = (id) => new URL(`/js/portfolio-${id}.js`, process.env.PLAYWRIGHT_BASE_URL).href;
+
+  test('a public portfolio can be shown on another site, where the script is', async ({ page }) => {
+    const section = await embed(page, remote('pwtp1'));
+    await expect(section.locator('h2 a')).toHaveText('Public Test Portfolio');
+    await expect(section.locator('h2 a')).toHaveAttribute('href', 'https://www.richmondsunlight.com/portfolios/pwtp1/');
+    await expect(section.locator('ul > li')).toHaveCount(1);
+    await expect(section.locator('li a')).toHaveText('HB2049');
+    await expect(section.locator('li')).toContainText('child restraint device');
+    await expect(section.locator('li em')).toHaveText('Left in Appropriations (February 4, 2025)');
+    // It goes where the script is, and is plain HTML, for the site's own styles.
+    await expect(page.locator('script + section + p#after')).toHaveCount(1);
+    expect(await section.locator('[style], [class]').count()).toBe(0);
+  });
+
+  test('a copy of the portfolio script, with its ID put in it, works on another site', async ({ page }) => {
+    const section = await embed(page, '/portfolio-embed.js', 'pwtp1');
+    await expect(section.locator('h2 a')).toHaveText('Public Test Portfolio');
+  });
+
+  test('a private portfolio isn’t shown on another site, but linked to', async ({ page }) => {
+    const section = await embed(page, remote('pwt01'));
+    await expect(section.locator('a')).toHaveText('See this portfolio on Richmond Sunlight');
+    await expect(section.locator('h2, ul')).toHaveCount(0);
+  });
+
+  test('/portfolios/ tells how to show a public portfolio on another site, with code that works there', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await loginTestUser(page);
+    await page.goto('/portfolios/');
+
+    // A public portfolio has the code, to copy; it's hidden until asked for.
+    const embedCode = page.locator('#portfolio-pwtp1 details.embed');
+    const code = embedCode.locator('textarea');
+    await expect(code).toBeHidden();
+    await embedCode.locator('summary').click();
+    await expect(code).toBeVisible();
+    const snippet = await code.inputValue();
+    expect(snippet).toBe(`<script src="${process.env.PLAYWRIGHT_BASE_URL}/js/portfolio-pwtp1.js"></script>`);
+    await embedCode.locator('button.copy').click();
+    await expect(embedCode.locator('button.copy')).toHaveText('Copied');
+    // (The clipboard can be read only over HTTPS, which the tests aren't.)
+    if (await page.evaluate(() => window.isSecureContext)) {
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(snippet);
+    }
+
+    // A private one doesn't, but can be made public, in its edit dialog.
+    const priv = page.locator('#portfolio-pwt01');
+    await expect(priv.locator('details.embed')).toHaveCount(0);
+    await priv.locator('p.visibility a', { hasText: 'make it public' }).click();
+    await expect(page.locator('dialog#edit-pwt01')).toBeVisible();
+
+    // The code works on another site.
+    const section = await embed(page, snippet.match(/src="([^"]+)"/)[1]);
+    await expect(section.locator('h2 a')).toHaveText('Public Test Portfolio');
+  });
+
+  test('the portfolio script shows nothing without a portfolio ID', async ({ page }) => {
+    const section = await embed(page, new URL('/js/portfolio-embed.js', process.env.PLAYWRIGHT_BASE_URL).href);
+    await expect(page.locator('p#after')).toBeVisible();
+    await expect(section).toHaveCount(0);
+  });
 });

@@ -264,6 +264,37 @@ div.portfolio p.criteria {
 		font-weight: bold;
 	}
 
+/* How to show a public portfolio on another website (PortfolioView::embed()) */
+div.portfolio details.embed {
+	padding: 0 10px .5em;
+	font-size: .9em;
+}
+	div.portfolio details.embed summary {
+		cursor: pointer;
+	}
+	div.portfolio details.embed label {
+		display: block;
+		margin: .5em 0 .25em;
+	}
+	div.portfolio details.embed .embed-code {
+		display: flex;
+		align-items: flex-start;
+		gap: .5em;
+		max-width: 45em;
+	}
+		div.portfolio details.embed textarea {
+			flex: 1;
+			min-width: 0;
+			box-sizing: border-box;
+			font-family: monospace;
+			font-size: 1em;
+			resize: none;
+		}
+	div.portfolio details.embed p {
+		max-width: 45em;
+		margin: .5em 0 0;
+	}
+
 /* A smart portfolio's hidden bills, and notes about its criteria */
 div.portfolio div.hidden-bills,
 div.portfolio p.criteria-note {

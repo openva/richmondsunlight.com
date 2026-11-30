@@ -117,12 +117,13 @@ foreach (Portfolio::for_user((int) $user['id']) as $portfolio) {
 			<p class="visibility public">Public: anybody can see it at
 				<a href="/portfolios/' . $hash . '/">' . $public_url . '</a>, and follow it with
 				<a href="/portfolios/' . $hash . '/rss/">its RSS feed</a>. Any notes that you
-				add about bills will be displayed publicly.</p>';
+				add about bills will be displayed publicly.</p>' . PortfolioView::embed($portfolio);
     } else {
         $page_body .= '
 			<p class="visibility private">Private: only you can see it. (Its
 				<a href="/portfolios/' . $hash . '/rss/">RSS feed</a> works for anybody you
-				give the address to.) Any notes that you add about bills are only for you.</p>';
+				give the address to.) Any notes that you add about bills are only for you.'
+            . PortfolioView::embed($portfolio) . '</p>';
     }
 
     # A smart portfolio's criteria.
