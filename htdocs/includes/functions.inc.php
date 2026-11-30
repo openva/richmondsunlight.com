@@ -998,61 +998,16 @@ function sort_by_length($a, $b)
     return mb_strlen($b) - mb_strlen($a);
 }
 
-# This is used as the preg_replace_callback function that inserts dictionary links into text.
+# The preg_replace_callback() function that marks a defined term in a bill's text (with the pattern
+# that Bill2::get_terms() makes), for its definition to be shown. The term is the whole match.
 function replace_terms($term)
 {
     if (!isset($term)) {
         return false;
     }
 
-    /*
-     * If the provided term is an array of terms, just use the first one. This might seem odd,
-     * but note that this function is written to be used within preg_replace_callback(), the
-     * PCRE provides an array-based word listing, and we only want the first one.
-     */
     if (is_array($term)) {
         $term = $term[0];
-    }
-
-    /*
-     * If we have already marked this term as blacklisted -- that is, as a word that is a subset
-     * of a longer term -- then just return the term without marking it as a dictionary term.
-     */
-    if (isset($term_blacklist) && (in_array(mb_strtolower($term), $term_blacklist))) {
-        return $term;
-    }
-
-    /*
-     * Determine whether this term is made up of multiple words, so that we can eliminate any
-     * terms from our arrays of terms that are any of the individual words that make up this
-     * term. That is, if this term is "person or people," and "person" is another term in our
-     * array, then we want to drop "person," to avoid display overlapping terms.
-     */
-    $num_spaces = mb_substr_count($term, ' ');
-
-    if ($num_spaces > 0) {
-        /*
-         * Use that separator to break the term up into an array of words.
-         */
-        $term_components = explode(' ', $term);
-
-        /*
-         * Step through each the the words that make up this phrase, and add each of them to
-         * the blacklist, so that we can skip this word next time it appears in this law.
-         */
-        foreach ($term_components as $word) {
-            $term_blacklist[] = mb_strtolower($word);
-        }
-
-        /*
-         * Now step through each two-word sub-phrase that make up this 3+-word phrase (assuming
-         * that there are any) and add each of them to the blacklist.
-         */
-        if ($num_spaces > 1) {
-            for ($i = 0; $i < $num_spaces; $i++) {
-                $term_blacklist[] = mb_strtolower($term_components[$i] . ' ' . $term_components[$i + 1]);
-            }
-        }
     }
 
     return '<span class="dictionary">' . $term . '</span>';
