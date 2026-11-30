@@ -311,6 +311,18 @@ function update_user(array $options)
     return true;
 }
 
+# Whether this request came from a page on this site: its Origin, or failing that its Referer, is
+# this site. The admin pages change things only then, since a page elsewhere could otherwise have an
+# administrator's browser (which sends their Basic Auth login along) make the change.
+function same_site_request(): bool
+{
+    $origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? $_SERVER['HTTP_REFERER'] ?? '');
+    $host = parse_url($origin, PHP_URL_HOST);
+    $site = parse_url('//' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST);
+
+    return is_string($host) && $host !== '' && is_string($site) && strcasecmp($host, $site) === 0;
+}
+
 # Resume the visitor's session, if they have one, without starting one for anybody who doesn't.
 # Starting a session sets a cookie, and Cloudflare won't cache a page that sets one. Only logging
 # in, registering, and commenting, tagging, or voting in a poll start a session (by calling

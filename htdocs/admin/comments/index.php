@@ -34,7 +34,13 @@ $site_section = 'comments';
 
 # PAGE CONTENT
 if (!empty($op)) {
-    if (empty($id)) {
+    # Only the links on this page may change a comment.
+    if (!same_site_request()) {
+        http_response_code(403);
+        die('This can only be done from this page.');
+    }
+    $id = (int) ($id ?? 0);
+    if ($id <= 0) {
         die('No ID found.');
     }
 
