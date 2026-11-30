@@ -77,13 +77,8 @@ class Poll
         $database = new Database();
         $database->connect_mysqli();
 
-        $sql = 'SELECT COUNT(*) AS total,
-                    (SELECT COUNT(*)
-                    FROM polls
-                    WHERE bill_id = ' . $this->bill_id . '
-                    AND vote = "y") AS yes
+        $sql = 'SELECT COUNT(*) AS total, COALESCE(SUM(vote = "y"), 0) AS yes
                 FROM polls
-                WHERE bill_id= ' . $this->bill_id;
         $result = mysqli_query($GLOBALS['db'], $sql);
         if (mysqli_num_rows($result) == 0) {
             return false;
