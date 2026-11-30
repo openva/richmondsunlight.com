@@ -51,7 +51,7 @@ class Location
         }
 
         # If there are no address candidates, bail.
-        if (count($response['candidates']) == 0) {
+        if (empty($response['candidates']) || !isset($response['candidates'][0]['location']['y'], $response['candidates'][0]['location']['x'])) {
             return false;
         }
 
