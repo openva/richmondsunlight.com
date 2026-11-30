@@ -126,10 +126,9 @@ if (!empty($q)) {
         $page_body .= '<p>' . number_format($result['total_found']) . ' results found.</p>
 		<div class="results">';
 
-        # Iterate through the results and build up a list of IDs.
-        foreach ($result['matches'] as $law_id => $details) {
-            $ids[] = $law_id;
-        }
+        # Iterate through the results and build up a list of IDs. (With none, Sphinx gives no
+        # matches.)
+        $ids = array_keys($result['matches'] ?? []);
 
         # Feed the resulting list of IDs to the function that will retrieve them.
         $bills = new Bill2();
