@@ -1,0 +1,185 @@
+<?php
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The video data that the API (Video::record_for_api(), for /1.1/video/{slug}.json) and legislators'
+ * pages (Video::person_clips()) give, from a video that this test makes, and deletes afterward.
+ *
+ * Legislators are named by their people.id in video_index (as rs-video-processor writes it) and by
+ * their terms.id in video_transcript. The two are the same for most legislators, but not for those
+ * elected since 2024, so the video's speakers are two such delegates: Nicole Cole (people.id 554,
+ * whose term is 546) and Kimberly Pope Adams (people.id 562), whose term's ID is 554. Joining
+ * video_index to terms.id would name Pope Adams where Cole spoke.
+ */
+class VideoApiTest extends TestCase
+{
+    /** Higher than any video's ID (files.id is a smallint). */
+    private const FILE_ID = 65500;
+    private const SLUG = 'zzz9';
+
+    private const COLE = 554;
+    private const COLE_TERM = 546;
+    private const POPE_ADAMS = 562;
+
+    /** 2025's HB2049, and HB1561. */
+    private const BILL = 77600;
+    private const LAST_BILL = 76924;
+
+    protected function setUp(): void
+    {
+        $database = new Database();
+        if ($database->connect_mysqli() === false) {
+            $this->markTestSkipped('No database.');
+        }
+        $result = mysqli_execute_query(
+            $GLOBALS['db'],
+            'SELECT COUNT(*) FROM terms WHERE (id = ? AND person_id = ?) OR (id = ? AND person_id = ?)',
+            [self::COLE_TERM, self::COLE, self::COLE, self::POPE_ADAMS]
+        );
+        if ((int) mysqli_fetch_row($result)[0] !== 2) {
+            $this->markTestSkipped('The legislators’ terms aren’t loaded (deploy/mysql/basic-contents.sql).');
+        }
+
+        $this->tearDown();
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'INSERT INTO files SET id = ?, slug = ?, chamber = "house", title = "House Session",
+                path = "https://video.richmondsunlight.com/house/floor/20260620.mp4",
+                capture_directory = "/video/house/floor/20260620/", description = "",
+                license = "public domain", type = "video", length = "01:00:00", date = "2026-06-20",
+                date_created = NOW()',
+            [self::FILE_ID, self::SLUG]
+        );
+
+        // HB2049 is taken up, Cole speaks, and then Pope Adams; and last, HB1561 is shown once.
+        $chyrons = [
+            ['00:00:50', 'bill', self::BILL, 'HB 2049'],
+            ['00:01:00', 'legislator', self::COLE, 'Del. Nicole Cole'],
+            ['00:01:05', 'legislator', self::COLE, 'Del. Nicole Cole'],
+            ['00:03:00', 'legislator', self::POPE_ADAMS, 'Del. Kimberly Pope Adams'],
+            ['00:03:05', 'legislator', self::POPE_ADAMS, 'Del. Kimberly Pope Adams'],
+            ['00:04:00', 'bill', self::LAST_BILL, 'HB 1561'],
+        ];
+        foreach ($chyrons as $i => [$time, $type, $linked_id, $text]) {
+            mysqli_execute_query(
+                $GLOBALS['db'],
+                'INSERT INTO video_index SET file_id = ?, time = ?, screenshot = ?, raw_text = ?, type = ?,
+                    linked_id = ?, date_created = NOW()',
+                [self::FILE_ID, $time, (string) (50 + $i), $text, $type, $linked_id]
+            );
+        }
+
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'INSERT INTO video_transcript SET file_id = ?, text = "Thank you, Mr. Speaker.",
+                time_start = "00:01:01", time_end = "00:01:04", new_speaker = "y", legislator_id = ?,
+                date_created = NOW()',
+            [self::FILE_ID, self::COLE_TERM]
+        );
+    }
+
+    protected function tearDown(): void
+    {
+        if (!isset($GLOBALS['db'])) {
+            return;
+        }
+        foreach (['video_transcript', 'video_index'] as $table) {
+            mysqli_execute_query($GLOBALS['db'], 'DELETE FROM ' . $table . ' WHERE file_id = ?', [self::FILE_ID]);
+        }
+        mysqli_execute_query($GLOBALS['db'], 'DELETE FROM files WHERE id = ?', [self::FILE_ID]);
+    }
+
+    public function testTheVideosSpeakersAreWhoSpoke(): void
+    {
+        $video = Video::record_for_api(self::SLUG);
+
+        $this->assertSame(['ntcole', 'kppopeadams'], array_column($video['speakers'], 'shortname'));
+        $this->assertSame(['Cole, Nicole', 'Pope Adams, Kimberly'], array_column($video['speakers'], 'name'));
+        $this->assertStringContainsString('Cole', $video['speakers'][0]['label']);
+        $this->assertCount(1, $video['speakers'][0]['starts']);
+    }
+
+    /**
+     * Each bill is a clip of its own, even one whose chyron is in only one frame, and even the last.
+     */
+    public function testTheVideosBillsAreTheOnesTakenUp(): void
+    {
+        $video = Video::record_for_api(self::SLUG);
+
+        $this->assertSame(['hb2049', 'hb1561'], array_column($video['bills'], 'number'));
+        $this->assertSame(2025, $video['bills'][0]['year']);
+        $this->assertSame('https://www.richmondsunlight.com/bill/2025/hb2049/', $video['bills'][0]['url']);
+        // Around the moment each is shown (padded, for one frame: MIN_FUZZ_FOR_SAME_TIME), not from
+        // one to the other.
+        $this->assertLessThan(100, $video['bills'][0]['end']);
+        $this->assertGreaterThan(200, $video['bills'][1]['start']);
+    }
+
+    /**
+     * The transcript's speakers are terms.ids.
+     */
+    public function testTheTranscriptNamesItsSpeaker(): void
+    {
+        $video = Video::record_for_api(self::SLUG);
+
+        $this->assertCount(1, $video['transcript']);
+        $this->assertEquals(61, $video['transcript'][0]['start']);
+        $this->assertSame('ntcole', $video['transcript'][0]['speaker']['shortname']);
+        $this->assertSame('Thank you, Mr. Speaker.', $video['transcript'][0]['lines'][0]['text']);
+        $this->assertSame('https://api.richmondsunlight.com/1.1/video/' . self::SLUG . '.vtt', $video['captions']);
+    }
+
+    public function testTheVideoIsDescribed(): void
+    {
+        $video = Video::record_for_api(self::SLUG);
+
+        $this->assertSame('available', $video['status']);
+        $this->assertSame('floor', $video['meeting']['type']);
+        $this->assertSame('https://www.richmondsunlight.com/video/' . self::SLUG . '/2026-06-20-house-floor/', $video['url']);
+        $this->assertSame('https://video.richmondsunlight.com/house/floor/20260620.mp4', $video['media']['mp4']);
+        $this->assertSame(3600, $video['length']);
+        $this->assertSame([], $video['same_day']);
+        $this->assertSame([], $video['pending']);
+    }
+
+    public function testThereIsNoSuchVideo(): void
+    {
+        $this->assertNull(Video::record_for_api('zzx9'));
+        $this->assertNull(Video::record_for_api('not a slug'));
+    }
+
+    /**
+     * Cole's clip runs from just before she's first identified until just before the next
+     * speaker, and is about the bill whose chyron was shown beforehand.
+     */
+    public function testALegislatorsClips(): void
+    {
+        $clips = array_values(array_filter(
+            Video::person_clips(self::COLE),
+            fn($clip) => $clip['file_id'] === self::FILE_ID
+        ));
+
+        $this->assertCount(1, $clips);
+        $this->assertSame(self::SLUG, $clips[0]['slug']);
+        $this->assertSame(55, $clips[0]['start']);
+        $this->assertSame(179, $clips[0]['end']);
+        $this->assertSame('hb2049', $clips[0]['bill']['number']);
+    }
+
+    /**
+     * Pope Adams's clips are hers, not those of the legislator whose people.id is her terms.id.
+     */
+    public function testAnotherLegislatorsClips(): void
+    {
+        $clips = array_values(array_filter(
+            Video::person_clips(self::POPE_ADAMS),
+            fn($clip) => $clip['file_id'] === self::FILE_ID
+        ));
+
+        $this->assertCount(1, $clips);
+        $this->assertSame(175, $clips[0]['start']);
+        // Nobody speaks after her, so three minutes after she's last identified.
+        $this->assertSame(185 + 180, $clips[0]['end']);
+    }
+}
