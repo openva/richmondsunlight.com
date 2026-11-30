@@ -1149,44 +1149,6 @@ class Import
     }
 
     /**
-     * Turn committee member CSV into an array ready to be inserted into the database.
-     *
-     * @param string $csv          Raw CSV payload keyed by column headers.
-     * @param array  $committees   Committee lookup data.
-     * @param array  $legislators  Legislator lookup data.
-     *
-     * @return array|false Normalized committee membership rows or false on failure.
-     */
-    function committee_members_csv_parse($csv, $committees, $legislators)
-    {
-
-        if (empty($csv) || !is_array($committees) || !is_array($legislators)) {
-            return false;
-        }
-
-        /*
-         * Turn this CSV into a proper, indexed array
-         */
-        $csv = explode("\n", $csv);
-        $labels = str_getcsv($csv[0], escape: '\\');
-        unset($csv[0]);
-        foreach ($csv as $row) {
-            $members[] = array_combine($labels, str_getcsv($row, escape: '\\'));
-        }
-
-        if (!$members) {
-            return false;
-        }
-
-        foreach ($members as &$member) {
-            $member['committee_id'] = Import::lookup_committee_id($committees, $member['CMB_COMNO']);
-            $member['legislator_id'] = Import::lookup_legislator_id($legislators, $member['CMB_MBRNO']);
-        }
-
-        return $members;
-    }
-
-    /**
      * Retrieve a legislator photo from a provided URL and store it locally.
      *
      * @param string $url       Remote image URL.
@@ -1796,62 +1758,6 @@ class Import
 
         $stmt = $GLOBALS['dbh']->prepare($term_sql);
         return $stmt->execute($term_params) != false;
-    }
-
-    /**
-     * Generate a shortname slug for a legislator.
-     *
-     * @param string $casual Casual name in "Lastname, Firstname" format.
-     * @param string $full   Full formal name.
-     *
-     * @return string Generated lowercase shortname.
-     */
-    function create_legislator_shortname($casual, $full)
-    {
-        // Break up any initialisms (e.g., "J.D." becomes "J. D.")
-        $full = preg_replace('/(([A-Z]{1}\.)([A-Z]{1}\.))/', '$2 $3', $full);
-
-        // Remove any nicknames
-        $full = preg_replace('/("[A-Za-z]+")/', '', $full);
-
-        // Remove any character that isn't a letter, hyphen, or a space
-        $full = preg_replace('/[^A-Za-z- ]+/', '', $full);
-
-        // Break the name up into each component
-        preg_match_all('([A-Za-z-.]+)', $full, $matches);
-        $components = $matches[0];
-
-        // Iterate through and remove suffixes
-        $suffixes = ['II', 'III', 'IV', 'V', 'Jr', 'Sr', 'Jr.', 'Sr.', 'Junior', 'Senior'];
-        $i = 1;
-        while ($i < count($components)) {
-            if ($i + 1 == count($components)) {
-                if (in_array($components[$i], $suffixes)) {
-                    unset($components[$i]);
-                }
-            }
-            $i++;
-        }
-
-        // Iterate through through each component and build up the shortname, omitting the final
-        // one, because that's the last name.
-        $shortname = '';
-        $i = 1;
-        foreach ($components as $component) {
-            if ($i < count($components)) {
-                $shortname .= $component[0];
-            }
-            $i++;
-        }
-
-        // Append the last name to the end, after stripping out anything that isn't a letter or a
-        // hyphen.
-        $tmp = explode(', ', $casual);
-        $tmp[0] = preg_replace('/[^A-Za-z-]+/', '', $tmp[0]);
-        $shortname .= $tmp[0];
-        $shortname = strtolower($shortname);
-
-        return $shortname;
     }
 
     /**
@@ -3243,13 +3149,22 @@ class Import
         return false;
     }
 
+    /**
+     * A bill's text as stored: from its enacting clause (or a resolution's first WHEREAS or
+     * RESOLVED) on, with the language it adds to the law in <ins>, and only basic tags.
+     *
+     * LIS has separated paragraphs with a space, and (since 2025) with nothing, and has marked
+     * added language as <em class=new> and (since 2025) <em class="new">.
+     *
+     * @param string $draft_text The DraftText of LIS's GetLegislationTextByIDAsync.
+     */
     private function sanitize_bill_text($draft_text)
     {
         if ($draft_text === '') {
             return '';
         }
 
-        $normalized = str_replace('</p> <p', "</p>\n<p", $draft_text);
+        $normalized = preg_replace('/<\/p>\s*<p/i', "</p>\n<p", $draft_text);
         $segments = explode("\n", $normalized);
 
         $full_text_clean = '';
@@ -3267,11 +3182,12 @@ class Import
             }
 
             if ($law_start === true) {
-                $segment = str_replace('<em class=new>', '<ins>', $segment);
-                $segment = str_replace('</em>', '</ins>', $segment);
                 $full_text_clean .= $segment . "\n";
             }
         }
+
+        // Only the added language's <em>, so that any other emphasis stays emphasis.
+        $full_text_clean = preg_replace('/<em class=(["\']?)new\1>(.*?)<\/em>/is', '<ins>$2</ins>', $full_text_clean);
 
         $allowed_tags = '<p><b><i><em><strong><u><a><br><center><s><strike><ins>';
 

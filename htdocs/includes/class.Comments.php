@@ -84,7 +84,7 @@ class Comments
 
         // If instructed to retrieve Photosynthesis comments.
         if ($this->config->get_photosynthesis === true) {
-            // Get all of this bill's Photosynthesis notes.
+            // Get all of this bill's Photosynthesis notes, from public portfolios.
             $sql = 'SELECT users.name, dashboard_bills.date_modified, users.email, users.url,
 					dashboard_bills.notes AS comment, dashboard_portfolios.hash,
 					dashboard_user_data.organization,
@@ -98,7 +98,7 @@ class Comments
 					LEFT JOIN dashboard_user_data
 						ON dashboard_user_data.user_id = users.id
 					WHERE dashboard_bills.bill_id=' . $billInfo['id'] . ' AND dashboard_bills.notes IS NOT NULL
-					AND dashboard_bills.excluded = "n"
+					AND dashboard_bills.excluded = "n" AND dashboard_portfolios.public = "y"
 					ORDER BY date_modified ASC';
             $result = mysqli_query($GLOBALS['db'], $sql);
             if (mysqli_num_rows($result) > 0) {

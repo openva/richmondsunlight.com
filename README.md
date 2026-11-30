@@ -24,6 +24,19 @@ The site can be run locally, in Docker:
 
 Tests can be run with `./docker-tests.sh`.
 
+### Test accounts
+
+The local database has these accounts, from `deploy/mysql/test-users.sql`. Each one's password is `password123`. Log in at `http://localhost:8000/account/login/`.
+
+| Email | What it's for |
+|-------|---------------|
+| `testuser@example.com` | Portfolios. It's a paid account, with a private portfolio, "Test Portfolio," and a public one. Both have HB2049. |
+| `trusted@example.com` | A trusted user, who can delete bills' tags. |
+| `legislator@example.com` | A legislator's account (linked to legislator 269), with public portfolios that rs-api's tests use. |
+| `tester@example.com` | Logging in. |
+
+If an account stops working (after the database is rebuilt, say, or a test changes it), load the accounts again: `docker compose exec -T db mysql -u ricsun -ppassword richmondsunlight < deploy/mysql/test-users.sql`.
+
 ### Local tests
 
 There are additional tests, in `tests/local/`, that run against a larger sample of the database than is stored in GitHub. They load every bill, legislator, committee, and minutes page in the sample, failing on any page that doesn't load or that raises a PHP warning, and check every legislator's video clips, every video's captions, and every bill's fiscal impact statements. _This test data is not publicly available, and is provided only to trusted contributors._

@@ -77,11 +77,11 @@ div.portfolio {
 			background-color: #dccbaf;
 			font-weight: normal;
 		}
-			div.portfolio th#bill, div.portfolio th#catch-line,
-			div.portfolio th#last-action {
+			div.portfolio th.bill, div.portfolio th.catch-line,
+			div.portfolio th.last-action {
 				border-right: 1px solid #666;
 			}
-			div.portfolio th#catch-line {
+			div.portfolio th.catch-line {
 				width: 400px;
 			}
 		div.portfolio tr.notes td {
@@ -102,11 +102,15 @@ div.portfolio {
 				vertical-align: top;
 				border-right: 1px solid #dccbaf;
 			}
-				div.portfolio .comments textarea {
-					width: 40em !important;
+				div.portfolio .note-form textarea {
+					display: block;
+					box-sizing: border-box;
+					width: 100%;
+					max-width: 40em;
+					margin-bottom: 0.5em;
 					font-size: 1em;
 				}
-				div.portfolio .comments button[type="submit"] {
+				div.portfolio .note-status {
 					margin-left: 1em;
 				}
 			div.portfolio td.options {
@@ -116,6 +120,15 @@ div.portfolio {
 					color: #000;
 					text-decoration: none;
 				}
+				div.portfolio td.options a.note-button {
+					display: block;
+					margin-top: 0.3em;
+					font-size: 0.8em;
+					white-space: nowrap;
+				}
+					div.portfolio td.options a.note-button:hover {
+						text-decoration: underline;
+					}
 		div.portfolio div.no-bills {
 			width: 100%;
 			clear: left;
@@ -148,7 +161,7 @@ table.form {
 		font-weight: bold;
 		width: 100%;
 	}
-	table.form * input#submit {
+	table.form * input.submit {
 		margin-top: 10px;
 	}
 	table.form * textarea {
@@ -157,19 +170,19 @@ table.form {
 		height: .25em 5em;
 		color: #000;
 	}
-	table.form * fieldset#notify {
+	table.form * fieldset.notify {
 		border: 0;
 		padding: 0;
 	}
-		table.form * fieldset#notify input {
+		table.form * fieldset.notify input {
 			float: left;
 			clear: both;
 		}
-	table.form * fieldset#public {
+	table.form * fieldset.public {
 		border: 0;
 		padding: 0;
 	}
-		table.form * fieldset#public input {
+		table.form * fieldset.public input {
 			float: left;
 			clear: both;
 		}
@@ -186,27 +199,30 @@ div#messages.error {
 }
 
 /* Portfolio Creation Forms */
-fieldset#create-smart-portfolio, fieldset#create-portfolio {
+fieldset.portfolio-fields {
 	width: 300px;
 	border: 0;
 	background-color: #f4eee5;
 }
-	fieldset#create-portfolio table {
+	fieldset.portfolio-fields table {
 		width: 100%;
 	}
-	fieldset#create-smart-portfolio legend, fieldset#create-portfolio legend {
+	fieldset.portfolio-fields legend {
 		font-weight: bold;
 	}
-	fieldset#create-smart-portfolio select {
+	fieldset.portfolio-fields select {
 		width: 100%;
 	}
-	fieldset#create-smart-portfolio #submit, fieldset#create-portfolio #submit {
-		float: right;
+	fieldset.portfolio-fields .buttons {
+		text-align: right;
 	}
-	fieldset#create-smart-portfolio input[type=text], fieldset#create-portfolio input[type=text]{
+	fieldset.portfolio-fields .submit {
+		margin-left: 0.5em;
+	}
+	fieldset.portfolio-fields input[type=text] {
 		width: 90%;
 	}
-	fieldset#create-smart-portfolio textarea#notes, fieldset#create-portfolio textarea#notes {
+	fieldset.portfolio-fields textarea {
 		width: 90%;
 		height: 4em;
 	}
@@ -246,6 +262,37 @@ div.portfolio p.criteria {
 	div.portfolio p.criteria {
 		padding-top: 0;
 		font-weight: bold;
+	}
+
+/* How to show a public portfolio on another website (PortfolioView::embed()) */
+div.portfolio details.embed {
+	padding: 0 10px .5em;
+	font-size: .9em;
+}
+	div.portfolio details.embed summary {
+		cursor: pointer;
+	}
+	div.portfolio details.embed label {
+		display: block;
+		margin: .5em 0 .25em;
+	}
+	div.portfolio details.embed .embed-code {
+		display: flex;
+		align-items: flex-start;
+		gap: .5em;
+		max-width: 45em;
+	}
+		div.portfolio details.embed textarea {
+			flex: 1;
+			min-width: 0;
+			box-sizing: border-box;
+			font-family: monospace;
+			font-size: 1em;
+			resize: none;
+		}
+	div.portfolio details.embed p {
+		max-width: 45em;
+		margin: .5em 0 0;
 	}
 
 /* A smart portfolio's hidden bills, and notes about its criteria */
@@ -340,3 +387,74 @@ form.delete-portfolio {
 	#portfolio-about p.criteria {
 		font-style: italic;
 	}
+
+/* Editing a portfolio, in a dialog over /portfolios/ (htdocs/js/portfolio-edit.js opens it) */
+dialog.edit-portfolio {
+	box-sizing: border-box;
+	width: min(34em, calc(100% - 2em));
+	max-height: calc(100dvh - 2em);
+	padding: 1.25em 1.5em;
+	border: 0;
+	border-radius: 6px;
+	background-color: #f4eee5;
+	box-shadow: 0 0.5em 2em rgb(0 0 0 / 0.35);
+	overflow: auto;
+}
+	dialog.edit-portfolio::backdrop {
+		background-color: rgb(0 0 0 / 0.45);
+		backdrop-filter: blur(3px);
+	}
+	dialog.edit-portfolio header {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 1em;
+	}
+		dialog.edit-portfolio h2 {
+			margin: 0 0 0.5em 0;
+			font-size: 1.3em;
+		}
+		dialog.edit-portfolio header button {
+			background: none;
+			border: 0;
+			padding: 0.25em;
+			font-size: 1.2em;
+			cursor: pointer;
+		}
+	dialog.edit-portfolio tr {
+		border: 0;
+	}
+	dialog.edit-portfolio fieldset.portfolio-fields,
+	dialog.edit-portfolio table.form {
+		width: 100%;
+		padding: 0;
+	}
+	dialog.edit-portfolio fieldset.portfolio-fields input[type=text],
+	dialog.edit-portfolio fieldset.portfolio-fields textarea {
+		box-sizing: border-box;
+		width: 100%;
+	}
+	dialog.edit-portfolio .warning {
+		font-size: 0.9em;
+	}
+	dialog.edit-portfolio .buttons {
+		text-align: right;
+	}
+		dialog.edit-portfolio .buttons .cancel {
+			margin-left: 0.5em;
+		}
+/* The page behind the dialog doesn't scroll. */
+body:has(dialog.edit-portfolio[open]) {
+	overflow: hidden;
+}
+/* On a phone, the dialog fills the screen. */
+@media (max-width: 600px) {
+	dialog.edit-portfolio {
+		width: 100%;
+		max-width: none;
+		height: 100dvh;
+		max-height: none;
+		margin: 0;
+		border-radius: 0;
+	}
+}
