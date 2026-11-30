@@ -400,60 +400,42 @@ function balloon($bill, $type)
 }
 
 
-# Convert the abbreviated, database-stored description of a bill's
-# status into meaningful description.
+# Convert the abbreviated, database-stored description of a bill's status (bills.status, which
+# rs-machine's RsMachine\StatusTranslation sets) into a meaningful description. A status it doesn't
+# know is returned as it is.
 function explain_status($status)
 {
     if (empty($status)) {
         return false;
     }
-    if ($status == 'continued') {
-        return 'Continued to Next Session';
-    }
-    if ($status == 'introduced') {
-        return 'Introduced';
-    }
-    if ($status == 'committee') {
-        return 'In Committee';
-    }
-    if ($status == 'in committee') {
-        return 'In Committee';
-    }
-    if ($status == 'in subcommittee') {
-        return 'In Subcommittee';
-    }
-    if ($status == 'failed subcommittee') {
-        return 'Subcommittee Recommends Killing the Bill';
-    }
-    if ($status == 'passed subcommittee') {
-        return 'Subcommittee Recommends Passing the Bill';
-    }
-    if ($status == 'failed committee') {
-        return 'Failed to Pass in Committee';
-    }
-    if ($status == 'stricken') {
-        return 'Bill Killed at Sponsor’s Request';
-    }
-    if ($status == 'passed house') {
-        return 'Passed the House';
-    }
-    if ($status == 'passed senate') {
-        return 'Passed the Senate';
-    }
-    if ($status == 'passed') {
-        return 'Passed the General Assembly';
-    }
-    if ($status == 'failed') {
-        return 'Failed to Advance';
-    }
-    if ($status == 'approved') {
-        return 'Signed into Law';
-    }
-    if ($status == 'incorporated') {
-        return 'Incorporated into Another Bill';
-    } else {
-        return $status;
-    }
+
+    $descriptions = [
+        'introduced' => 'Introduced',
+        'committee' => 'In Committee',
+        'in committee' => 'In Committee',
+        'in subcommittee' => 'In Subcommittee',
+        'failed subcommittee' => 'Subcommittee Recommends Killing the Bill',
+        'passed subcommittee' => 'Subcommittee Recommends Passing the Bill',
+        'failed committee' => 'Failed to Pass in Committee',
+        'passed committee' => 'Passed Committee',
+        'continued' => 'Continued to Next Session',
+        'stricken' => 'Bill Killed at Sponsor’s Request',
+        'incorporated' => 'Incorporated into Another Bill',
+        'passed house' => 'Passed the House',
+        'failed house' => 'Failed in the House',
+        'passed senate' => 'Passed the Senate',
+        'failed senate' => 'Failed in the Senate',
+        'passed' => 'Passed the General Assembly',
+        'failed' => 'Failed to Advance',
+        'approved' => 'Signed into Law',
+        'signed by governor' => 'Signed into Law',
+        'vetoed' => 'Vetoed by the Governor',
+        'vetoed by governor' => 'Vetoed by the Governor',
+        // Without the governor's signature, or over a veto.
+        'enacted' => 'Became Law',
+    ];
+
+    return $descriptions[$status] ?? $status;
 }
 
 # A simple wrapper for CURL.
