@@ -125,6 +125,12 @@ class BillChangesTest extends TestCase
 
         $this->assertCount(1, $changes);
         $this->assertSame('indoors', $changes[0]['text']);
+
+        // Or the character itself.
+        $changes = $this->changes("Be it enacted by the General Assembly of Virginia:\n"
+            . "1. That § 1-1 of the Code of Virginia is amended and reenacted as follows:\n"
+            . "§\u{a0}1-1. Dogs.\nA. A dog shall be kept <s>indoors</s> on a leash.");
+        $this->assertSame('indoors', $changes[0]['text'] ?? null);
     }
 
     /**

@@ -26,10 +26,12 @@ $pages =
         'http_status' => '200',
         'string' => 'HB41',
     ],
+    // With excerpts, though some of the bills found have no summary to excerpt, which would crash
+    // searchd (and the next search with it) if it were asked to.
     [
         'url' => '/search/?q=tax&year=',
         'http_status' => '200',
-        'string' => 'results found',
+        'strings' => ['results found', '<strong>tax'],
     ],
     [
         'url' => '/search/?q=nosuchresult',
@@ -232,11 +234,12 @@ $pages =
         'url' => '/nosuchpage/',
         'http_status' => '404',
     ],
-    // A legislator's votes in a year. (The fixtures have no votes, so not which.)
+    // A legislator's votes in a year. (The fixtures have none, so CI's page has only this, and not
+    // the list, nor the link to its spreadsheet.)
     [
         'url' => '/legislator/rcdeeds/votes/2025/',
         'http_status' => '200',
-        'strings' => ['2025 Voting Record', 'rcdeeds-2025.csv'],
+        'string' => 'Sen. Creigh Deeds’s 2025 Voting Record',
     ],
     [
         'url' => '/legislator/jondoe/votes/2025/',
