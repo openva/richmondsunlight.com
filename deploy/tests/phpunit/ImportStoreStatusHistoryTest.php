@@ -173,6 +173,42 @@ class ImportStoreStatusHistoryTest extends TestCase
         );
     }
 
+    /**
+     * LIS's API still lists events that LIS has deleted: SB942 (2025) had a deleted "Passed House"
+     * dated months after it became law.
+     */
+    public function testAnEntryThatLisDeletedIsRemoved(): void
+    {
+        $import = $this->import();
+        $approved = ['ChamberCode' => 'S', 'EventDate' => '2025-03-19T00:00:00', 'Description' => 'Approved by Governor'];
+        $passed = ['ChamberCode' => 'S', 'EventDate' => '2025-06-17T04:00:00', 'Description' => 'Passed House'];
+
+        $import->store_status_history(self::BILL_ID, $import->normalize_status_history([$approved, $passed]), 1);
+        $this->assertCount(2, $this->dates());
+
+        $passed['DeletionDate'] = '2025-06-17T19:52:23';
+        $history = $import->normalize_status_history([$approved, $passed]);
+        $this->assertSame(2, $import->store_status_history(self::BILL_ID, $history, 1));
+        $this->assertSame(['2025-03-19 00:00:00'], array_column($this->dates(), 'date'));
+
+        // And it isn't stored again.
+        $this->assertSame(1, $import->store_status_history(self::BILL_ID, $history, 1));
+        $this->assertSame(['2025-03-19 00:00:00'], array_column($this->dates(), 'date'));
+    }
+
+    public function testAnEntryThatLisReplacedIsKept(): void
+    {
+        $import = $this->import();
+        $event = ['ChamberCode' => 'S', 'EventDate' => '2026-02-13T10:00:00', 'Description' => 'Read second time'];
+
+        $import->store_status_history(self::BILL_ID, $import->normalize_status_history([
+            $event,
+            ['DeletionDate' => '2026-02-13T22:05:53'] + $event,
+        ]), 1);
+
+        $this->assertSame(['2026-02-13 10:00:00'], array_column($this->dates(), 'date'));
+    }
+
     /** @return array<int,array<string,mixed>> */
     private function dates(): array
     {

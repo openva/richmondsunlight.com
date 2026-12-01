@@ -98,7 +98,7 @@ Pre-commit hooks are configured in `.pre-commit-config.yaml` for shell linting, 
   - **js/** - JavaScript and client-side dependencies
   - **images/** - Static assets (legislator photos, district maps)
   - Page files (bill.php, legislator.php, etc.)
-- **api/** - Separate API application (rs-api repository, downloaded during docker-run.sh)
+- **api/** - Separate API application: a copy of the rs-api repository, replaced each time docker-run.sh runs (from `../rs-api`, uncommitted changes included, or else from GitHub). Don't edit it here; edit rs-api
 - **deploy/** - Deployment scripts, database schemas, tests
   - **mysql/** - Database schema and seed data
   - **browser-tests/** - Playwright browser tests
@@ -337,7 +337,7 @@ yarn build
 ### Working with the API
 
 The API is a separate repository (openva/rs-api) but shares class files:
-- API lives in `api/` directory (auto-downloaded by docker-run.sh)
+- API lives in `api/` directory, a copy of rs-api that docker-run.sh brings up to date
 - API uses same database and classes as front-end
 - Changes to `htdocs/includes/class.*.php` affect both front-end and API
 - Test API changes with: `./deploy/tests/api.sh`

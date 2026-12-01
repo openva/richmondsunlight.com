@@ -232,12 +232,20 @@ class Import
                 $lis_vote_id = (string) $lis_vote_id;
             }
 
-            $normalized[] = [
+            $entry = [
                 'chamber' => $chamber,
                 'date' => $date,
                 'status' => $status,
                 'lis_vote_id' => $lis_vote_id,
             ];
+
+            // LIS's API still lists events that LIS has deleted, such as another bill's action
+            // recorded on this one by mistake. Marked as such, they're removed, not stored.
+            if (!empty($event['DeletionDate'])) {
+                $entry['deleted'] = true;
+            }
+
+            $normalized[] = $entry;
         }
 
         return $normalized;
@@ -259,11 +267,14 @@ class Import
      * RsMachine\StatusHistoryDuplicates, which merged the entries stored twice, matches them the
      * same way.
      *
+     * An entry that LIS has deleted ('deleted') isn't stored, and is removed if it already was,
+     * unless LIS also has the same entry undeleted, as when it replaces one.
+     *
      * @param int   $bill_id  Internal bills.id value.
      * @param array $history  Normalized rows from normalize_status_history().
      * @param int|null $session_id Session identifier (defaults to SESSION_ID).
      *
-     * @return int Number of rows inserted or updated.
+     * @return int Number of rows inserted, updated, or removed.
      */
     public function store_status_history(int $bill_id, array $history, ?int $session_id = null): int
     {
@@ -303,6 +314,7 @@ class Import
         $now = date('Y-m-d H:i:s');
         $count = 0;
         $rows = [];
+        $deleted = [];
 
         foreach ($history as $entry) {
             if (!is_array($entry)) {
@@ -321,6 +333,11 @@ class Import
             // each time, an entry still matches its stored copy.
             if (mb_strlen($status) > 255) {
                 $status = rtrim(mb_substr($status, 0, 254)) . '…';
+            }
+
+            if (!empty($entry['deleted'])) {
+                $deleted[self::status_history_key($status, $date)] = true;
+                continue;
             }
 
             $chamber = $entry['chamber'] ?? null;
@@ -365,6 +382,25 @@ class Import
         if ($existing !== false && $existing->execute([':bill_id' => $bill_id, ':session_id' => $session_id])) {
             foreach ($existing->fetchAll(PDO::FETCH_ASSOC) as $found) {
                 $stored[self::status_history_key((string)$found['status'], (string)$found['date'])][] = $found;
+            }
+        }
+
+        // Remove the entries that LIS has deleted.
+        foreach ($rows as $row) {
+            unset($deleted[self::status_history_key($row['status'], $row['date'])]);
+        }
+        $remove = array_merge(...array_values(array_intersect_key($stored, $deleted)));
+        if ($remove !== []) {
+            $delete = $pdo->prepare('DELETE FROM bills_status WHERE id = :id');
+            foreach ($remove as $found) {
+                if ($delete !== false && $delete->execute([':id' => $found['id']])) {
+                    $count += $delete->rowCount();
+                } else {
+                    $this->log->put(
+                        'Failed to remove bill status "' . $found['status'] . '" for bill ID ' . $bill_id,
+                        7
+                    );
+                }
             }
         }
 
