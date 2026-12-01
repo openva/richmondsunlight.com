@@ -41,7 +41,8 @@ else
         ) | tar -xf - -C "$API_CODE" || GOT_API=false
     else
         echo "Downloading the API's code..."
-        curl -fsSL "https://github.com/openva/rs-api/archive/master.tar.gz" |
+        curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 \
+            "https://github.com/openva/rs-api/archive/master.tar.gz" |
             tar -xzf - --strip-components 1 -C "$API_CODE" || GOT_API=false
     fi
 
