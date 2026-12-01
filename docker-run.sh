@@ -22,21 +22,21 @@ cd "$(dirname "$0")" || exit
 # Get the API's code (rs-api), or bring api/ up to date with it: from the checkout beside this one, if
 # there is one, with any changes that aren't committed, or otherwise from GitHub. (If api/ is itself a
 # Git checkout, as in CI, it's left alone.)
-if [ -e api/.git ]; then
+if [[ -e api/.git ]]; then
     echo "api/ is a Git checkout; using it as it is."
 else
     API_CODE=$(mktemp -d)
     GOT_API=true
     trap 'rm -rf "$API_CODE"' EXIT
 
-    if [ -e ../rs-api/.git ]; then
+    if [[ -e ../rs-api/.git ]]; then
         echo "Copying the API's code from ../rs-api ($(git -C ../rs-api describe --always --all --dirty))..."
         # Everything but what Git ignores. (Files deleted but not committed are still listed.)
         (
             cd ../rs-api || exit 1
             git ls-files --cached --others --exclude-standard -z |
                 while IFS= read -r -d '' FILE; do
-                    if [ -e "$FILE" ]; then printf '%s\0' "$FILE"; fi
+                    if [[ -e "$FILE" ]]; then printf '%s\0' "$FILE"; fi
                 done | tar -cf - --null -T -
         ) | tar -xf - -C "$API_CODE" || GOT_API=false
     else
@@ -46,14 +46,14 @@ else
             tar -xzf - --strip-components 1 -C "$API_CODE" || GOT_API=false
     fi
 
-    if [ "$GOT_API" = true ] && [ -d "$API_CODE/htdocs/1.1" ] && [ -f "$API_CODE/deploy/API.Dockerfile" ]; then
+    if [[ "$GOT_API" = true ]] && [[ -d "$API_CODE/htdocs/1.1" ]] && [[ -f "$API_CODE/deploy/API.Dockerfile" ]]; then
         # Remove the old code, so that nothing deleted from rs-api remains, but not what's copied in
         # below. (The directories stay, because the API's container has htdocs/ mounted.)
         mkdir -p api
         find api \( -type f -o -type l \) ! -path 'api/htdocs/includes/*' ! -path 'api/deploy/*.sql' \
             -exec rm -f {} +
         cp -R "$API_CODE"/. api/
-    elif [ -d api/htdocs ]; then
+    elif [[ -d api/htdocs ]]; then
         echo "Warning: could not get the API's code, so using the copy already in api/, which may be out of date." >&2
     else
         echo "Error: could not get the API's code. Quitting." >&2
@@ -77,7 +77,7 @@ cp deploy/mysql/day-page-fixtures.sql api/deploy/day-page-fixtures.sql
 cp deploy/mysql/zz-video-slugs.sql api/deploy/zz-video-slugs.sql
 
 # Add local test records, if they exist, and otherwise remove any copy left from before
-if [ -f "deploy/mysql/local-test-records.sql" ]; then
+if [[ -f "deploy/mysql/local-test-records.sql" ]]; then
     cp deploy/mysql/local-test-records.sql api/deploy/local-test-records.sql
 else
     rm -f api/deploy/local-test-records.sql
