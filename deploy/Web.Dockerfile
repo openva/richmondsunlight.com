@@ -29,13 +29,16 @@ RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - && \
 RUN npm install -g yarn
 
 # Install remaining packages
-RUN apt-get install -y git zip sphinxsearch zlib1g-dev jq
+RUN apt-get install -y git zip unzip sphinxsearch zlib1g-dev jq
+
+# Install PIE, which builds and enables PHP extensions. (It replaces PECL, which PHP 8.6's image omits.)
+COPY --from=ghcr.io/php/pie:1-bin /pie /usr/local/bin/pie
 
 # Install PHP memcached extension
-RUN pecl install memcached && docker-php-ext-enable memcached
+RUN pie install php-memcached/php-memcached:^3.4
 
 # Install PCOV, which measures what code the PHPUnit tests run, for SonarQube Cloud
-RUN pecl install pcov && docker-php-ext-enable pcov \
+RUN pie install pecl/pcov:^1.0 \
     && echo 'pcov.directory=/var/www/htdocs' > /usr/local/etc/php/conf.d/pcov-directory.ini
 
 # Install Composer
