@@ -809,6 +809,39 @@ body#body-bills div#options ul {
 	padding: 1em;
 }
 
+/* A slide-out tab (see slideOutTab() in js/functions.js): fixed at the right edge of the window,
+   off it but for its handle, which is turned on its side, to the panel's left. */
+.slide-out {
+	position: fixed;
+	top: 200px;
+	right: 0;
+	box-sizing: border-box;
+	transform: translateX(100%);
+	border-right: none;
+}
+	.slide-out.slide-out-ready {
+		transition: transform .5s ease 0s;
+	}
+	.slide-out.slide-out-open {
+		transform: translateX(0%);
+	}
+	.slide-out .slide-out-handle {
+		position: absolute;
+		top: -1px;
+		left: 0;
+		display: block;
+		box-sizing: border-box;
+		padding: .4em;
+		cursor: pointer;
+		transform-origin: 0% 0%;
+		transform: rotate(-90deg) translate(-100%, -100%);
+	}
+	@media print {
+		.slide-out {
+			display: none !important;
+		}
+	}
+
 /*
  * The Photosynthesis bill portfolio sidebar tab
  */

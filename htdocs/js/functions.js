@@ -243,16 +243,34 @@ function ts_sort_default(a,b) {
 }
 
 
-function addEvent(elm, evType, fn, useCapture)
-// addEvent and removeEvent
-// cross-browser event handling for IE5+,  NS6 and Mozilla
-// By Scott Andrew
-{
-  if (elm.addEventListener){
-    elm.addEventListener(evType, fn, useCapture);
-    return true;
-  } else if (elm.attachEvent){
-    var r = elm.attachEvent("on"+evType, fn);
-    return r;
-  }
+/* The slide-out tab: an element fixed at the right edge of the window, off it but for its
+   handle, which slides it out when clicked, and back when clicked again, or when anything else
+   on the page is, or when Escape is pressed. */
+function slideOutTab(panel, handle) {
+    var $panel = $(panel);
+    var $handle = $(handle);
+
+    function setOpen(open) {
+        $panel.toggleClass("slide-out-open", open);
+        $handle.attr("aria-expanded", open);
+    }
+
+    $panel.addClass("slide-out");
+    $handle.addClass("slide-out-handle").attr({ role: "button", "aria-expanded": "false" });
+    // Only after it's in place, so that it doesn't visibly slide there as the page loads.
+    setTimeout(function() { $panel.addClass("slide-out-ready"); }, 0);
+
+    $handle.on("click", function(e) {
+        e.preventDefault();
+        setOpen(!$panel.hasClass("slide-out-open"));
+    });
+    $(document).on("click", function(e) {
+        if (!$panel.is(e.target) && !$panel.has(e.target).length) {
+            setOpen(false);
+        }
+    }).on("keydown", function(e) {
+        if (e.key === "Escape") {
+            setOpen(false);
+        }
+    });
 }
