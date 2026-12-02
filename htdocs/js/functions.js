@@ -1,10 +1,6 @@
-/////
-// POPITUP
-// Pop up a new window.
-/////
-function openpopup(popurl) {
-	window.open(popurl,"","width=300,height=300,scrollbars,resizable");
-}
+/* The site's own small widgets, loaded on every page: the header's date, sortable tables,
+   tooltips, tabs, and the slide-out tab. (They replace jQuery UI, qtip2, sorttable, and
+   jquery.tabSlideOut; see docs/outdated.md.) */
 
 // Set the date in the menu bar, e.g. "Wednesday, December 02, 2026".
 $(function() {
@@ -70,6 +66,17 @@ function makeSortable(table) {
         $link.parent().attr("aria-sort", ascending ? "ascending" : "descending");
     }
 
+    $(headRow.cells).each(function(column) {
+        var $cell = $(this);
+        var $link = $('<a href="#" class="sortheader"></a>')
+            .text($cell.text())
+            .append('<span class="sortarrow">&nbsp;&nbsp;&nbsp;</span>')
+            .on("click", function(e) {
+                e.preventDefault();
+                sort(column, $link);
+            });
+        $cell.empty().append($link);
+    });
 }
 
 $(function() {
@@ -106,6 +113,7 @@ function tooltip(target, options) {
                 return sized;
             }
         }
+        return el;
     }
 
     function build() {
@@ -200,21 +208,8 @@ function tooltip(target, options) {
     tooltip.all.push({ target: $target[0], tip: function() { return $tip && $tip[0]; }, hide: hide });
 }
 
-function ts_sort_numeric(a,b) {
-    aa = parseFloat(ts_getInnerText(a.cells[SORT_COLUMN_INDEX]));
-    if (isNaN(aa)) aa = 0;
-    bb = parseFloat(ts_getInnerText(b.cells[SORT_COLUMN_INDEX]));
-    if (isNaN(bb)) bb = 0;
-    return aa-bb;
-}
+tooltip.all = [];
 
-function ts_sort_caseinsensitive(a,b) {
-    aa = ts_getInnerText(a.cells[SORT_COLUMN_INDEX]).toLowerCase();
-    bb = ts_getInnerText(b.cells[SORT_COLUMN_INDEX]).toLowerCase();
-    if (aa==bb) return 0;
-    if (aa<bb) return -1;
-    return 1;
-}
 // Clicking anywhere but a tooltip or its element, or pressing Escape, closes it.
 $(document).on("click", function(e) {
     tooltip.all.forEach(function(t) {
@@ -234,12 +229,85 @@ tooltip.hideAll = function($except) {
     $(".tooltip.tooltip-open").not($except || []).removeClass("tooltip-open");
 };
 
-function ts_sort_default(a,b) {
-    aa = ts_getInnerText(a.cells[SORT_COLUMN_INDEX]);
-    bb = ts_getInnerText(b.cells[SORT_COLUMN_INDEX]);
-    if (aa==bb) return 0;
-    if (aa<bb) return -1;
-    return 1;
+
+/* Tabs: a container with the class "tabs" whose first list is of links to sections within it
+   (<a href="#bio">). Only the chosen section is shown. The section named in the URL is shown
+   first, or else the first one. Choosing a section triggers a "tabchange" event on the
+   container, with the tab's list item and the section: .on("tabchange", function(e, ui) {
+   ui.newTab, ui.newPanel }). The container's activateTab(index) shows a section.
+
+   They have the classes and ARIA attributes that jQuery UI's tabs had, which the site's CSS uses
+   (and css/jquery-ui.theme.min.css). */
+function makeTabs(container) {
+    var $container = $(container);
+    var $nav = $container.find("ul, ol").first();
+    var $items = $nav.children("li").filter(function() {
+        var href = $(this).children("a").attr("href") || "";
+        return href.charAt(0) === "#" && href.length > 1;
+    });
+    if (!$items.length) {
+        return;
+    }
+    makeTabs.count = makeTabs.count || 0;
+
+    var $panels = $();
+    $items.each(function() {
+        var $a = $(this).children("a");
+        var id = $a.attr("id") || "tab-" + (++makeTabs.count);
+        var panel = document.getElementById($a.attr("href").slice(1));
+        $a.attr({ id: id, tabindex: "-1" }).addClass("ui-tabs-anchor");
+        $(this).attr({ role: "tab", "aria-controls": $a.attr("href").slice(1), "aria-labelledby": id })
+            .addClass("ui-tabs-tab ui-corner-top ui-state-default ui-tab");
+        $(panel).attr({ role: "tabpanel", "aria-labelledby": id })
+            .addClass("ui-tabs-panel ui-corner-bottom ui-widget-content");
+        $panels = $panels.add(panel);
+    });
+
+    $container.addClass("ui-tabs ui-corner-all ui-widget ui-widget-content");
+    $nav.attr("role", "tablist")
+        .addClass("ui-tabs-nav ui-corner-all ui-helper-reset ui-helper-clearfix ui-widget-header");
+    // jQuery UI also made a list with the class "tabs" into (empty) tabs of its own, which the
+    // CSS allows for.
+    if ($nav.hasClass("tabs")) {
+        $nav.addClass("ui-tabs ui-widget ui-widget-content");
+    }
+
+    function activate(index, focus) {
+        $items.each(function(i) {
+            var active = i === index;
+            $(this).toggleClass("ui-tabs-active ui-state-active", active)
+                .attr({ tabindex: active ? "0" : "-1", "aria-selected": active, "aria-expanded": active });
+        });
+        $panels.each(function(i) {
+            $(this).attr("aria-hidden", i !== index).css("display", i === index ? "" : "none");
+        });
+        if (focus) {
+            $items.eq(index).trigger("focus");
+        }
+        $container.trigger("tabchange", [{ newTab: $items.eq(index), newPanel: $panels.eq(index) }]);
+    }
+
+    $items.on("click", function(e) {
+        e.preventDefault();
+        activate($items.index(this));
+    }).on("keydown", function(e) {
+        var index = $items.index(this);
+        var next = { ArrowRight: index + 1, ArrowDown: index + 1, ArrowLeft: index - 1, ArrowUp: index - 1, Home: 0, End: $items.length - 1 }[e.key];
+        if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            activate(index);
+        } else if (next !== undefined) {
+            e.preventDefault();
+            activate((next + $items.length) % $items.length, true);
+        }
+    });
+
+    var hash = window.location.hash;
+    var initial = hash ? $items.index($items.filter(function() {
+        return $(this).children("a").attr("href") === hash;
+    })) : -1;
+    container.activateTab = function(index) { activate(index); };
+    activate(initial >= 0 ? initial : 0);
 }
 
 
