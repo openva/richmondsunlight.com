@@ -12,7 +12,7 @@
 		"@zxcvbn-ts/language-common": "4.x",
 		"@zxcvbn-ts/language-en": "4.x",
 		"chart.js": "4.x",
-		"@turf/turf": "6.x",
+		"@turf/turf": "7.x",
 		"mapbox-gl": "3.x",
 		"d3": "7.x"
 	},
