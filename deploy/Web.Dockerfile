@@ -1,10 +1,5 @@
 FROM php:8.4-apache
 
-# Disable checking for valid signatures on the archived repositories
-RUN echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/90ignore-release-date \
-    && echo 'Acquire::AllowInsecureRepositories "true";' >> /etc/apt/apt.conf.d/90ignore-release-date \
-    && echo 'Acquire::AllowDowngradeToInsecureRepositories "true";' >> /etc/apt/apt.conf.d/90ignore-release-date
-
 # Install GD dependencies and ImageMagick/Ghostscript for preview image generation
 RUN apt-get update && apt-get install -y \
     libpng-dev \
