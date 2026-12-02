@@ -6,10 +6,11 @@ function openpopup(popurl) {
 	window.open(popurl,"","width=300,height=300,scrollbars,resizable");
 }
 
-// Set the date in the menu bar
-$( document ).ready(function(){
-    date = $.datepicker.formatDate('DD, MM dd, yy', new Date());
-    $("#date").text(date);
+// Set the date in the menu bar, e.g. "Wednesday, December 02, 2026".
+$(function() {
+    $("#date").text(new Date().toLocaleDateString("en-US", {
+        weekday: "long", month: "long", day: "2-digit", year: "numeric"
+    }));
 });
 
 
