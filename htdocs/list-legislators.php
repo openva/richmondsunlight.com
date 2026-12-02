@@ -283,14 +283,12 @@ if (mysqli_num_rows($result) > 0) {
                 }
             });
 
-            $("#tab_group_one").tabs({
-                activate: function(event, ui) {
-                    if (ui.newPanel.attr("id") === "districts" && map) {
-                        map.resize();
-                        fitToData();
-                    }
+            $("#tab_group_one").on("tabchange", function(event, ui) {
+                if (ui.newPanel.attr("id") === "districts" && map) {
+                    map.resize();
+                    fitToData();
                 }
-                });
+            });
                 var clickHandler = function(e) {
                     if (!e.features || !e.features.length) {
                         return;
