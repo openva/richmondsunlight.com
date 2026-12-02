@@ -148,6 +148,47 @@ a img {
 
 
 /* TAGS */
+/* The box for adding tags to a bill, and the suggestions beneath it (see js/tag-suggest.js). */
+.tag-input {
+	position: relative;
+}
+	.tag-input input {
+		width: 80%;
+		box-sizing: border-box;
+	}
+	.tag-input .tag-suggestions {
+		position: absolute;
+		top: 100%;
+		left: 0;
+		z-index: 1000;
+		box-sizing: border-box;
+		width: 80%;
+		max-height: 15em;
+		overflow-y: auto;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: 11px;
+		text-align: left;
+		background-color: #fff;
+		border: 1px solid #aaa;
+		box-shadow: 0 3px 6px rgba(0, 0, 0, .2);
+	}
+		.tag-input .tag-suggestions[hidden] {
+			display: none;
+		}
+		/* (With #sidebar, to outweigh the phone layout's padding of "#sidebar ul > li".) */
+		#sidebar .tag-input .tag-suggestions li,
+		.tag-input .tag-suggestions li {
+			margin: 0;
+			padding: .3em .5em;
+			cursor: pointer;
+		}
+			.tag-input .tag-suggestions li:hover,
+			.tag-input .tag-suggestions li.active {
+				background-color: #dccbaf;
+			}
+
 ul.tags {
 	margin: 0 0 1em 1em;
 	padding : 0;
@@ -1505,12 +1546,13 @@ ul.place-map-popup li {
 			width: 100%;
 		}
 
-	/* A bill's tags. (jQuery Tags Input sets the size inline, hence !important.) */
-	#tags_tagsinput {
-		width: 100% !important;
-		height: auto !important;
+	/* A bill's tags. */
+	.tag-input input,
+	.tag-input .tag-suggestions {
+		width: 100%;
+	}
+	.tag-input input {
 		min-height: 44px;
-		box-sizing: border-box;
 	}
 
 	/* Your Legislators' address form. */

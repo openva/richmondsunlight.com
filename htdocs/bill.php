@@ -500,16 +500,16 @@ JS;
 if (isset($user) && ($user['trusted'] == 'y')) {
     $maxlength = '200';
 } else {
-    $maxlength = '30';
+    $maxlength = '50';
 }
-// Allow people to add tags.
+// Allow people to add tags, with suggestions of existing tags as they type (js/tag-suggest.js).
 $html_head .= '
-		<script src="/js/vendor/jquery-tags-input/dist/jquery.tagsinput.min.js"></script>
-		<link rel="stylesheet" href="/js/vendor/jquery-tags-input/dist/jquery.tagsinput.min.css"/>';
+		<script src="/js/tag-suggest.js?v=' . Page::asset_version() . '"></script>';
 $page_sidebar .= '
 			<form method="post" action="/process-tags.php">
-				<div class="ui-widget">
-					<input type="text" id="tags" name="tags[tags]" size="25" maxlength="' . $maxlength . '" required />
+				<div class="tag-input">
+					<input type="text" id="tags" name="tags[tags]" size="25" maxlength="' . $maxlength . '"
+						autocomplete="off" data-suggest-url="' . API_URL . '1.1/tag-suggest/" required />
 				</div>
 				<input type="hidden" name="tags[bill_id]" value="' . $bill['id'] . '" id="bill_id" />
 				<input type="hidden" name="tags[return_to]" value="' . $_SERVER['REQUEST_URI'] . '" />
@@ -519,38 +519,40 @@ $page_sidebar .=
 <<<EOD
     <script>
         $(document).ready(function() {
+            tagSuggest(document.getElementById("tags"));
+
             $("#tags_submit").click(function( event ) {
 
                 // Stop the form from submitting normally.
                 event.preventDefault();
 
-                var pendingTag = $.trim($("#tags_tag").val());
-                if (pendingTag !== "") {
-                    $("#tags").addTag(pendingTag, { focus: false, unique: true });
+                // The tags, each once, without spaces around them.
+                var tagList = [];
+                $("#tags").val().split(",").forEach(function(tag) {
+                    tag = $.trim(tag);
+                    if (tag !== "" && tagList.indexOf(tag) === -1) {
+                        tagList.push(tag);
+                    }
+                });
+                if (!tagList.length) {
+                    return;
                 }
 
-                // Get the form values.
-                var tags = $("#tags").val(),
-                    bill_id = $("#bill_id").val();
-
-                var posting = $.post( "/process-tags.php", { tags: tags, bill_id: bill_id } );
+                var posting = $.post( "/process-tags.php", { tags: tagList.join(","), bill_id: $("#bill_id").val() } );
 
                 // If the posting was successful.
                 posting.done(function( data ) {
 
                     // Clear out the tags input field
-                    $("#tags").importTags('');
+                    $("#tags").val("");
 
                     // Append the tags to the list
-                    var tagList = tags.split(',')
                     tagList.forEach(function(tag) {
-                        $( "#tags_list" ).append('<li><a href="/bills/tags/' + encodeURIComponent(tag) + '">' + tag + '</a></li>');
+                        $("#tags_list").append($("<li>").append(
+                            $("<a>").attr("href", "/bills/tags/" + encodeURIComponent(tag)).text(tag)
+                        ));
                         $( "#tag_admonition" ).remove();
                     });
-
-                    // Return the tagsinput field to normal size.
-                    $("#tags_tagsinput").height("14px");
-                    $("#tags_tagsinput").width("80%");
 
                 });
 
@@ -573,40 +575,6 @@ EOD;
 $page_sidebar .= '
 				<p>Separate each tag with a comma: <em>crime, capital murder, jury</em>.</p>
 			</form>
-			<script>
-				$( document ).ready(function() {
-
-					$("#tags").tagsInput({
-						autocomplete_url: "' . API_URL . '1.1/tag-suggest/",
-						width: "80%",
-						height: "10px",
-						minChars: "3",
-						defaultText: ""
-					});
-
-					$("#tags_tagsinput").focusin(function() {
-						$("#tags_tagsinput").height(100);
-						$("#tags_tagsinput").width("95%");
-					});
-
-				});
-			</script>
-			<style>
-				.ui-autocomplete-loading {
-				    background: white url("/images/wait.gif") right center no-repeat;
-				}
-				.ui-autocomplete {
-					background-color: white;
-					font-size: 11px;
-					font-weight: normal;
-				}
-				.ui-autocomplete li {
-					text-align: left;
-				}
-				.ui-autocomplete a {
-					font-weight: normal;
-				}
-			</style>
 		</div>';
 
 // Provide options to view the full bill text, etc.
