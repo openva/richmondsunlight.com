@@ -28,8 +28,10 @@ $site_section = '';
 resume_session();
 
 # Include the password-strength-meter code.
-$html_head = '<script src="/js/vendor/zxcvbn/dist/zxcvbn.js"></script>
-			<script src="/js/password-test.js"></script>';
+$html_head = '<script src="/js/vendor/@zxcvbn-ts/core/dist/zxcvbn-ts.js"></script>
+			<script src="/js/vendor/@zxcvbn-ts/language-common/dist/zxcvbn-ts.js"></script>
+			<script src="/js/vendor/@zxcvbn-ts/language-en/dist/zxcvbn-ts.js"></script>
+			<script src="/js/password-test.js?v=' . Page::asset_version() . '"></script>';
 
 # See if the user is logged in.
 if (@logged_in() === false) {

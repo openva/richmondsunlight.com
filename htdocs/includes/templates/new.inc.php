@@ -6,20 +6,15 @@
 <title>%browser_title%</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#790806">
-<link rel="stylesheet" href="/css/new/reset.css?v=%css_version%" media="screen">
-<link rel="stylesheet" href="/css/new/master.css?v=%css_version%" media="screen">
-<link rel="stylesheet" href="/css/new/menu.css?v=%css_version%" media="screen">
-<link rel="stylesheet" href="/css/new/print.css?v=%css_version%" media="print">
-<link rel="stylesheet" href="/css/page-elements.css?v=%css_version%" media="screen">
+<link rel="stylesheet" href="/css/new/reset.css?v=%asset_version%" media="screen">
+<link rel="stylesheet" href="/css/new/master.css?v=%asset_version%" media="screen">
+<link rel="stylesheet" href="/css/new/menu.css?v=%asset_version%" media="screen">
+<link rel="stylesheet" href="/css/new/print.css?v=%asset_version%" media="print">
+<link rel="stylesheet" href="/css/page-elements.css?v=%asset_version%" media="screen">
 <link rel="stylesheet" href="/css/jquery-ui.theme.min.css" media="screen">
-<link rel="stylesheet" href="/js/vendor/qtip2/dist/jquery.qtip.min.css" media="screen">
-<link rel="stylesheet" href="/js/vendor/jquery.tabSlideOut.js/jquery.tabSlideOut.css"> 
     
 <script src="/js/vendor/jquery/dist/jquery.min.js"></script>
-<script src="/js/vendor/jquery-ui/jquery-ui.min.js"></script>
-<script src="/js/functions.js"></script>
-<script src="/js/vendor/qtip2/dist/jquery.qtip.min.js"></script>
-<script src="/js/vendor/jquery.tabSlideOut.js/jquery.tabSlideOut.js"></script>
+<script src="/js/functions.js?v=%asset_version%"></script>
 
 <!-- For IE 11, Chrome, Firefox, Safari, Opera -->
 <link rel="icon" type="image/png" href="/images/favicons/16.png" sizes="16x16">
@@ -239,7 +234,7 @@
         /* Create tabs and add dropdown fallback when tabs overflow. */
         // Wait until the DOM has loaded before querying the document
         $(document).ready(function() {
-            $(".tabs").tabs();
+            $(".tabs").each(function() { makeTabs(this); });
 
             function debounce(fn, wait) {
                 var t;
@@ -264,12 +259,12 @@
                 });
 
                 $select.on("change", function() {
-                    $tabs.tabs("option", "active", parseInt(this.value, 10));
+                    $tabs[0].activateTab(parseInt(this.value, 10));
                 });
 
                 $select.insertBefore($ul);
 
-                $tabs.on("tabsactivate", function(e, ui) {
+                $tabs.on("tabchange", function(e, ui) {
                     $select.val(ui.newTab.index());
                 });
 
@@ -319,20 +314,18 @@
                 // Prevent the old popup behavior.
                 $link.on("click", function(e){ e.preventDefault(); });
 
-                $link.qtip({
-                    content: {
-                        text: function(event, api) {
-                            var ajaxUrl = url.indexOf("?") === -1 ? url + "?ajax=1" : url + "&ajax=1";
-                            $.ajax({ url: ajaxUrl })
-                                .then(function(content) { api.set("content.text", content); })
-                                .fail(function() { api.set("content.text", "Unable to load help."); });
-                            return "Loading…";
-                        }
-                    },
-                    position: { my: "top center", at: "bottom center", viewport: $(document.body), adjust: { method: "shift" } },
-                    show: { event: canHover ? "mouseenter" : "click" },
-                    hide: { event: canHover ? "mouseleave unfocus" : "unfocus", delay: 200, fixed: true },
-                    style: { classes: "qtip-dark qtip-shadow" }
+                tooltip(this, {
+                    placement: "bottom",
+                    theme: "dark",
+                    show: canHover ? "hover" : "click",
+                    delay: 200,
+                    loading: "Loading…",
+                    load: function(set) {
+                        var ajaxUrl = url.indexOf("?") === -1 ? url + "?ajax=1" : url + "&ajax=1";
+                        $.ajax({ url: ajaxUrl })
+                            .then(function(content) { set(content); })
+                            .fail(function() { set("Unable to load help."); });
+                    }
                 });
             });
         });
@@ -358,44 +351,19 @@
                 var year = url_components[1];
                 var bill_number = url_components[2];
 
-                $(this).qtip({
-                    tip: true,
-                    hide: {
-                        when: 'mouseout',
-                        fixed: true,
-                        delay: 100
-                    },
-                    position: {
-                        at: "top center",
-                        my: "bottom center"
-                    },
-                    style: {
-                        width: 300,
-                        tip: "bottom center",
-                        classes: "qtip-bootstrap"
-                    },
-                    content: {
-                        text: function(event, api) {
-                            $.ajax({
-                                url: '<?php echo API_URL; ?>1.1/bill/'+year+'/'+bill_number+'.json'
-                            })
-                            .then(function(data) {
-                                // Set the tooltip content
-                                var sponsor = '<a href="/legislator/' + data.chief_patron_shortname + '/">' + data.patron_name_formatted + '</a>'
-                                var content;
-                                if (data.summary) {
-                                    content = sponsor + ': ' + data.summary.truncate();
-                                }
-                                api.set('content.text', content);
-                            }, function(xhr, status, error) {
-                                // Upon error
-                                api.set('content.text', 'View bill');
-                            });
-                            
-                            return 'Loading .&thinsp;.&thinsp;.'; // Set some initial text
-                        }
+                tooltip(this, {
+                    load: function(set) {
+                        $.ajax({
+                            url: '<?php echo API_URL; ?>1.1/bill/'+year+'/'+bill_number+'.json'
+                        })
+                        .then(function(data) {
+                            var sponsor = '<a href="/legislator/' + data.chief_patron_shortname + '/">' + data.patron_name_formatted + '</a>'
+                            set(data.summary ? sponsor + ': ' + data.summary.truncate() : sponsor);
+                        }, function() {
+                            set('View bill');
+                        });
                     }
-                })
+                });
             });
 
             /* Mentions of legislators. */
@@ -406,42 +374,21 @@
                 var url_components = url.match(/legislator\/(\w+)\//);
                 var legislator = url_components[1];
 
-                $(this).qtip({
-                    tip: true,
-                    hide: {
-                        when: 'mouseout',
-                        fixed: true,
-                        delay: 100
-                    },
-                    position: {
-                        at: "top center",
-                        my: "bottom center"
-                    },
-                    style: {
-                        width: 300,
-                        tip: "bottom center",
-                        classes: "qtip-bootstrap"
-                    },
-                    content: {
-                        text: function(event, api) {
-                            $.ajax({
-                                url: '<?php echo API_URL; ?>1.1/legislator/'+legislator+'.json',
-                            })
-                            .then(function(data) {
-                                // Set the tooltip content
-                                var content = '<img src="/images/legislators/thumbnails/' + legislator + '.jpg" height="50" style="float: left; margin: 0 .5em .5em 0" \/>'
-                                    + '<strong>' + data.name_formatted + '</strong></br >Represents: '
-                                    + data.district_description + '<br>Took Office: ' + data.date_started;
-                                api.set('content.text', content);
-                            }, function(xhr, status, error) {
-                                // Upon error
-                                api.set('content.text', 'View legislator');
-                            });
-                            
-                            return 'Loading .&thinsp;.&thinsp;.'; // Set some initial text
-                        }
+                tooltip(this, {
+                    load: function(set) {
+                        $.ajax({
+                            url: '<?php echo API_URL; ?>1.1/legislator/'+legislator+'.json',
+                        })
+                        .then(function(data) {
+                            var content = '<img src="/images/legislators/thumbnails/' + legislator + '.jpg" height="50" style="float: left; margin: 0 .5em .5em 0" \/>'
+                                + '<strong>' + data.name_formatted + '</strong></br >Represents: '
+                                + data.district_description + '<br>Took Office: ' + data.date_started;
+                            set(content);
+                        }, function() {
+                            set('View legislator');
+                        });
                     }
-                })
+                });
             });
 
             /* Mentions of sections of the Code of Virginia. */
@@ -452,99 +399,56 @@
                 var url_components = url.match(/https:\/\/vacode.org\/(.*)\//);
                 var section_number = url_components[1];
 
-                $(this).qtip({
-                    tip: true,
-                    hide: {
-                        when: 'mouseout',
-                        fixed: true,
-                        delay: 100
-                    },
-                    position: {
-                        at: "top center",
-                        my: "bottom center"
-                    },
-                    style: {
-                        width: 300,
-                        tip: "bottom center",
-                        classes: "qtip-bootstrap"
-                    },
-                    content: {
-                        text: function(event, api) {
-                            $.ajax({
-                                url: 'https://vacode.org/api/law/'+section_number+'/',
-                                type: 'GET',
-                                data: { fields: 'catch_line,ancestry', key: 'zxo8k592ztiwbgre' },
-                                dataType: 'jsonp',
-                            })
-                            .then(function(section) {
-                                // Set the tooltip content
-                                if( section.ancestry instanceof Object ) {
-                                    var content = '';
-                                    for (key in section.ancestry) {
-                                        var content = section.ancestry[key].name + ' → ' + content;
-                                    }
+                tooltip(this, {
+                    load: function(set) {
+                        $.ajax({
+                            url: 'https://vacode.org/api/law/'+section_number+'/',
+                            type: 'GET',
+                            data: { fields: 'catch_line,ancestry', key: 'zxo8k592ztiwbgre' },
+                            dataType: 'jsonp',
+                        })
+                        .then(function(section) {
+                            var content = '';
+                            if (section.ancestry instanceof Object) {
+                                for (var key in section.ancestry) {
+                                    content = section.ancestry[key].name + ' → ' + content;
                                 }
-                                var content = content + section.catch_line;
-                                api.set('content.text', content);
-                            }, function(xhr, status, error) {
-                                // Upon error
-                                api.set('content.text', 'View law');
-                            });
-                            
-                            return 'Loading .&thinsp;.&thinsp;.'; // Set some initial text
-                        }
+                            }
+                            set(content + section.catch_line);
+                        }, function() {
+                            set('View law');
+                        });
                     }
-                })
+                });
             });
 
             /* Words for which we have dictionary terms. */
             $("span.dictionary").each(function() {
 
                 var term = $(this).text();
-                $(this).qtip({
-                    tip: true,
-                    show: { event: canHover ? "mouseenter" : "click" },
-                    hide: {
-                        when: 'mouseout',
-                        fixed: true,
-                        delay: 100
-                    },
-                    position: {
-                        at: "top center",
-                        my: "bottom center"
-                    },
-                    style: {
-                        width: 300,
-                        tip: "bottom center",
-                        classes: "qtip-bootstrap"
-                    },
-                    content: {
-                        text: function(event, api) {
-                            $.ajax({
-                                url: 'https://vacode.org/api/dictionary/' + encodeURI(term) + '/',
-                                type: 'GET',
-                                data: { fields: 'definition,url,section_number,source', key: 'zxo8k592ztiwbgre', section: section_number },
-                                dataType: 'jsonp',
-                            })
-                            .then(function(data) {
-                                // Set the tooltip content
-                                var content = data.definition;
-                                if (data.section_number != null) {
-                                    content = content + ' (<a href="http://vacode.org' + data.url + '">§&nbsp;' + data.section_number + '</a>)';
-                                }
-                                else if (data.source) {
-                                    content = content + ' (Source: <a href="' + data.url + '">' + data.source + '</a>)';
-                                }
-                                api.set('content.text', content);
-                            }, function(xhr, status, error) {
-                                // Upon error
-                                api.set('content.text', '');
-                            });
-                            
-                            return 'Loading .&thinsp;.&thinsp;.'; // Set some initial text
-                        }
+                tooltip(this, {
+                    show: canHover ? "hover" : "click",
+                    load: function(set) {
+                        $.ajax({
+                            url: 'https://vacode.org/api/dictionary/' + encodeURI(term) + '/',
+                            type: 'GET',
+                            data: { fields: 'definition,url,section_number,source', key: 'zxo8k592ztiwbgre' },
+                            dataType: 'jsonp',
+                        })
+                        .then(function(data) {
+                            var content = data.definition;
+                            if (data.section_number != null) {
+                                content = content + ' (<a href="http://vacode.org' + data.url + '">§&nbsp;' + data.section_number + '</a>)';
+                            }
+                            else if (data.source) {
+                                content = content + ' (Source: <a href="' + data.url + '">' + data.source + '</a>)';
+                            }
+                            set(content);
+                        }, function() {
+                            set('');
+                        });
                     }
-                })
+                });
             });
         });
 
@@ -560,7 +464,7 @@
         $(document).ready(function() {
             if ($.trim($('#portfolio-list').html()) !== '') {
                 $('#portfolio-sidebar').show();
-                $('#portfolio-sidebar').tabSlideOut({'tabLocation':'right','action':'click'});
+                slideOutTab('#portfolio-sidebar', '#portfolio-sidebar a.handle');
             }
         });
 

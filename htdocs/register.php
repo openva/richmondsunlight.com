@@ -29,8 +29,10 @@ $site_section = '';
 # INITIALIZE SESSION
 session_start();
 
-$html_head = '<script src="/js/vendor/zxcvbn/dist/zxcvbn.js"></script>
-			<script src="/js/password-test.js"></script>';
+$html_head = '<script src="/js/vendor/@zxcvbn-ts/core/dist/zxcvbn-ts.js"></script>
+			<script src="/js/vendor/@zxcvbn-ts/language-common/dist/zxcvbn-ts.js"></script>
+			<script src="/js/vendor/@zxcvbn-ts/language-en/dist/zxcvbn-ts.js"></script>
+			<script src="/js/password-test.js?v=' . Page::asset_version() . '"></script>';
 
 # CUSTOM FUNCTIONS
 function display_form($form_data)
