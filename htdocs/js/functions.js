@@ -107,43 +107,96 @@ function tooltip(target, options) {
         }
     }
 
-    span.innerHTML = ARROW;
-}
-
-function getParent(el, pTagName) {
-	if (el == null) return null;
-	else if (el.nodeType == 1 && el.tagName.toLowerCase() == pTagName.toLowerCase())	// Gecko bug, supposed to be uppercase
-		return el;
-	else
-		return getParent(el.parentNode, pTagName);
-}
-function ts_sort_date(a,b) {
-    // y2k notes: two digit years less than 50 are treated as 20XX, greater than 50 are treated as 19XX
-    aa = ts_getInnerText(a.cells[SORT_COLUMN_INDEX]);
-    bb = ts_getInnerText(b.cells[SORT_COLUMN_INDEX]);
-    if (aa.length == 10) {
-        dt1 = aa.substr(6,4)+aa.substr(3,2)+aa.substr(0,2);
-    } else {
-        yr = aa.substr(6,2);
-        if (parseInt(yr) < 50) { yr = '20'+yr; } else { yr = '19'+yr; }
-        dt1 = yr+aa.substr(3,2)+aa.substr(0,2);
+    function build() {
+        tooltip.count = (tooltip.count || 0) + 1;
+        $tip = $('<div class="tooltip" role="tooltip"><div class="tooltip-content"></div></div>')
+            .attr("id", "tooltip-" + tooltip.count)
+            .addClass("tooltip-" + (options.theme || "light"))
+            .appendTo(document.body);
+        $target.attr("aria-describedby", $tip.attr("id"));
+        if (showOn === "hover") {
+            $tip.on("mouseenter", cancelHide).on("mouseleave", scheduleHide);
+        }
     }
-    if (bb.length == 10) {
-        dt2 = bb.substr(6,4)+bb.substr(3,2)+bb.substr(0,2);
-    } else {
-        yr = bb.substr(6,2);
-        if (parseInt(yr) < 50) { yr = '20'+yr; } else { yr = '19'+yr; }
-        dt2 = yr+bb.substr(3,2)+bb.substr(0,2);
-    }
-    if (dt1==dt2) return 0;
-    if (dt1<dt2) return -1;
-    return 1;
-}
 
-function ts_sort_currency(a,b) {
-    aa = ts_getInnerText(a.cells[SORT_COLUMN_INDEX]).replace(/[^0-9.]/g,'');
-    bb = ts_getInnerText(b.cells[SORT_COLUMN_INDEX]).replace(/[^0-9.]/g,'');
-    return parseFloat(aa) - parseFloat(bb);
+    function set(html) {
+        $tip.children(".tooltip-content").html(html);
+        if ($tip.hasClass("tooltip-open")) {
+            position();
+        }
+    }
+
+    function position() {
+        var rect = anchor().getBoundingClientRect();
+        var tipWidth = $tip.outerWidth();
+        var tipHeight = $tip.outerHeight();
+        var gap = 10;
+        var viewport = document.documentElement.clientWidth;
+
+        // Above or below, whichever was asked for, unless there's no room for it there.
+        var below = placement === "bottom";
+        if (!below && rect.top - tipHeight - gap < 0) {
+            below = true;
+        } else if (below && rect.bottom + tipHeight + gap > window.innerHeight && rect.top - tipHeight - gap >= 0) {
+            below = false;
+        }
+
+        // Centered on the element, but kept within the window.
+        var center = rect.left + rect.width / 2;
+        var left = Math.max(5, Math.min(center - tipWidth / 2, viewport - tipWidth - 5));
+        var top = below ? rect.bottom + gap : rect.top - tipHeight - gap;
+
+        $tip.toggleClass("tooltip-below", below).css({
+            left: left + window.scrollX,
+            top: top + window.scrollY,
+            "--arrow-left": Math.max(10, Math.min(center - left, tipWidth - 10)) + "px"
+        });
+    }
+
+    function show() {
+        cancelHide();
+        if (!$tip) {
+            build();
+        }
+        if (!loaded) {
+            loaded = true;
+            set(options.loading || "Loading .&thinsp;.&thinsp;.");
+            options.load(set);
+        }
+        tooltip.hideAll($tip);
+        $tip.addClass("tooltip-open");
+        position();
+    }
+
+    function hide() {
+        if ($tip) {
+            $tip.removeClass("tooltip-open");
+        }
+    }
+
+    function scheduleHide() {
+        cancelHide();
+        hideTimer = setTimeout(hide, options.delay || 100);
+    }
+
+    function cancelHide() {
+        clearTimeout(hideTimer);
+    }
+
+    if (showOn === "hover") {
+        $target.on("mouseenter focusin", show).on("mouseleave focusout", scheduleHide);
+    } else {
+        $target.on("click", function(e) {
+            e.preventDefault();
+            if ($tip && $tip.hasClass("tooltip-open")) {
+                hide();
+            } else {
+                show();
+            }
+        });
+    }
+
+    tooltip.all.push({ target: $target[0], tip: function() { return $tip && $tip[0]; }, hide: hide });
 }
 
 function ts_sort_numeric(a,b) {
@@ -161,6 +214,24 @@ function ts_sort_caseinsensitive(a,b) {
     if (aa<bb) return -1;
     return 1;
 }
+// Clicking anywhere but a tooltip or its element, or pressing Escape, closes it.
+$(document).on("click", function(e) {
+    tooltip.all.forEach(function(t) {
+        var tip = t.tip();
+        if (tip && !t.target.contains(e.target) && !tip.contains(e.target)) {
+            t.hide();
+        }
+    });
+}).on("keydown", function(e) {
+    if (e.key === "Escape") {
+        tooltip.all.forEach(function(t) { t.hide(); });
+    }
+});
+
+// Hides every open tooltip except the given one.
+tooltip.hideAll = function($except) {
+    $(".tooltip.tooltip-open").not($except || []).removeClass("tooltip-open");
+};
 
 function ts_sort_default(a,b) {
     aa = ts_getInnerText(a.cells[SORT_COLUMN_INDEX]);

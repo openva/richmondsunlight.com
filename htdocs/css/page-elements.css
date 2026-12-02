@@ -185,13 +185,70 @@ div.poll-number {
 
 /*	INFO BALLOONS */
 
-.qtip {
-	background-color: #dccbaf;
+/* Tooltips (see tooltip() in js/functions.js). "light" is for mentions of bills, legislators,
+   laws, and terms; "dark" is for help. */
+.tooltip {
+	position: absolute;
+	z-index: 15000;
+	display: none;
+	box-sizing: border-box;
 	text-align: left;
+	direction: ltr;
+	word-wrap: break-word;
+	border: 1px solid;
 }
-	.qtip .ui-tooltip-content {
-		padding: .5em;
-		font-size: .9em;
+	.tooltip.tooltip-open {
+		display: block;
+	}
+	/* The arrow, pointing at the element: a square turned 45°, half of it showing. */
+	.tooltip::before {
+		content: "";
+		position: absolute;
+		left: var(--arrow-left, 50%);
+		bottom: -7px;
+		width: 12px;
+		height: 12px;
+		margin-left: -6px;
+		background: inherit;
+		border: inherit;
+		border-width: 0 1px 1px 0;
+		transform: rotate(45deg);
+	}
+	.tooltip.tooltip-below::before {
+		top: -7px;
+		bottom: auto;
+		border-width: 1px 0 0 1px;
+	}
+	.tooltip-light {
+		width: 300px;
+		max-width: calc(100vw - 10px);
+		font-size: 14px;
+		line-height: 20px;
+		color: #333;
+		background-color: #fff;
+		border-color: #ccc;
+		border-radius: 6px;
+		box-shadow: 0 5px 10px rgba(0, 0, 0, .2);
+	}
+		.tooltip-light .tooltip-content {
+			padding: 9px 14px;
+		}
+	.tooltip-dark {
+		max-width: 280px;
+		font-size: 10.5px;
+		line-height: 12px;
+		color: #f3f3f3;
+		background-color: #505050;
+		border-color: #303030;
+		box-shadow: 1px 1px 3px 1px rgba(0, 0, 0, .15);
+	}
+		.tooltip-dark .tooltip-content {
+			padding: 5px 9px;
+		}
+	@media print {
+		.tooltip {
+			display: none !important;
+		}
 	}
 
 .balloon {
