@@ -31,9 +31,6 @@ $site_section = 'legislators';
 $page_body = '';
 $page_sidebar = '';
 
-# Include the tabbing code.
-$html_head = '<script src="/js/sorttable.js" type="text/javascript"></script>';
-
 # PAGE CONTENT
 
 # Import the variables.
@@ -189,7 +186,7 @@ if (mysqli_num_rows($result) > 0) {
         if (isset($options['partisanship'])) {
             if (!empty($legislator['partisanship'])) {
                 $page_body .= '
-					<td sorttable_customkey="' . $legislator['partisanship'] . '">
+					<td data-sort-value="' . $legislator['partisanship'] . '">
 						<div id="partisanship-graph" style="height: 10px;">
 							<div style="height: 12px; width: ' . $legislator['partisanship'] . '%;"></div>
 						</div>

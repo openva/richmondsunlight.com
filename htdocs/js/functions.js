@@ -12,116 +12,97 @@ $( document ).ready(function(){
     $("#date").text(date);
 });
 
-//////
-// SORTTABLE.JS
-// http://kryogenix.org/code/browser/sorttable/
-// Makes table sortable.
-//
-// To implement, simply include this script, give the table a class of "sortable,"
-// and give the class some sort of an ID.
-//////
-addEvent(window, "load", sortables_init);
 
-var SORT_COLUMN_INDEX;
+/* Sortable tables: a table with the class "sortable" sorts by a column when its heading is
+   clicked, and the other way when it's clicked again. A cell's data-sort-value, if it has one,
+   is sorted by instead of its text. Rows with the class "sortbottom" stay at the bottom. */
+function makeSortable(table) {
+    var headRow = table.tHead ? table.tHead.rows[0] : table.rows[0];
+    if (!headRow || !table.tBodies.length) {
+        return;
+    }
+    var body = table.tBodies[0];
 
-function sortables_init() {
-    // Find all tables with class sortable and make them sortable
-    if (!document.getElementsByTagName) return;
-    tbls = document.getElementsByTagName("table");
-    for (ti=0;ti<tbls.length;ti++) {
-        thisTbl = tbls[ti];
-        if (((' '+thisTbl.className+' ').indexOf("sortable") != -1) && (thisTbl.id)) {
-            //initTable(thisTbl.id);
-            ts_makeSortable(thisTbl);
+    function value(row, column) {
+        var cell = row.cells[column];
+        if (!cell) {
+            return "";
         }
+        var key = cell.getAttribute("data-sort-value");
+        return (key !== null ? key : cell.textContent).trim();
     }
+
+    // A number, if the text is one (allowing for $, commas, and %), or else null.
+    function number(text) {
+        var stripped = text.replace(/[$,%\s]/g, "");
+        return stripped !== "" && !isNaN(stripped) ? parseFloat(stripped) : null;
+    }
+
+    function sort(column, $link) {
+        var rows = Array.prototype.slice.call(body.rows);
+        var bottom = rows.filter(function(row) { return /\bsortbottom\b/.test(row.className); });
+        rows = rows.filter(function(row) { return bottom.indexOf(row) === -1; });
+
+        var values = rows.map(function(row) { return value(row, column); });
+        var numeric = values.every(function(v) { return v === "" || number(v) !== null; });
+        var ascending = $link.attr("data-sort-direction") !== "ascending";
+
+        var order = rows.map(function(row, i) { return i; });
+        order.sort(function(a, b) {
+            var result;
+            if (numeric) {
+                result = (number(values[a]) || 0) - (number(values[b]) || 0);
+            } else {
+                result = values[a].localeCompare(values[b], "en", { sensitivity: "base", numeric: true });
+            }
+            return (ascending ? result : -result) || a - b;
+        });
+        order.forEach(function(i) { body.appendChild(rows[i]); });
+        bottom.forEach(function(row) { body.appendChild(row); });
+
+        // Show the direction on this column's heading, and on no other.
+        $(headRow).find("a.sortheader").removeAttr("data-sort-direction")
+            .find(".sortarrow").html("&nbsp;&nbsp;&nbsp;");
+        $(headRow).children().removeAttr("aria-sort");
+        $link.attr("data-sort-direction", ascending ? "ascending" : "descending")
+            .find(".sortarrow").html(ascending ? "&nbsp;&nbsp;&darr;" : "&nbsp;&nbsp;&uarr;");
+        $link.parent().attr("aria-sort", ascending ? "ascending" : "descending");
+    }
+
 }
 
-function ts_makeSortable(table) {
-    if (table.rows && table.rows.length > 0) {
-        var firstRow = table.rows[0];
-    }
-    if (!firstRow) return;
+$(function() {
+    $("table.sortable").each(function() { makeSortable(this); });
+});
 
-    // We have a first row: assume it's the header, and make its contents clickable links
-    for (var i=0;i<firstRow.cells.length;i++) {
-        var cell = firstRow.cells[i];
-        var txt = ts_getInnerText(cell);
-        cell.innerHTML = '<a href="#" class="sortheader" '+
-        'onclick="ts_resortTable(this, '+i+');return false;">' +
-        txt+'<span class="sortarrow">&nbsp;&nbsp;&nbsp;</span></a>';
-    }
-}
 
-function ts_getInnerText(el) {
-	if (typeof el == "string") return el;
-	if (typeof el == "undefined") { return el };
-	if (el.innerText) return el.innerText;	//Not needed but it is faster
-	var str = "";
+/* Tooltips: a box beside an element, shown while the mouse is over the element (or, with
+   show: "click", when it's tapped), and hidden soon after the mouse leaves both, or something
+   else is clicked, or Escape is pressed.
 
-	var cs = el.childNodes;
-	var l = cs.length;
-	for (var i = 0; i < l; i++) {
-		switch (cs[i].nodeType) {
-			case 1: //ELEMENT_NODE
-				str += ts_getInnerText(cs[i]);
-				break;
-			case 3:	//TEXT_NODE
-				str += cs[i].nodeValue;
-				break;
-		}
-	}
-	return str;
-}
+   The first time it's shown, options.load(set) is called, to call set(html) with the content.
 
-function ts_resortTable(lnk,clid) {
-    // get the span
-    var span;
-    for (var ci=0;ci<lnk.childNodes.length;ci++) {
-        if (lnk.childNodes[ci].tagName && lnk.childNodes[ci].tagName.toLowerCase() == 'span') span = lnk.childNodes[ci];
-    }
-    var spantext = ts_getInnerText(span);
-    var td = lnk.parentNode;
-    var column = clid || td.cellIndex;
-    var table = getParent(td,'TABLE');
+   options.placement is "top" (the default), above the element, or "bottom", below it. Either
+   moves to the other side if there isn't room. options.theme is "light" (the default) or
+   "dark". */
+function tooltip(target, options) {
+    var $target = $(target);
+    var placement = options.placement || "top";
+    var showOn = options.show || "hover";
+    var $tip = null;
+    var loaded = false;
+    var hideTimer = null;
 
-    // Work out a type for the column
-    if (table.rows.length <= 1) return;
-    var itm = ts_getInnerText(table.rows[1].cells[column]);
-    sortfn = ts_sort_caseinsensitive;
-    if (itm.match(/^\d\d[\/-]\d\d[\/-]\d\d\d\d$/)) sortfn = ts_sort_date;
-    if (itm.match(/^\d\d[\/-]\d\d[\/-]\d\d$/)) sortfn = ts_sort_date;
-    if (itm.match(/^[#$]/)) sortfn = ts_sort_currency;
-    if (itm.match(/^[\d\.]+$/)) sortfn = ts_sort_numeric;
-    SORT_COLUMN_INDEX = column;
-    var firstRow = new Array();
-    var newRows = new Array();
-    for (i=0;i<table.rows[0].length;i++) { firstRow[i] = table.rows[0][i]; }
-    for (j=1;j<table.rows.length;j++) { newRows[j-1] = table.rows[j]; }
-
-    newRows.sort(sortfn);
-
-    if (span.getAttribute("sortdir") == 'down') {
-        ARROW = '&nbsp;&nbsp;&uarr;';
-        newRows.reverse();
-        span.setAttribute('sortdir','up');
-    } else {
-        ARROW = '&nbsp;&nbsp;&darr;';
-        span.setAttribute('sortdir','down');
-    }
-
-    // We appendChild rows that already exist to the tbody, so it moves them rather than creating new ones
-    // don't do sortbottom rows
-    for (i=0;i<newRows.length;i++) { if (!newRows[i].className || (newRows[i].className && (newRows[i].className.indexOf('sortbottom') == -1))) table.tBodies[0].appendChild(newRows[i]);}
-    // do sortbottom rows only
-    for (i=0;i<newRows.length;i++) { if (newRows[i].className && (newRows[i].className.indexOf('sortbottom') != -1)) table.tBodies[0].appendChild(newRows[i]);}
-
-    // Delete any other arrows there may be showing
-    var allspans = document.getElementsByTagName("span");
-    for (var ci=0;ci<allspans.length;ci++) {
-        if (allspans[ci].className == 'sortarrow') {
-            if (getParent(allspans[ci],"table") == getParent(lnk,"table")) { // in the same table as us?
-                allspans[ci].innerHTML = '&nbsp;&nbsp;&nbsp;';
+    // What to put the tooltip beside: the element, or, if it has no size (like a link around a
+    // floated image), whatever inside it does.
+    function anchor() {
+        var el = $target[0];
+        if (!el.getBoundingClientRect().width) {
+            var sized = $target.find("*").filter(function() {
+                return this.getBoundingClientRect().width > 0;
+            })[0];
+            if (sized) {
+                return sized;
             }
         }
     }
