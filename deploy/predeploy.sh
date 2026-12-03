@@ -16,13 +16,6 @@ if [ "$SITE_SET_UP" -eq "0" ]; then
         echo "/var/swap.1   swap    swap    defaults        0   0" | sudo tee -a /etc/fstab
     fi
 
-    # Add the Yarn repo
-    dpkg -s yarn
-    if [ $? -eq 1 ]; then
-        curl -sS https://dl.yarnpkg.com/debian/pubkey.gpg | gpg --dearmor -o /usr/share/keyrings/yarnkey.gpg
-        echo "deb [signed-by=/usr/share/keyrings/yarnkey.gpg] https://dl.yarnpkg.com/debian/ stable main" | tee /etc/apt/sources.list.d/yarn.list
-    fi
-
     # Install all packages.
     sudo apt update
     sudo DEBIAN_FRONTEND=noninteractive apt -y upgrade
@@ -30,7 +23,7 @@ if [ "$SITE_SET_UP" -eq "0" ]; then
     unzip openssl mysql-client memcached \
     php php-mysql php-curl php-mbstring php-xml php-memcached php-gd \
     sphinxsearch wget certbot \
-    python3-certbot-apache yarn imagemagick
+    python3-certbot-apache imagemagick
 
     # Install Codedeploy
     # OK well this doesn't make any sense, because Codedeploy has to be installed before this

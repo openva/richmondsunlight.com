@@ -13,6 +13,6 @@
 		"d3": "7.x"
 	},
 	"scripts": {
-		"build": "yarn install --ignore-scripts && cp -r node_modules/* . && rm -Rf node_modules/"
+		"build": "npm install --ignore-scripts --no-package-lock --no-audit --no-fund && cp -r node_modules/* . && rm -rf node_modules/"
 	}
 }

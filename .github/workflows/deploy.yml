@@ -48,19 +48,17 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist
 
-      - name: Cache Yarn dependencies
+      - name: Cache npm downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            ~/.cache/yarn
-            htdocs/js/vendor/node_modules
-          key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('htdocs/js/vendor/package.json') }}
           restore-keys: |
-            ${{ runner.os }}-yarn-
+            ${{ runner.os }}-npm-
 
       - name: Install Node dependencies
         working-directory: htdocs/js/vendor
-        run: yarn install --ignore-scripts && yarn build
+        run: npm run build
 
   integration:
     name: Integration Tests
@@ -92,19 +90,17 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist
 
-      - name: Cache Yarn dependencies
+      - name: Cache npm downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            ~/.cache/yarn
-            htdocs/js/vendor/node_modules
-          key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('htdocs/js/vendor/package.json') }}
           restore-keys: |
-            ${{ runner.os }}-yarn-
+            ${{ runner.os }}-npm-
 
       - name: Install Node dependencies
         working-directory: htdocs/js/vendor
-        run: yarn install --ignore-scripts && yarn build
+        run: npm run build
 
       - name: Determine API repo head
         id: api_ref

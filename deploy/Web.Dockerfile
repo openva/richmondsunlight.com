@@ -20,9 +20,6 @@ RUN apt update && \
 RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - && \
     apt-get install -y nodejs
 
-# Install Yarn via npm
-RUN npm install -g yarn
-
 # Install remaining packages
 RUN apt-get install -y git zip unzip sphinxsearch zlib1g-dev jq
 
