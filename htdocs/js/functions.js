@@ -236,8 +236,9 @@ tooltip.hideAll = function($except) {
    container, with the tab's list item and the section: .on("tabchange", function(e, ui) {
    ui.newTab, ui.newPanel }). The container's activateTab(index) shows a section.
 
-   They have the classes and ARIA attributes that jQuery UI's tabs had, which the site's CSS uses
-   (and css/jquery-ui.theme.min.css). */
+   The container gets the class "tabs-ready", its list "tabs-nav", each item "tabs-tab" (and the
+   chosen one "tabs-tab-active"), each link "tabs-anchor", and each section "tabs-panel", which
+   the site's CSS styles, and the ARIA attributes of tabs. */
 function makeTabs(container) {
     var $container = $(container);
     var $nav = $container.find("ul, ol").first();
@@ -255,27 +256,21 @@ function makeTabs(container) {
         var $a = $(this).children("a");
         var id = $a.attr("id") || "tab-" + (++makeTabs.count);
         var panel = document.getElementById($a.attr("href").slice(1));
-        $a.attr({ id: id, tabindex: "-1" }).addClass("ui-tabs-anchor");
+        $a.attr({ id: id, tabindex: "-1" }).addClass("tabs-anchor");
         $(this).attr({ role: "tab", "aria-controls": $a.attr("href").slice(1), "aria-labelledby": id })
-            .addClass("ui-tabs-tab ui-corner-top ui-state-default ui-tab");
+            .addClass("tabs-tab");
         $(panel).attr({ role: "tabpanel", "aria-labelledby": id })
-            .addClass("ui-tabs-panel ui-corner-bottom ui-widget-content");
+            .addClass("tabs-panel");
         $panels = $panels.add(panel);
     });
 
-    $container.addClass("ui-tabs ui-corner-all ui-widget ui-widget-content");
-    $nav.attr("role", "tablist")
-        .addClass("ui-tabs-nav ui-corner-all ui-helper-reset ui-helper-clearfix ui-widget-header");
-    // jQuery UI also made a list with the class "tabs" into (empty) tabs of its own, which the
-    // CSS allows for.
-    if ($nav.hasClass("tabs")) {
-        $nav.addClass("ui-tabs ui-widget ui-widget-content");
-    }
+    $container.addClass("tabs-ready");
+    $nav.attr("role", "tablist").addClass("tabs-nav");
 
     function activate(index, focus) {
         $items.each(function(i) {
             var active = i === index;
-            $(this).toggleClass("ui-tabs-active ui-state-active", active)
+            $(this).toggleClass("tabs-tab-active", active)
                 .attr({ tabindex: active ? "0" : "-1", "aria-selected": active, "aria-expanded": active });
         });
         $panels.each(function(i) {

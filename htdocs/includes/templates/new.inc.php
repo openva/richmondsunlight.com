@@ -11,7 +11,6 @@
 <link rel="stylesheet" href="/css/new/menu.css?v=%asset_version%" media="screen">
 <link rel="stylesheet" href="/css/new/print.css?v=%asset_version%" media="print">
 <link rel="stylesheet" href="/css/page-elements.css?v=%asset_version%" media="screen">
-<link rel="stylesheet" href="/css/jquery-ui.theme.min.css" media="screen">
     
 <script src="/js/vendor/jquery/dist/jquery.min.js"></script>
 <script src="/js/functions.js?v=%asset_version%"></script>

@@ -474,9 +474,6 @@ div#public-portfolio .bill {
 	height: auto;
 	background-color: transparent;
 }
-	.tabs > ul.ui-widget.ui-widget-content {
-		border: 0;
-	}
 	.tabs > ul li {
 		float: left;
 		margin: 0 5px -1px 0;
@@ -487,7 +484,7 @@ div#public-portfolio .bill {
 		background-color: #f8f8f8;
 		border-radius: 4px 4px 0 0;
 	}
-		.tabs > ul li.ui-state-active {
+		.tabs > ul li.tabs-tab-active {
 			background-color: #f4eee5;
 			border-bottom: 1px solid #f4eee5;
 		}
@@ -500,7 +497,7 @@ div#public-portfolio .bill {
 			text-decoration: none;
 			border: 0;
 		}
-		.ui-tabs .ui-tabs-nav li a {
+		.tabs-ready .tabs-nav li a {
 			padding: .33em .5em !important;
 		}
 			.tabs > ul li a:hover {
@@ -2068,3 +2065,71 @@ div#content ul.day-coming-up {
 			background-color: #790806;
 			color: #fff;
 		}
+
+/* Tabs, as made by makeTabs() (js/functions.js). These were the styles of jQuery UI's theme,
+   which was loaded after this file, so they're here at the end, and their selectors are as
+   specific as the theme's were, so that they win and lose against the rules above as they did. */
+.tabs-ready {
+	font-family: Verdana, Arial, sans-serif;
+	font-size: 1em;
+	color: #333;
+	border-radius: 5px;
+}
+	.tabs-ready input,
+	.tabs-ready select,
+	.tabs-ready textarea,
+	.tabs-ready button {
+		font-family: Verdana, Arial, sans-serif;
+		font-size: 1em;
+	}
+	.tabs-ready a {
+		color: #333;
+	}
+.tabs-nav {
+	border: 1px solid #dccbaf;
+	background: #dccbaf;
+	color: #333;
+	font-weight: bold;
+	border-radius: 5px;
+}
+	.tabs-nav a {
+		color: #333;
+	}
+	.tabs-nav .tabs-tab {
+		border: 1px solid #d3d3d3;
+		background: #e6e6e6;
+		font-weight: normal;
+		color: #555;
+	}
+	.tabs-tab {
+		border-top-left-radius: 5px;
+		border-top-right-radius: 5px;
+	}
+		.tabs-tab a,
+		.tabs-tab a:link,
+		.tabs-tab a:visited {
+			color: #555;
+			text-decoration: none;
+		}
+	.tabs-nav .tabs-tab-active {
+		border: 1px solid #aaa;
+		background: #fff;
+		font-weight: normal;
+		color: #212121;
+	}
+		.tabs-tab-active a,
+		.tabs-tab-active a:link,
+		.tabs-tab-active a:visited {
+			color: #212121;
+			text-decoration: none;
+		}
+.tabs-panel {
+	border: 1px solid #f4eee5;
+	background: #fff;
+	color: #333;
+	border-bottom-left-radius: 5px;
+	border-bottom-right-radius: 5px;
+}
+	.tabs-panel a {
+		color: #333;
+	}
