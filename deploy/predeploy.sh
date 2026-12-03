@@ -16,12 +16,6 @@ if [ "$SITE_SET_UP" -eq "0" ]; then
         echo "/var/swap.1   swap    swap    defaults        0   0" | sudo tee -a /etc/fstab
     fi
 
-    # Add the Certbot repo
-    dpkg -s certbot
-    if [ $? -eq 1 ]; then
-        sudo add-apt-repository -y ppa:certbot/certbot
-    fi
-
     # Add the Yarn repo
     dpkg -s yarn
     if [ $? -eq 1 ]; then
