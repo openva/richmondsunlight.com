@@ -29,7 +29,7 @@ if [ "$SITE_SET_UP" -eq "0" ]; then
     sudo DEBIAN_FRONTEND=noninteractive apt install -y apache2 curl geoip-database git gzip \
     unzip openssl mysql-client memcached \
     php php-mysql php-curl php-mbstring php-xml php-memcached php-gd \
-    s3cmd sphinxsearch wget awscli certbot \
+    sphinxsearch wget certbot \
     python3-certbot-apache yarn imagemagick
 
     # Install Codedeploy
