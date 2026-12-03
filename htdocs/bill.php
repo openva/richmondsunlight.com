@@ -1070,61 +1070,64 @@ if (isset($bill['places']) && (count($bill['places']) > 0)) {
     }
     $page_body .= '.</p>';
 
-    $html_head .= '<script src="/js/vendor/mapbox-gl/dist/mapbox-gl.js"></script>
-    <link href="/js/vendor/mapbox-gl/dist/mapbox-gl.css" rel="stylesheet" />
-    <script src="/js/vendor/@turf/turf/turf.min.js"></script>
-    <style>
-        #map { height: 250px; width:100%; margin-bottom: 1.5em; }
-    </style>
-    <script>
-        $( document ).ready(function() {
+    // The map needs a Mapbox token, which development and testing may not have.
+    if (MAPBOX_TOKEN !== '') {
+        $html_head .= '<script src="/js/vendor/mapbox-gl/dist/mapbox-gl.js"></script>
+        <link href="/js/vendor/mapbox-gl/dist/mapbox-gl.css" rel="stylesheet" />
+        <script src="/js/vendor/@turf/turf/turf.min.js"></script>
+        <style>
+            #map { height: 250px; width:100%; margin-bottom: 1.5em; }
+        </style>
+        <script>
+            $( document ).ready(function() {
 
-            mapboxgl.accessToken = "' . MAPBOX_TOKEN . '";
-            if (mapboxgl.config && typeof mapboxgl.config === "object") {
-                mapboxgl.config.EVENTS_URL = null;
-            }
-            if (typeof mapboxgl.setTelemetryEnabled === "function") {
-                mapboxgl.setTelemetryEnabled(false);
-            }
-            var map = new mapboxgl.Map({
-                container: "map",
-                style: "mapbox://styles/mapbox/streets-v11",
-                center: [-78.57,37.8],
-                zoom: 5
-            });';
+                mapboxgl.accessToken = "' . MAPBOX_TOKEN . '";
+                if (mapboxgl.config && typeof mapboxgl.config === "object") {
+                    mapboxgl.config.EVENTS_URL = null;
+                }
+                if (typeof mapboxgl.setTelemetryEnabled === "function") {
+                    mapboxgl.setTelemetryEnabled(false);
+                }
+                var map = new mapboxgl.Map({
+                    container: "map",
+                    style: "mapbox://styles/mapbox/streets-v11",
+                    center: [-78.57,37.8],
+                    zoom: 5
+                });';
 
-    $markers = [];
-    foreach ($bill['places'] as $place) {
-        $place->lng = $place->longitude;
-        $place->lat = $place->latitude;
-        unset($place->longitude);
-        unset($place->latitude);
-        $markers[] = $place;
-    }
-    $markers_json = json_encode($markers);
+        $markers = [];
+        foreach ($bill['places'] as $place) {
+            $place->lng = $place->longitude;
+            $place->lat = $place->latitude;
+            unset($place->longitude);
+            unset($place->latitude);
+            $markers[] = $place;
+        }
+        $markers_json = json_encode($markers);
 
-    $html_head .= '
-            var markers = ' . $markers_json . ';
-            map.on("load", function() {
+        $html_head .= '
+                var markers = ' . $markers_json . ';
+                map.on("load", function() {
                 
-                markers.forEach(function(marker) {
-                    new mapboxgl.Marker()
-                        .setLngLat([marker.lng, marker.lat])
-                        .addTo(map);
-                });
+                    markers.forEach(function(marker) {
+                        new mapboxgl.Marker()
+                            .setLngLat([marker.lng, marker.lat])
+                            .addTo(map);
+                    });
 
-                var center = turf.center(markers);
-                map.flyTo({
-                    center: center.geometry.coordinates,
-                    essential: true
-                });
+                    var center = turf.center(markers);
+                    map.flyTo({
+                        center: center.geometry.coordinates,
+                        essential: true
+                    });
             
+                });
+
             });
+        </script>';
 
-        });
-    </script>';
-
-    $page_body .= '<div id="map"></div>';
+        $page_body .= '<div id="map"></div>';
+    }
 }
 
 if (($bill['video'] !== false) && (count($bill['video']) > 0)) {

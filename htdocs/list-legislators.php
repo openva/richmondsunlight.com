@@ -155,7 +155,10 @@ $districts = array(
         'features' => array()
     )
 );
-if (mysqli_num_rows($result) > 0) {
+// The map needs a Mapbox token, which development and testing may not have.
+if (MAPBOX_TOKEN === '') {
+    $page_body .= '<p>The map of districts isn’t available.</p>';
+} elseif (mysqli_num_rows($result) > 0) {
     while ($row = mysqli_fetch_assoc($result)) {
         if (empty($row['boundaries']) || !isset($districts[$row['chamber']])) {
             continue;
