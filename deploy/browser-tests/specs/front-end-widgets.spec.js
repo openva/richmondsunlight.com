@@ -44,13 +44,13 @@ async function moveAway(page) {
 test.describe('Tooltips', () => {
   test('a mention of a bill shows its sponsor and summary on hover', async ({ page }) => {
     await page.goto('/bills/');
-    const link = page.locator('a.balloon[href="/bill/2025/hb1557/"]').first();
-    const summary = page.getByText(/Directs the Department of Taxation to establish a registry/);
+    const link = page.locator('a.balloon[href="/bill/2025/hb41/"]').first();
+    const summary = page.getByText(/Requires the Board of Education to include in the Standards of Learning/);
     await expect(summary).toHaveCount(0);
 
     await link.hover();
     await expect(summary).toBeVisible();
-    await expect(page.getByText('Del. Lee Ware (R-Powhatan)', { exact: true }).filter({ visible: true })).toHaveCount(1);
+    await expect(page.locator('.tooltip').getByText(/^Del\. Chad Green \(R-/)).toBeVisible();
 
     await moveAway(page);
     await expect(summary).toBeHidden();
@@ -69,16 +69,16 @@ test.describe('Tooltips', () => {
   });
 
   test('a help icon shows its help on hover, and clicking it stays on the page', async ({ page }) => {
-    await page.goto('/bills/');
+    await page.goto('/legislator/aqaskew/');
     // The image, because the link around it, which it floats in, has no size of its own.
-    const icon = page.locator('a.help-icon-link[data-help-url="/help/tag-clouds/"] img').first();
-    const help = page.getByText(/is a visual description of what a group of/);
+    const icon = page.locator('a.help-icon-link[data-help-url="/help/partisanship/"] img').first();
+    const help = page.getByText(/is a measure of where a legislator is on the left-to-right/);
 
     await icon.hover();
     await expect(help).toBeVisible();
 
     await icon.click();
-    await expect(page).toHaveURL(/\/bills\/$/);
+    await expect(page).toHaveURL(/\/legislator\/aqaskew\/$/);
 
     await moveAway(page);
     await expect(help).toBeHidden();
@@ -86,8 +86,8 @@ test.describe('Tooltips', () => {
 
   test('a tooltip stays open while the mouse is over it', async ({ page }) => {
     await page.goto('/bills/');
-    const link = page.locator('a.balloon[href="/bill/2025/hb1557/"]').first();
-    const summary = page.getByText(/Directs the Department of Taxation to establish a registry/);
+    const link = page.locator('a.balloon[href="/bill/2025/hb41/"]').first();
+    const summary = page.getByText(/Requires the Board of Education to include in the Standards of Learning/);
 
     await link.hover();
     await expect(summary).toBeVisible();

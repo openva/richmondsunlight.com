@@ -309,7 +309,7 @@ class Bill2
      */
     private function enrichBillData(array &$bill): void
     {
-        $bill['word_count'] = str_word_count($bill['full_text']);
+        $bill['word_count'] = str_word_count($bill['full_text'] ?? '');
         $bill['patron_suffix'] = '(' . $bill['patron_party'] . '-' . $bill['patron_place'] . ')';
 
         if ($bill['patron_chamber'] == 'house') {

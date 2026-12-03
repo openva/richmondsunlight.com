@@ -98,15 +98,69 @@ class LegislatorTermTest extends TestCase
         $this->assertSame('Sen.', $info['prefix']);
     }
 
+    /**
+     * A bill's record (Bill2::info()), from the database rather than the cache.
+     */
+    private function bill(string $year, string $number): array
+    {
+        $bill = new Bill2();
+        $bill->id = $bill->getid($year, $number);
+        $this->assertNotFalse($bill->id, $year . ' ' . $number . ' is in the fixtures');
+        $this->uncache('bill-' . $bill->id);
+        return $bill->info();
+    }
+
     public function testABillsPatronIsShownAsOfTheBill(): void
     {
-        foreach ([['2025', 'hb900', 'Del.'], ['2026', 'sb727', 'Sen.'], ['2026', 'hb7', 'Del.']] as [$year, $number, $prefix]) {
-            $bill = new Bill2();
-            $bill->id = $bill->getid($year, $number);
-            $this->assertNotFalse($bill->id, $year . ' ' . $number . ' is in the fixtures');
-            $this->uncache('bill-' . $bill->id);
-            $info = $bill->info();
-            $this->assertSame($prefix, $info['patron_prefix'], $year . ' ' . $number);
+        // Introduced a week after he moved from the House to the Senate.
+        $bill = $this->bill('2025', 'sb1350');
+        $this->assertSame('ksrinivasan', $bill['patron_shortname']);
+        $this->assertSame('Sen.', $bill['patron_prefix']);
+
+        // Introduced two days before her current term began: as of that term, not her last one.
+        $bill = $this->bill('2026', 'hb414');
+        $this->assertSame('erguzman', $bill['patron_shortname']);
+        $this->assertSame(22, (int) $bill['patron_district']);
+    }
+
+    public function testABillsCopatronsAreShownAsOfTheBill(): void
+    {
+        // Copatroned as a delegate-elect, before he was a delegate, let alone a senator.
+        $copatrons = array_column($this->bill('2024', 'hb45')['copatron'], 'name_formatted', 'shortname');
+        $this->assertSame('Del. Michael Jones (D-Richmond)', $copatrons['mjjones'] ?? null);
+    }
+
+    public function testAVoteShowsEachLegislatorAsOfTheVote(): void
+    {
+        // A House vote in February 2025, when he represented House District 77. The fixtures have
+        // no legislators' votes (only the local sample does), so his is added for this test, unless
+        // it's there already.
+        $person = (int) (new Legislator())->getid('mjjones');
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'INSERT IGNORE INTO representatives_votes (representative_id, vote_id, vote, date_created)
+            VALUES (?, 105333, "Y", NOW())',
+            [$person]
+        );
+        $added = mysqli_affected_rows($GLOBALS['db']) > 0 ? mysqli_insert_id($GLOBALS['db']) : null;
+
+        try {
+            $vote = new Vote();
+            $vote->lis_id = '2518392';
+            $vote->session_id = 31;
+            $theirs = array_values(array_filter(
+                $vote->get_detailed() ?: [],
+                fn($legislator) => $legislator['shortname'] === 'mjjones'
+            ));
+            $this->assertNotEmpty($theirs, 'mjjones is among the votes');
+            foreach ($theirs as $legislator) {
+                $this->assertSame('house', $legislator['chamber']);
+                $this->assertSame(77, (int) $legislator['district']);
+            }
+        } finally {
+            if ($added !== null) {
+                mysqli_execute_query($GLOBALS['db'], 'DELETE FROM representatives_votes WHERE id = ?', [$added]);
+            }
         }
     }
 }
