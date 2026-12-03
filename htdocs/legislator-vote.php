@@ -28,7 +28,7 @@ resume_session();
 if (isset($_GET['shortname'])) {
     $shortname = $_GET['shortname'];
 }
-if (isset($_GET['year'])) {
+if (isset($_GET['year']) && preg_match('/^[0-9]{4}$/D', $_GET['year'])) {
     $year = $_GET['year'];
 }
 if (isset($_GET['page'])) {
@@ -44,8 +44,8 @@ $site_section = '';
 # Create a new legislator object.
 $leg = new Legislator();
 # Get the ID for this shortname.
-$leg_id = $leg->getid($shortname);
-if ($leg_id === false) {
+$leg_id = $leg->getid($shortname ?? '');
+if ($leg_id === false || !isset($year)) {
     http_response_code(404);
     include '404.php';
     exit();
@@ -66,10 +66,10 @@ $sql = 'SELECT bills.number AS bill_number, bills.catch_line, representatives_vo
 		LEFT JOIN votes ON bills_status.lis_vote_id = votes.lis_id
 		LEFT JOIN representatives_votes ON votes.id = representatives_votes.vote_id
 		LEFT JOIN committees ON votes.committee_id = committees.id
-		LEFT JOIN representatives ON representatives_votes.representative_id=representatives.id
+		LEFT JOIN people ON representatives_votes.representative_id = people.id
 		LEFT JOIN sessions ON bills.session_id = sessions.id
-		WHERE representatives.shortname = "' . mysqli_real_escape_string($GLOBALS['db'], $shortname) . '"
-		AND sessions.year = ' . mysqli_real_escape_string($GLOBALS['db'], $year) . '
+		WHERE people.shortname = "' . mysqli_real_escape_string($GLOBALS['db'], $shortname) . '"
+		AND sessions.year = ' . (int) $year . '
 		AND bills_status.date IS NOT NULL AND votes.session_id=sessions.id
 		AND bills_status.status NOT LIKE "Constitutional reading%"
 		ORDER BY date ASC, committee ASC';

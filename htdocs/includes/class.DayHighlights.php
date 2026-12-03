@@ -259,20 +259,11 @@ class DayHighlights
         }
         $counts = [];
         foreach (self::rows('SELECT representatives_votes.vote_id, representatives_votes.vote,
-                    COALESCE(terms.party, representatives.party) AS party, COUNT(*) AS number
+                    terms.party, COUNT(*) AS number
                 FROM representatives_votes
                 JOIN votes
-                    ON votes.id = representatives_votes.vote_id
-                LEFT JOIN terms
-                    ON terms.id = (
-                        SELECT t.id
-                        FROM terms AS t
-                        WHERE t.person_id = representatives_votes.representative_id
-                            AND t.date_started <= votes.date
-                        ORDER BY t.date_started DESC
-                        LIMIT 1)
-                LEFT JOIN representatives
-                    ON representatives.id = representatives_votes.representative_id
+                    ON votes.id = representatives_votes.vote_id'
+                . Legislator::termJoin('representatives_votes.representative_id', 'votes.date', 'votes.chamber') . '
                 WHERE representatives_votes.vote_id IN (' . self::id_list($vote_ids) . ')
                     AND representatives_votes.vote IN ("Y", "N")
                 GROUP BY representatives_votes.vote_id, party, representatives_votes.vote') as $row) {

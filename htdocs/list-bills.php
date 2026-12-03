@@ -69,11 +69,11 @@ $site_section = 'bills';
 if (!empty($tag)) {
     # Select all bills from the database.
     $sql = 'SELECT bills.number, bills.chamber, bills.status AS status_raw,
-			bills.catch_line, representatives.name AS patron, sessions.year,
+			bills.catch_line, people.name AS patron, sessions.year,
 			bills.date_introduced, bills.status
 			FROM bills
-			LEFT JOIN representatives
-				ON bills.chief_patron_id = representatives.id
+			LEFT JOIN people
+				ON people.id = bills.chief_patron_id
 			LEFT JOIN sessions
 				ON bills.session_id = sessions.id
 			LEFT JOIN tags
@@ -94,12 +94,12 @@ if (!empty($tag)) {
 # If we're searching by committee.
 elseif (!empty($committee)) {
     # Select all bills from the database.
-    $sql = 'SELECT bills.number, bills.chamber, bills.catch_line, representatives.name AS patron,
+    $sql = 'SELECT bills.number, bills.chamber, bills.catch_line, people.name AS patron,
 			bills.status AS status_raw, sessions.year, committees.name, committees.chamber,
 			bills.date_introduced, bills.status
 			FROM bills
-			LEFT JOIN representatives
-				ON bills.chief_patron_id = representatives.id
+			LEFT JOIN people
+				ON people.id = bills.chief_patron_id
 			LEFT JOIN sessions
 				ON bills.session_id = sessions.id
 			LEFT JOIN committees
@@ -145,10 +145,10 @@ else {
 
     # Select all bills from the database.
     $sql = 'SELECT bills.number, bills.chamber, bills.catch_line, bills.status AS status_raw,
-			representatives.name AS patron, sessions.year, bills.date_introduced, bills.status
+			people.name AS patron, sessions.year, bills.date_introduced, bills.status
 			FROM bills
-			LEFT JOIN representatives
-				ON bills.chief_patron_id = representatives.id
+			LEFT JOIN people
+				ON people.id = bills.chief_patron_id
 			LEFT JOIN sessions
 				ON bills.session_id = sessions.id
 			WHERE sessions.year = ' . $year . ' ' . (!empty($where_sql) ? $where_sql : '') . '

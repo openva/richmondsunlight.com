@@ -44,18 +44,20 @@ if ((!isset($options)) || (isset($options) && (count($options) == 0))) {
 }
 
 # Select all active legislators from the database.
-$sql = 'SELECT representatives.shortname, representatives.name, representatives.party,
-		districts.number AS district, representatives.chamber,
-		representatives.place AS location,
-		ROUND( DATEDIFF(now(),representatives.birthday) / 365 ) AS age,
-		DATE_FORMAT(representatives.date_started, "%Y") AS year_started,
-		representatives.partisanship, representatives.sex
-		FROM representatives
+$sql = 'SELECT people.shortname, people.name, terms.party,
+		districts.number AS district, terms.chamber,
+		terms.place AS location,
+		ROUND( DATEDIFF(now(),people.birthday) / 365 ) AS age,
+		DATE_FORMAT(terms.date_started, "%Y") AS year_started,
+		terms.partisanship, people.sex
+		FROM people
+		INNER JOIN terms
+		ON terms.person_id = people.id
 		LEFT JOIN districts
-		ON representatives.district_id = districts.id
-		WHERE (representatives.date_ended IS NULL
-			OR representatives.date_ended > now())
-		ORDER BY representatives.chamber ASC, representatives.name ASC';
+		ON terms.district_id = districts.id
+		WHERE (terms.date_ended IS NULL
+			OR terms.date_ended > now())
+		ORDER BY terms.chamber ASC, people.name COLLATE utf16_unicode_ci ASC';
 $result = mysqli_query($GLOBALS['db'], $sql);
 if (mysqli_num_rows($result) > 0) {
     # This is the code we'll use to specify that a checkbox should be checked by default.

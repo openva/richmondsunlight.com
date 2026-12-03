@@ -36,12 +36,13 @@ if (send_cached_rss($legislator['shortname'], 1800)) {
     $database->connect_mysqli();
 
     # Query the database for information about that patron.
-    $sql = 'SELECT representatives.id, representatives.name, representatives.chamber,
-			representatives.shortname, representatives.party, districts.number AS district
-			FROM representatives
+    $sql = 'SELECT people.id, people.name, terms.chamber,
+			people.shortname, terms.party, districts.number AS district
+			FROM people'
+            . Legislator::termJoin('people.id', 'CURDATE()') . '
 			LEFT JOIN districts
-				ON representatives.district_id=districts.id
-			WHERE representatives.shortname = "' . mysqli_real_escape_string($GLOBALS['db'], $legislator['shortname']) . '"';
+				ON terms.district_id=districts.id
+			WHERE people.shortname = "' . mysqli_real_escape_string($GLOBALS['db'], $legislator['shortname']) . '"';
     $result = mysqli_query($GLOBALS['db'], $sql);
 if (mysqli_num_rows($result) == 0) {
     die();
@@ -65,12 +66,12 @@ if ($legislator['chamber'] == 'house') {
 				ORDER BY bills_status.date DESC, bills_status.id DESC
 				LIMIT 1) AS status
 			FROM bills
-			LEFT JOIN representatives
-				ON representatives.id=bills.chief_patron_id
+			LEFT JOIN people
+				ON people.id=bills.chief_patron_id
 			LEFT JOIN sessions
 				ON bills.session_id = sessions.id
 			WHERE bills.session_id = ' . SESSION_ID . '
-			AND representatives.shortname="' . $legislator['shortname'] . '"
+			AND people.shortname="' . $legislator['shortname'] . '"
 			ORDER BY bills.date_modified DESC';
     $result = mysqli_query($GLOBALS['db'], $sql);
 

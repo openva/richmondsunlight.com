@@ -97,20 +97,21 @@ class Vote
         // When bills survive until the following session, and then are voted on anew, they're odd,
         // because they exist twice in Richmond Sunlight. So we can't make the query unique by session
         // ID. OTOH, if LIS vote IDs aren't unique, this may prove to be problematic.
-        $sql = 'SELECT representatives.name, representatives.shortname,
-				representatives_votes.vote, representatives.party,
-				representatives.chamber, representatives.address_district AS address,
-				DATE_FORMAT(representatives.date_started, "%Y") AS started,
+        $sql = 'SELECT people.name, people.shortname,
+				representatives_votes.vote, terms.party,
+				terms.chamber, terms.address_district AS address,
+				DATE_FORMAT(terms.date_started, "%Y") AS started,
 				districts.number AS district
 				FROM votes
 				LEFT JOIN representatives_votes
 					ON votes.id = representatives_votes.vote_id
-				LEFT JOIN representatives
-					ON representatives_votes.representative_id = representatives.id
+				LEFT JOIN people
+					ON representatives_votes.representative_id = people.id'
+                . Legislator::termJoin('representatives_votes.representative_id', 'votes.date', 'votes.chamber') . '
 				LEFT JOIN districts
-					ON representatives.district_id=districts.id
+					ON terms.district_id=districts.id
 				WHERE votes.lis_id = ? AND votes.session_id = ?
-				ORDER BY vote ASC, name ASC';
+				ORDER BY vote ASC, people.name COLLATE utf16_unicode_ci ASC';
         $result = mysqli_execute_query($GLOBALS['db'], $sql, [$this->lis_id, $this->session_id]);
         if (mysqli_num_rows($result) < 1) {
             return false;

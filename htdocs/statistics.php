@@ -187,14 +187,21 @@ EOD;
 
 
 $sql = 'SELECT
-            representatives.name_formatted AS name,
-            representatives.shortname,
-            COUNT(*) AS number
-        FROM representatives
-        LEFT JOIN bills
-            ON representatives.id=bills.chief_patron_id
-        WHERE bills.session_id=' . SESSION_ID . '
-        GROUP BY representatives.id
+            terms.name_formatted AS name,
+            people.shortname,
+            SUM(counted.number) AS number
+        FROM (
+            SELECT bills.chief_patron_id, bills.chamber, COUNT(*) AS number
+            FROM bills
+            WHERE bills.session_id=' . SESSION_ID . '
+            GROUP BY bills.chief_patron_id, bills.chamber
+        ) AS counted
+        LEFT JOIN sessions
+            ON sessions.id=' . SESSION_ID . '
+        INNER JOIN people
+            ON people.id=counted.chief_patron_id'
+            . Legislator::termJoin('counted.chief_patron_id', 'sessions.date_started', 'counted.chamber') . '
+        GROUP BY people.id
         ORDER BY number DESC, name ASC
         LIMIT 10';
 $result = mysqli_query($GLOBALS['db'], $sql);
@@ -504,26 +511,30 @@ if (mysqli_num_rows($result) > 0) {
 
 # Select the total number of bills introduced in each chamber.
 $sql = 'SELECT
-            representatives.party,
-            COUNT(*) AS count,
+            terms.party,
+            SUM(counted.number) AS count,
             (
                 SELECT COUNT(*)
-                FROM representatives
+                FROM terms
                 WHERE party="D"
                 AND date_ended IS NULL
             ) AS democrats_count,
             (
                 SELECT COUNT(*)
-                FROM representatives
+                FROM terms
                 WHERE party="R"
                 AND date_ended IS NULL
             ) AS republicans_count
-        FROM bills
-        LEFT JOIN representatives
-            ON bills.chief_patron_id=representatives.id
-        WHERE
-            bills.session_id=' . SESSION_ID . '
-        GROUP BY party';
+        FROM (
+            SELECT bills.chief_patron_id, bills.chamber, COUNT(*) AS number
+            FROM bills
+            WHERE bills.session_id=' . SESSION_ID . '
+            GROUP BY bills.chief_patron_id, bills.chamber
+        ) AS counted
+        LEFT JOIN sessions
+            ON sessions.id=' . SESSION_ID . ''
+            . Legislator::termJoin('counted.chief_patron_id', 'sessions.date_started', 'counted.chamber') . '
+        GROUP BY terms.party';
 $result = mysqli_query($GLOBALS['db'], $sql);
 if (mysqli_num_rows($result) > 0) {
     $page_sidebar .= '
@@ -559,12 +570,22 @@ $sql = 'SELECT
             COUNT(*) AS count,
             tags.tag
         FROM tags
-        LEFT JOIN bills
+        INNER JOIN bills
             ON tags.bill_id = bills.id
-        LEFT JOIN representatives
-            ON bills.chief_patron_id = representatives.id
+        INNER JOIN (
+            SELECT DISTINCT patrons.chief_patron_id, patrons.chamber, terms.party
+            FROM (
+                SELECT DISTINCT bills.chief_patron_id, bills.chamber
+                FROM bills
+                WHERE bills.session_id = ' . SESSION_ID . '
+            ) AS patrons
+            LEFT JOIN sessions
+                ON sessions.id = ' . SESSION_ID . '
+            ' . Legislator::termJoin('patrons.chief_patron_id', 'sessions.date_started', 'patrons.chamber') . '
+        ) AS patrons
+            ON patrons.chief_patron_id = bills.chief_patron_id AND patrons.chamber = bills.chamber
         WHERE
-            representatives.party = "R" AND
+            patrons.party = "R" AND
             bills.session_id = ' . SESSION_ID . '
         GROUP BY tags.tag
         HAVING count > 20
@@ -602,12 +623,22 @@ $sql = 'SELECT
             COUNT(*) AS count,
             tags.tag
         FROM tags
-        LEFT JOIN bills
+        INNER JOIN bills
             ON tags.bill_id = bills.id
-        LEFT JOIN representatives
-            ON bills.chief_patron_id = representatives.id
+        INNER JOIN (
+            SELECT DISTINCT patrons.chief_patron_id, patrons.chamber, terms.party
+            FROM (
+                SELECT DISTINCT bills.chief_patron_id, bills.chamber
+                FROM bills
+                WHERE bills.session_id = ' . SESSION_ID . '
+            ) AS patrons
+            LEFT JOIN sessions
+                ON sessions.id = ' . SESSION_ID . '
+            ' . Legislator::termJoin('patrons.chief_patron_id', 'sessions.date_started', 'patrons.chamber') . '
+        ) AS patrons
+            ON patrons.chief_patron_id = bills.chief_patron_id AND patrons.chamber = bills.chamber
         WHERE
-            representatives.party = "D" AND
+            patrons.party = "D" AND
             bills.session_id = ' . SESSION_ID . '
         GROUP BY tags.tag
         HAVING count > 20

@@ -46,7 +46,7 @@ $site_section = 'bills';
 
 
 # Select the most recently introduced bills.
-$sql = 'SELECT bills.number, sessions.year, representatives.name AS patron,
+$sql = 'SELECT bills.number, sessions.year, people.name AS patron,
 		DATE_FORMAT(bills.date_introduced, "%M %d, %Y") AS date_introduced, bills.catch_line,
 		(
 			SELECT status
@@ -56,8 +56,8 @@ $sql = 'SELECT bills.number, sessions.year, representatives.name AS patron,
 			LIMIT 1
 		) AS status
 		FROM bills
-		LEFT JOIN representatives
-			ON bills.chief_patron_id = representatives.id
+		LEFT JOIN people
+			ON people.id = bills.chief_patron_id
 		LEFT JOIN sessions
 			ON bills.session_id = sessions.id
 		WHERE DATE_SUB(CURDATE(), INTERVAL ' . $days . ' DAY) <= bills.date_introduced

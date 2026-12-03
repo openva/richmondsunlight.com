@@ -37,9 +37,9 @@ $sql = 'SELECT bills.number AS bill_number, bills.catch_line, representatives_vo
 		LEFT JOIN votes ON bills_status.lis_vote_id = votes.lis_id
 		LEFT JOIN representatives_votes ON votes.id = representatives_votes.vote_id
 		LEFT JOIN committees ON votes.committee_id = committees.id
-		LEFT JOIN representatives ON representatives_votes.representative_id=representatives.id
+		LEFT JOIN people ON representatives_votes.representative_id = people.id
 		LEFT JOIN sessions ON bills.session_id = sessions.id
-		WHERE representatives.shortname = "' . $shortname . '"
+		WHERE people.shortname = "' . $shortname . '"
 		AND sessions.year = ' . $year . ' AND bills_status.date IS NOT NULL
 		AND votes.session_id=sessions.id
 		ORDER BY date ASC, committee ASC';

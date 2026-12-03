@@ -9,6 +9,48 @@ class Legislator
     public $shortname;
 
     /**
+     * SQL that joins `terms` to the term a person was serving on a date, for a query that has
+     * the person's people.id and the date as columns (or expressions). It's a LEFT JOIN, so a
+     * person with no terms at all leaves the term's columns NULL.
+     *
+     * The term is, in order of preference:
+     *  1. In the given chamber, if one is given. A bill's chief patron, and the people voting on
+     *     it in a chamber, are members of that chamber, which sorts out somebody who moved from
+     *     the House to the Senate around the date.
+     *  2. The one they were serving on that date.
+     *  3. Failing that, the soonest one to start after it: a member-elect prefiles bills before
+     *     their term begins.
+     *  4. Failing that, their most recent one before it.
+     *
+     * The terms table doesn't record everybody's earlier terms (often a senator's years in the
+     * House), so 3 and 4 also stand in for those, as the term nearest the date.
+     *
+     * @param string      $person  The column holding the people.id, e.g. "bills.chief_patron_id."
+     * @param string      $date    The column or expression with the date, e.g. "CURDATE()."
+     * @param string|null $chamber A column with the chamber ("house" or "senate") they must have
+     *                             been serving in, if known, e.g. "bills.chamber."
+     * @param string      $alias   The name to give the joined terms table.
+     */
+    public static function termJoin(string $person, string $date, ?string $chamber = null, string $alias = 'terms'): string
+    {
+        $t = $alias . '_on_date';
+        return '
+                LEFT JOIN terms AS ' . $alias . '
+                    ON ' . $alias . '.id = (
+                        SELECT ' . $t . '.id
+                        FROM terms AS ' . $t . '
+                        WHERE ' . $t . '.person_id = ' . $person . '
+                        ORDER BY'
+            . ($chamber === null ? '' : '
+                            (' . $t . '.chamber = ' . $chamber . ') DESC,') . '
+                            (' . $t . '.date_started <= ' . $date . '
+                                AND (' . $t . '.date_ended IS NULL OR ' . $t . '.date_ended >= ' . $date . ')) DESC,
+                            (' . $t . '.date_started > ' . $date . ') DESC,
+                            ABS(DATEDIFF(' . $t . '.date_started, ' . $date . ')) ASC
+                        LIMIT 1)';
+    }
+
+    /**
      * List legislators constrained by a subset (e.g. current membership).
      *
      * @param string $subset Either `current` for active members or any other value for all.
@@ -147,9 +189,7 @@ class Legislator
                     terms.place,
                     terms.lis_id,
                     terms.sbe_id
-				FROM people
-                LEFT JOIN terms
-                    ON people.id = terms.person_id
+				FROM people' . self::termJoin('people.id', 'CURDATE()') . '
 				LEFT JOIN districts
 					ON terms.district_id = districts.id
 				WHERE people.id=' . mysqli_real_escape_string($GLOBALS['db'], $id);
@@ -165,7 +205,7 @@ class Legislator
         # Convert some data.
         $legislator['suffix'] = '(' . $legislator['party'] . '-' . $legislator['place'] . ')';
         $legislator['name'] = pivot($legislator['name']);
-        $legislator['address_district'] = preg_replace('/^(.*),(.*),(.*)$/D', '\\1<br />\\2, \\3', $legislator['address_district']);
+        $legislator['address_district'] = preg_replace('/^(.*),(.*),(.*)$/D', '\\1<br />\\2, \\3', $legislator['address_district'] ?? '');
         if ($legislator['chamber'] == 'house') {
             $legislator['prefix'] = 'Del.';
         } elseif ($legislator['chamber'] == 'senate') {
@@ -298,8 +338,6 @@ class Legislator
                         AND (bills.number LIKE "hb%" OR bills.number LIKE "sb%")
                     ) AS total
                 FROM bills
-                LEFT JOIN representatives
-                    ON bills.chief_patron_id = representatives.id
                 LEFT JOIN sessions
                     ON bills.session_id = sessions.id
                 WHERE sessions.year = ' . $batting_year . '
@@ -313,41 +351,40 @@ class Legislator
         ];
 
         # The parties of the patrons of the bills that they copatroned.
-        $statistics['copatroned'] = self::party_counts('SELECT representatives.party, COUNT(*) AS number
-                FROM bills_copatrons
+        $statistics['copatroned'] = self::party_counts(self::count_by_party(
+            'bills.chief_patron_id',
+            'FROM bills_copatrons
                 LEFT JOIN bills
                     ON bills_copatrons.bill_id = bills.id
-                LEFT JOIN representatives
-                    ON bills.chief_patron_id = representatives.id
-                WHERE bills_copatrons.legislator_id = ' . $id . '
-                GROUP BY representatives.party');
+                WHERE bills_copatrons.legislator_id = ' . $id,
+            true
+        ));
 
         # The parties of the copatrons of their bills.
-        $statistics['copatrons'] = self::party_counts('SELECT representatives.party, COUNT(*) AS number
-                FROM bills_copatrons
-                LEFT JOIN representatives
-                    ON bills_copatrons.legislator_id = representatives.id
-                WHERE bills_copatrons.bill_id IN
-                    (SELECT id FROM bills WHERE chief_patron_id = ' . $id . ')
-                GROUP BY representatives.party');
+        $statistics['copatrons'] = self::party_counts(self::count_by_party(
+            'bills_copatrons.legislator_id',
+            'FROM bills_copatrons
+                LEFT JOIN bills
+                    ON bills_copatrons.bill_id = bills.id
+                WHERE bills.chief_patron_id = ' . $id
+        ));
 
         # The parties of everybody who copatroned the bills that they copatroned.
-        $statistics['pool'] = self::party_counts('SELECT representatives.party, COUNT(*) AS number
-                FROM bills_copatrons
-                LEFT JOIN representatives
-                    ON bills_copatrons.legislator_id = representatives.id
+        $statistics['pool'] = self::party_counts(self::count_by_party(
+            'bills_copatrons.legislator_id',
+            'FROM bills_copatrons
+                LEFT JOIN bills
+                    ON bills_copatrons.bill_id = bills.id
                 WHERE bills_copatrons.bill_id IN
-                    (SELECT bill_id FROM bills_copatrons WHERE legislator_id = ' . $id . ')
-                GROUP BY representatives.party');
+                    (SELECT bill_id FROM bills_copatrons WHERE legislator_id = ' . $id . ')'
+        ));
 
         # The topics of their bills.
         $sql = 'SELECT COUNT(*) AS count, tags.tag
                 FROM tags
                 LEFT JOIN bills
                     ON tags.bill_id = bills.id
-                LEFT JOIN representatives
-                    ON bills.chief_patron_id = representatives.id
-                WHERE representatives.id = ' . $id . '
+                WHERE bills.chief_patron_id = ' . $id . '
                 GROUP BY tags.tag
                 ORDER BY count DESC';
         $result = mysqli_query($GLOBALS['db'], $sql);
@@ -362,6 +399,35 @@ class Legislator
 
         return $statistics;
     } // end method "statistics"
+
+    /**
+     * A query that counts rows about bills by the party of a legislator on each (a bill's patron,
+     * or a copatron), with the columns "party" and "number."
+     *
+     * Rather than finding a term for each row, which takes a long time for thousands of rows, it
+     * counts the rows by legislator and session first, and then finds each legislator's term as of
+     * the start of each session. (A legislator doesn't change chambers during a session, and
+     * members-elect, who prefile bills, have taken office by then.)
+     *
+     * @param string $person  The column with the legislator's people.id.
+     * @param string $from    The query's FROM and WHERE clauses, which must include bills.
+     * @param bool   $patron  Whether the legislator is the bills' chief patron, and so a member of
+     *                        the bills' chamber.
+     */
+    private static function count_by_party(string $person, string $from, bool $patron = false): string
+    {
+        return 'SELECT terms.party, SUM(counted.number) AS number
+                FROM (
+                    SELECT ' . $person . ' AS person_id, bills.session_id,
+                        ' . ($patron ? 'bills.chamber' : 'NULL') . ' AS chamber, COUNT(*) AS number
+                    ' . $from . '
+                    GROUP BY person_id, bills.session_id, chamber
+                ) AS counted
+                LEFT JOIN sessions
+                    ON sessions.id = counted.session_id'
+            . self::termJoin('counted.person_id', 'sessions.date_started', $patron ? 'counted.chamber' : null) . '
+                GROUP BY terms.party';
+    }
 
     /**
      * Run a query that counts something by party.

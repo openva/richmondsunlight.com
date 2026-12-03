@@ -127,23 +127,14 @@ if (mysqli_num_rows($result) > 0) {
 
 
 # Partisan batting average.
-$sql = 'SELECT representatives.party, representatives.party AS party1,
-		COUNT(*) AS failed,
-			(SELECT COUNT(*)
-			FROM bills
-			LEFT JOIN representatives
-			ON bills.chief_patron_id = representatives.id
-			WHERE last_committee_id=' . $committee->id . '
-			AND session_id=' . SESSION_ID . ' AND representatives.party = party1)
-			AS total
-		FROM bills
-		LEFT JOIN representatives
-		    ON bills.chief_patron_id = representatives.id
-		WHERE status = "failed"
-            AND last_committee_id = ' . $committee->id . '
-            AND session_id=' . SESSION_ID . '
-        GROUP BY party
-            ORDER BY party DESC';
+$sql = 'SELECT terms.party, SUM(bills.status = "failed") AS failed, COUNT(*) AS total
+		FROM bills'
+        . Legislator::termJoin('bills.chief_patron_id', 'bills.date_introduced', 'bills.chamber') . '
+		WHERE bills.last_committee_id = ' . $committee->id . '
+            AND bills.session_id = ' . SESSION_ID . '
+        GROUP BY terms.party
+        HAVING failed > 0
+        ORDER BY terms.party DESC';
 $result = mysqli_query($GLOBALS['db'], $sql);
 if (mysqli_num_rows($result) > 0) {
     $page_sidebar .= '<p>';

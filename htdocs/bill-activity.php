@@ -47,7 +47,7 @@ $sql = 'SELECT
 			bills.catch_line,
 			bills_status.status,
 			DATE_FORMAT(bills_status.date, "%M %d, %Y") AS date,
-			representatives.name AS patron,
+			people.name AS patron,
 			bills.date_introduced,
 			bills_status.lis_vote_id,
 			votes.total AS vote_count
@@ -56,8 +56,8 @@ $sql = 'SELECT
 			ON bills.id = bills_status.bill_id
 		LEFT JOIN sessions
 			ON bills.session_id = sessions.id
-		LEFT JOIN representatives
-			ON bills.chief_patron_id = representatives.id
+		LEFT JOIN people
+			ON people.id = bills.chief_patron_id
 		LEFT JOIN votes
 			ON bills_status.lis_vote_id=votes.lis_id
 		WHERE DATE_SUB(CURDATE(), INTERVAL ' . $days . ' DAY) <= bills_status.date

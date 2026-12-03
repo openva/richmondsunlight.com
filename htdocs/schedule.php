@@ -120,13 +120,13 @@ if (mysqli_num_rows($result) < 1) {
         // We use SELECT DISTINCT to work around a bug that exists as of this writing (January
         // 2008) in the docket retrieval code that's inserting many duplicates of each bill.
         $sql = 'SELECT DISTINCT bills.number, bills.chamber, bills.catch_line,
-				bills.status AS status_raw, representatives.name AS patron, sessions.year,
+				bills.status AS status_raw, people.name AS patron, sessions.year,
 				bills.date_introduced, bills.status
 				FROM bills
 				LEFT JOIN dockets
 					ON bills.id=dockets.bill_id
-				LEFT JOIN representatives
-					ON bills.chief_patron_id = representatives.id
+				LEFT JOIN people
+					ON people.id = bills.chief_patron_id
 				LEFT JOIN sessions
 					ON bills.session_id = sessions.id
 				WHERE dockets.date = "' . $meeting['date'] . '"
