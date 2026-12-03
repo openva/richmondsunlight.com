@@ -17,5 +17,5 @@ if [ ! -f "${SQL_FILE}" ]; then
 fi
 
 echo "Loading test users into ${DB_NAME} on service ${DB_SERVICE}..."
-docker compose exec -T "${DB_SERVICE}" sh -c "mysql -h${MYSQL_HOST} -u${MYSQL_USER} -p${MYSQL_PASSWORD} ${DB_NAME}" < "${SQL_FILE}"
+docker compose exec -T "${DB_SERVICE}" sh -c "mariadb -h${MYSQL_HOST} -u${MYSQL_USER} -p${MYSQL_PASSWORD} ${DB_NAME}" < "${SQL_FILE}"
 echo "Test users loaded."
