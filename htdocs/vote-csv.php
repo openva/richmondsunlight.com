@@ -25,8 +25,12 @@ $database = new Database();
 $database->connect_mysqli();
 
 # LOCALIZE VARIABLES
+if (!isset($_GET['shortname'], $_GET['year']) || !preg_match('/^[0-9]{4}$/D', $_GET['year'])) {
+    http_response_code(404);
+    exit();
+}
 $shortname = mysqli_real_escape_string($GLOBALS['db'], $_GET['shortname']);
-$year = mysqli_real_escape_string($GLOBALS['db'], $_GET['year']);
+$year = (int) $_GET['year'];
 
 # Select the vote data from the database.
 $sql = 'SELECT bills.number AS bill_number, bills.catch_line, representatives_votes.vote,
