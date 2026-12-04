@@ -21,7 +21,15 @@ RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - && \
     apt-get install -y nodejs
 
 # Install remaining packages
-RUN apt-get install -y git zip unzip sphinxsearch zlib1g-dev jq
+RUN apt-get install -y git zip unzip zlib1g-dev jq
+
+# Install Manticore Search, from its own repository, for the search index (see deploy/manticore.conf).
+# Its indexer loads libmariadb3 to read the database, but the package doesn't depend on it.
+RUN curl -fsSL -o /tmp/manticore-repo.deb https://repo.manticoresearch.com/manticore-repo.noarch.deb \
+    && dpkg -i /tmp/manticore-repo.deb \
+    && rm /tmp/manticore-repo.deb \
+    && apt-get update \
+    && apt-get install -y manticore libmariadb3
 
 # Install PIE, which builds and enables PHP extensions. (It replaces PECL, which PHP 8.6's image omits.)
 COPY --from=ghcr.io/php/pie:1-bin /pie /usr/local/bin/pie

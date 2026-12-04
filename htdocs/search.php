@@ -159,10 +159,18 @@ if (!empty($q)) {
         );
 
         # Ask Sphinx to provide us with excerpts for each of these results, which it gives in the same
-        # order, and put each with its bill.
+        # order, and put each with its bill. It's given the query's words, any of which may match
+        # ("local | government"), rather than the query itself: Sphinx 2.2 treats the query as a bag
+        # of words anyway, but Manticore reads it as a search, and so highlights nothing in a summary
+        # that lacks any of the words. (The words are lowercased because Manticore reads some
+        # capitalized words, such as NEAR, as operators.)
+        $excerpt_query = implode(' | ', preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($q), -1, PREG_SPLIT_NO_EMPTY));
+        if ($excerpt_query === '') {
+            $excerpt_query = $q;
+        }
         $excerpts = array();
         if (count($documents) > 0) {
-            $built = $sphinx->BuildExcerpts(array_values($documents), 'bills', $q, $options);
+            $built = $sphinx->BuildExcerpts(array_values($documents), 'bills', $excerpt_query, $options);
             if (is_array($built)) {
                 $excerpts = array_combine(array_keys($documents), $built);
             }

@@ -71,20 +71,20 @@ htpasswd -bc /var/www/richmondsunlight.com/htdocs/admin/.users admin password123
 # Note: Test users are now loaded as part of the initial database.sql file,
 # not via load-test-users.sh, to ensure consistency with the database initialization
 
-# Set up Sphinx and start it
-echo "START=yes" | tee /etc/default/sphinxsearch
-cp deploy/sphinx.conf /etc/sphinxsearch/sphinx.conf
-sed -i -e "s|{PDO_SERVER}|db|g" /etc/sphinxsearch/sphinx.conf
-sed -i -e "s|{PDO_USERNAME}|ricsun|g" /etc/sphinxsearch/sphinx.conf
-sed -i -e "s|{PDO_PASSWORD}|password|g" /etc/sphinxsearch/sphinx.conf
-sed -i -e "s|{MYSQL_DATABASE}|richmondsunlight|g" /etc/sphinxsearch/sphinx.conf
+# Set up Manticore, the search engine, and start it. (The package's only init scripts are for
+# systemd, which this container lacks, so searchd is started directly.)
+cp deploy/manticore.conf /etc/manticoresearch/manticore.conf
+sed -i -e "s|{PDO_SERVER}|db|g" /etc/manticoresearch/manticore.conf
+sed -i -e "s|{PDO_USERNAME}|ricsun|g" /etc/manticoresearch/manticore.conf
+sed -i -e "s|{PDO_PASSWORD}|password|g" /etc/manticoresearch/manticore.conf
+sed -i -e "s|{MYSQL_DATABASE}|richmondsunlight|g" /etc/manticoresearch/manticore.conf
 
 # Build the index before starting searchd if none exists; otherwise rotate while it's running.
-mkdir -p /var/lib/sphinxsearch/data
-if [[ -f /var/lib/sphinxsearch/data/bills.sph ]]; then
-    service sphinxsearch start
+mkdir -p /var/lib/manticore /var/log/manticore /run/manticore
+if [[ -f /var/lib/manticore/bills.sph ]]; then
+    pgrep -x searchd > /dev/null || searchd
     indexer --all --rotate || indexer --all
 else
     indexer --all
-    service sphinxsearch start
+    searchd
 fi
