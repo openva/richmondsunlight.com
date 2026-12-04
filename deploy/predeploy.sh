@@ -22,7 +22,7 @@ if [ "$SITE_SET_UP" -eq "0" ]; then
     sudo DEBIAN_FRONTEND=noninteractive apt install -y apache2 curl geoip-database git gzip \
     unzip openssl mysql-client memcached \
     php php-mysql php-curl php-mbstring php-xml php-memcached php-gd \
-    sphinxsearch wget certbot \
+    wget certbot \
     python3-certbot-apache imagemagick
 
     # Install Codedeploy
@@ -61,11 +61,16 @@ if [ "$SITE_SET_UP" -eq "0" ]; then
     # Restart Postfix
     sudo service postfix restart
 
-    # Enable Sphinx's server
-    echo "START=yes" | sudo tee /etc/default/sphinxsearch
-    sudo cp /etc/sphinxsearch/sphinx-min.conf.dist /etc/sphinxsearch/sphinx.conf
-    sudo service sphinxsearch start
-    
+    # Install Manticore, the search engine, from its own repository, at the version tested (see
+    # docs/manticore.md and deploy/Web.Dockerfile). Its indexer loads libmysqlclient21 (on Ubuntu;
+    # Debian's build loads libmariadb3), which it doesn't depend on. postdeploy.sh configures it,
+    # builds its index, and starts it.
+    wget -q https://repo.manticoresearch.com/manticore-repo.noarch.deb
+    sudo apt install -y ./manticore-repo.noarch.deb
+    rm manticore-repo.noarch.deb
+    sudo apt update
+    sudo DEBIAN_FRONTEND=noninteractive apt install -y manticore=32.1.3-26112010-9d4cd4df2 libmysqlclient21
+
 fi
 
 # mod_pagespeed is no longer used: its rewriting of caching headers kept Cloudflare from caching pages
