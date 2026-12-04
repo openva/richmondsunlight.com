@@ -1,8 +1,9 @@
 const { test, expect } = require('@playwright/test');
 
-// These tests pin what search returns for the fixture bills, so that a change of search engine
-// (see docs/manticore.md) shows up as a specific difference. With no `year`, search.php searches
-// SESSION_YEAR (2025 locally).
+// These tests pin what search returns, so that a change of search engine (see docs/manticore.md)
+// shows up as a specific difference. They search for invented words ("zorblat", "plonkary") found
+// only in the bills of deploy/mysql/search-fixtures.sql, so their results are exact whatever else
+// the database holds. With no `year`, search.php searches SESSION_YEAR (2025 locally).
 //
 // Ranking: each result's weight is, roughly, the sum of the weights of the fields the query
 // matches (catch_line and tags 50, summary 30, full_text 20, other fields 1), with BM25 deciding
@@ -80,80 +81,58 @@ test.describe('Search', () => {
 
   test.describe('ranking', () => {
     test('a match in the catch line outranks a match only in the full text', async ({ page }) => {
-      await search(page, { q: 'zoning' });
+      await search(page, { q: 'zorblat' });
       const found = await numbers(page);
 
-      // SB839 has "zoning" in its catch line (among others); HB2000 has it only in its full text.
-      expect(found.indexOf('SB839')).toBeGreaterThanOrEqual(0);
-      expect(found.indexOf('HB2000')).toBeGreaterThan(found.indexOf('SB839'));
+      // HB9901 has "zorblat" in its catch line (among others); HB9904 has it only in its full text.
+      expect(found.indexOf('HB9901')).toBe(0);
+      expect(found.indexOf('HB9904')).toBeGreaterThan(0);
     });
 
-    test('"zoning" ranks in tiers by the fields that match', async ({ page }) => {
-      await search(page, { q: 'zoning' });
+    test('results rank in tiers by the fields that match', async ({ page }) => {
+      await search(page, { q: 'zorblat' });
 
       expectTiers(await numbers(page), [
-        ['SB839'], // catch line, tags, summary, full text, and a comment
-        ['SB899', 'HB900', 'SB304'], // catch line, tags, summary, full text
-        ['SB1190', 'HB1601'], // tags, summary, full text
-        ['SB697'], // tags, full text
-        ['HB2037'], // summary, full text
-        ['HB1557', 'HB2000'], // full text only
-      ]);
-    });
-
-    test('"constitutional amendment" ranks the amendments first', async ({ page }) => {
-      await search(page, { q: 'constitutional amendment' });
-
-      expectTiers(await numbers(page), [
-        ['HJ9', 'HJ1', 'SJ249', 'SJ247', 'SJ1'],
-        ['HJ452'],
-        ['HR454'],
-        ['SB332'],
+        ['HB9901'], // catch line, tags, summary, full text
+        ['HB9902'], // tags, summary, full text
+        ['HB9903'], // tags, full text
+        ['HB9904', 'HB9905'], // full text only
       ]);
     });
   });
 
-  test.describe('result count', () => {
-    test('"sales tax" finds the four bills that contain it', async ({ page }) => {
-      await search(page, { q: 'sales tax' });
+  test('the result count matches the bills that contain the word', async ({ page }) => {
+    await search(page, { q: 'zorblat' });
 
-      expect(await totalFound(page)).toBe(4);
-      expect((await numbers(page)).sort()).toEqual(['HB1557', 'HB1681', 'HB1946', 'HB2049']);
-    });
-
-    test('"zoning" finds ten bills', async ({ page }) => {
-      await search(page, { q: 'zoning' });
-
-      expect(await totalFound(page)).toBe(10);
-      expect(await numbers(page)).toHaveLength(10);
-    });
+    expect(await totalFound(page)).toBe(5);
+    expect(await numbers(page)).toHaveLength(5);
   });
 
   test.describe('year filter', () => {
     test('no year searches only the current session', async ({ page }) => {
-      await search(page, { q: 'school' });
+      await search(page, { q: 'glimmerwick' });
 
-      expect(await totalFound(page)).toBe(29);
-      const years = (await results(page)).map((r) => r.year);
-      expect(years).toHaveLength(10);
-      expect(new Set(years)).toEqual(new Set([2025]));
+      expect(await results(page)).toEqual([expect.objectContaining({ number: 'HB9910', year: 2025 })]);
     });
 
     test('a year searches only that year', async ({ page }) => {
-      await search(page, { q: 'minimum wage', year: '2024' });
+      await search(page, { q: 'glimmerwick', year: '2024' });
 
-      expect(await totalFound(page)).toBe(2);
-      const found = (await results(page)).map((r) => `${r.year} ${r.number}`);
-      expect(found.sort()).toEqual(['2024 HB1', '2024 SB1']);
+      expect(await results(page)).toEqual([expect.objectContaining({ number: 'HB9911', year: 2024 })]);
+    });
+
+    test('the sidebar’s year, with its trailing space, searches that year', async ({ page }) => {
+      // The sidebar's radio buttons have values like "2026 ".
+      await search(page, { q: 'glimmerwick', year: '2026 ' });
+
+      expect(await results(page)).toEqual([expect.objectContaining({ number: 'HB9912', year: 2026 })]);
     });
 
     test('an empty year searches every year', async ({ page }) => {
-      await search(page, { q: 'minimum wage', year: '' });
+      await search(page, { q: 'glimmerwick', year: '' });
 
-      expect(await totalFound(page)).toBe(13);
-      const years = new Set((await results(page)).map((r) => r.year));
-      expect(years.has(2024)).toBe(true);
-      expect(years.has(2026)).toBe(true);
+      expect(await totalFound(page)).toBe(3);
+      expect((await results(page)).map((r) => r.year).sort()).toEqual([2024, 2025, 2026]);
     });
   });
 
@@ -161,46 +140,47 @@ test.describe('Search', () => {
     test('pages hold different results, and the current page is marked', async ({ page }) => {
       const pages = [];
       for (const p of [1, 2, 3]) {
-        await search(page, { q: 'school', p: String(p) });
+        await search(page, { q: 'plonkary', p: String(p) });
         pages.push(await numbers(page));
 
-        const links = page.locator('ul.paging a');
-        await expect(links).toHaveText(['1', '2', '3']);
+        await expect(page.locator('ul.paging a')).toHaveText(['1', '2', '3']);
         await expect(page.locator('ul.paging a.current')).toHaveText(String(p));
       }
 
-      expect(pages.map((found) => found.length)).toEqual([10, 10, 9]);
-      expect(new Set(pages.flat()).size).toBe(29);
+      expect(pages.map((found) => found.length)).toEqual([10, 10, 3]);
+      expect(new Set(pages.flat()).size).toBe(23);
     });
 
     test('ten or fewer results have no paging links', async ({ page }) => {
-      await search(page, { q: 'zoning' });
+      await search(page, { q: 'zorblat' });
 
       await expect(page.locator('ul.paging')).toHaveCount(0);
     });
   });
 
   test.describe('excerpts', () => {
-    test('a result with a summary has an excerpt with the term in bold', async ({ page }) => {
-      await search(page, { q: 'zoning' });
+    test('a result with a summary has an excerpt with the word in bold', async ({ page }) => {
+      await search(page, { q: 'zorblat' });
 
-      const first = (await results(page))[0];
-      expect(first.excerpt).toMatch(/<strong>zoning<\/strong>/i);
+      const hb9901 = (await results(page)).find((r) => r.number === 'HB9901');
+      expect(hb9901.excerpt).toMatch(/<strong>zorblat<\/strong>/i);
     });
 
     test('a summary with only some of the words has those words in bold', async ({ page }) => {
-      // SB697 matches "zoning" in its tags and full text; its summary has only "solar".
-      await search(page, { q: 'zoning solar' });
+      // HB9906 has both words, but its summary has only "snorkum".
+      await search(page, { q: 'frindle snorkum' });
 
-      const sb697 = (await results(page)).find((r) => r.number === 'SB697');
-      expect(sb697.excerpt).toMatch(/<strong>solar<\/strong>/i);
+      const [hb9906] = await results(page);
+      expect(hb9906.number).toBe('HB9906');
+      expect(hb9906.excerpt).toMatch(/<strong>snorkum<\/strong>/i);
     });
 
     test('a result with no summary has an empty excerpt', async ({ page }) => {
-      // HB341 (2026) has no summary.
-      await search(page, { q: 'plastic bag', year: '2026' });
+      // HB9905 has no summary.
+      await search(page, { q: 'zorblat' });
 
-      expect(await results(page)).toEqual([{ number: 'HB341', year: 2026, excerpt: '' }]);
+      const hb9905 = (await results(page)).find((r) => r.number === 'HB9905');
+      expect(hb9905.excerpt).toBe('');
       await expect(page.locator('p.error')).toHaveCount(0);
       await expectNoPhpError(page);
     });
@@ -208,22 +188,17 @@ test.describe('Search', () => {
 
   test.describe('query syntax', () => {
     test('a quoted phrase finds only bills with the words together', async ({ page }) => {
-      await search(page, { q: 'minimum wage', year: '2026' });
-      expect(await totalFound(page)).toBe(9);
-      expect(await numbers(page)).toContain('HB569'); // "prevailing wage", "minimum" elsewhere
+      await search(page, { q: 'vexil plorn' });
+      expect((await numbers(page)).sort()).toEqual(['HB9907', 'HB9908']);
 
-      await search(page, { q: '"minimum wage"', year: '2026' });
-      expect(await totalFound(page)).toBe(6);
-      expect(await numbers(page)).not.toContain('HB569');
+      await search(page, { q: '"vexil plorn"' });
+      expect(await numbers(page)).toEqual(['HB9907']);
     });
 
     test('-word excludes bills with that word', async ({ page }) => {
-      await search(page, { q: 'zoning -solar' });
+      await search(page, { q: 'vexil -plorn' });
 
-      expect(await totalFound(page)).toBe(6);
-      expect((await numbers(page)).sort()).toEqual(
-        ['HB1557', 'HB1601', 'HB2000', 'HB900', 'SB304', 'SB839'].sort()
-      );
+      expect(await numbers(page)).toEqual(['HB9909']);
     });
 
     test('a word under three letters is ignored, not matched', async ({ page }) => {
@@ -232,8 +207,8 @@ test.describe('Search', () => {
       expect(await totalFound(page)).toBe(0);
       await expect(page.locator('p.error')).toHaveCount(0);
 
-      await search(page, { q: 'to zoning' });
-      expect(await totalFound(page)).toBe(10);
+      await search(page, { q: 'to zorblat' });
+      expect(await totalFound(page)).toBe(5);
     });
   });
 
@@ -247,9 +222,9 @@ test.describe('Search', () => {
   });
 
   test.describe('odd input', () => {
-    // Sphinx rejects these as syntax errors today, and search.php shows the error. That's
+    // Sphinx and Manticore reject these as syntax errors, and search.php shows the error. That's
     // recorded here as current behavior, not as what should happen.
-    for (const q of ['"zoning', '!!!', '-zoning']) {
+    for (const q of ['"zorblat', '!!!', '-zorblat']) {
       test(`${q} shows the search engine's error`, async ({ page }) => {
         await search(page, { q });
 
@@ -269,9 +244,9 @@ test.describe('Search', () => {
     });
 
     test('a very long query still returns results', async ({ page }) => {
-      await search(page, { q: 'zoning '.repeat(300).trim() });
+      await search(page, { q: 'zorblat '.repeat(300).trim() });
 
-      expect(await totalFound(page)).toBe(10);
+      expect(await totalFound(page)).toBe(5);
       await expect(page.locator('p.error')).toHaveCount(0);
       await expectNoPhpError(page);
     });

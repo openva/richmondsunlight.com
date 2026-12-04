@@ -1,0 +1,91 @@
+--
+-- Hand-maintained fixtures for search (/search/, deploy/browser-tests/specs/search.spec.js). Each
+-- test searches for invented words that appear in no real bill, so that its results are the same
+-- whatever else the database holds: these fixtures alone (as in CI), or a sample of production's
+-- bills too (as locally).
+--
+-- zorblat      HB 9901 to 9905 (2025): ranking by the fields that match. HB 9901 has it in its
+--              catch line, tags, summary and full text; HB 9902 in its tags, summary and full
+--              text; HB 9903 in its tags and full text; HB 9904 and HB 9905 only in their full
+--              text. HB 9905 has no summary, and so no excerpt.
+-- frindle,     HB 9906 (2025): both words are in the bill, but its summary has only "snorkum",
+-- snorkum      which its excerpt should show in bold.
+-- vexil, plorn HB 9907 to 9909 (2025): HB 9907 has the phrase "vexil plorn", HB 9908 both words
+--              apart, and HB 9909 only "vexil".
+-- glimmerwick  HB 9910 in 2025, HB 9911 in 2024, and HB 9912 in 2026: the year filter.
+-- plonkary     HB 9920 to 9942 (2025), 23 bills: three pages of results.
+--
+-- Sessions: 30 is 2024, 31 is 2025, 32 is 2026. The patron is Kannan Srinivasan (people.id 523).
+--
+
+INSERT IGNORE INTO `bills`
+    (`id`, `number`, `session_id`, `chamber`, `catch_line`, `summary`, `full_text`, `chief_patron_id`,
+     `current_chamber`, `status`, `date_introduced`, `date_created`)
+VALUES
+(995101,'hb9901',31,'house','Zorblat operators; licensing.',
+    'Requires each zorblat operator to be licensed by the Department of Agriculture and Consumer Services.',
+    'Be it enacted by the General Assembly of Virginia: That no person shall operate a zorblat without a license.',
+    523,'house','introduced','2025-01-08','2025-01-08 00:00:00'),
+(995102,'hb9902',31,'house','Kettle inspections; frequency.',
+    'Provides that kettle inspectors may inspect any kettle used to heat a zorblat.',
+    'Be it enacted by the General Assembly of Virginia: That kettles used with a zorblat shall be inspected annually.',
+    523,'house','introduced','2025-01-08','2025-01-08 00:00:00'),
+(995103,'hb9903',31,'house','Lamp posts; localities.',
+    'Allows localities to regulate the height of lamp posts.',
+    'Be it enacted by the General Assembly of Virginia: That no lamp post shall be taller than a zorblat.',
+    523,'house','introduced','2025-01-08','2025-01-08 00:00:00'),
+(995104,'hb9904',31,'house','Fence heights; residential districts.',
+    'Limits the height of fences in residential districts.',
+    'Be it enacted by the General Assembly of Virginia: That fences shall not exceed the height of a zorblat.',
+    523,'house','introduced','2025-01-08','2025-01-08 00:00:00'),
+(995105,'hb9905',31,'house','Garden sheds; setbacks.',
+    NULL,
+    'Be it enacted by the General Assembly of Virginia: That no garden shed shall house a zorblat.',
+    523,'house','introduced','2025-01-08','2025-01-08 00:00:00'),
+(995106,'hb9906',31,'house','Frindle registry; established.',
+    'Establishes a registry of snorkum dealers, to be kept by the Secretary of the Commonwealth.',
+    'Be it enacted by the General Assembly of Virginia: That the frindle registry shall list each snorkum dealer.',
+    523,'house','introduced','2025-01-08','2025-01-08 00:00:00'),
+(995107,'hb9907',31,'house','Vexil plorn; standards.',
+    'Sets standards for vexil plorn sold in the Commonwealth.',
+    'Be it enacted by the General Assembly of Virginia: That vexil plorn shall meet the standards set by the Board.',
+    523,'house','introduced','2025-01-08','2025-01-08 00:00:00'),
+(995108,'hb9908',31,'house','Vexil storage; trade.',
+    'Concerns the storage of vexil and the trade in plorn.',
+    'Be it enacted by the General Assembly of Virginia: That vexil shall be stored apart from any plorn.',
+    523,'house','introduced','2025-01-08','2025-01-08 00:00:00'),
+(995109,'hb9909',31,'house','Vexil permits; fees.',
+    'Requires a permit to sell vexil, and sets its fee.',
+    'Be it enacted by the General Assembly of Virginia: That each seller of vexil shall hold a permit.',
+    523,'house','introduced','2025-01-08','2025-01-08 00:00:00'),
+(995110,'hb9910',31,'house','Glimmerwick study; 2025.',
+    'Directs a study of glimmerwick.',
+    'Be it enacted by the General Assembly of Virginia: That glimmerwick shall be studied.',
+    523,'house','introduced','2025-01-08','2025-01-08 00:00:00'),
+(995111,'hb9911',30,'house','Glimmerwick study; 2024.',
+    'Directs a study of glimmerwick.',
+    'Be it enacted by the General Assembly of Virginia: That glimmerwick shall be studied.',
+    523,'house','introduced','2024-01-10','2024-01-10 00:00:00'),
+(995112,'hb9912',32,'house','Glimmerwick study; 2026.',
+    'Directs a study of glimmerwick.',
+    'Be it enacted by the General Assembly of Virginia: That glimmerwick shall be studied.',
+    523,'house','introduced','2026-01-14','2026-01-14 00:00:00');
+
+-- HB 9920 to 9942: 23 bills about plonkary districts.
+INSERT IGNORE INTO `bills`
+    (`id`, `number`, `session_id`, `chamber`, `catch_line`, `summary`, `full_text`, `chief_patron_id`,
+     `current_chamber`, `status`, `date_introduced`, `date_created`)
+WITH RECURSIVE seq (n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM seq WHERE n < 22)
+SELECT 995120 + n, CONCAT('hb', 9920 + n), 31, 'house',
+    CONCAT('Plonkary district ', n + 1, '; established.'),
+    CONCAT('Establishes plonkary district ', n + 1, '.'),
+    CONCAT('Be it enacted by the General Assembly of Virginia: That plonkary district ', n + 1,
+        ' is established.'),
+    523, 'house', 'introduced', '2025-01-08', '2025-01-08 00:00:00'
+FROM seq;
+
+INSERT IGNORE INTO `tags` (`bill_id`, `tag`, `date_created`)
+VALUES
+(995101,'zorblat','2025-01-08 00:00:00'),
+(995102,'zorblat','2025-01-08 00:00:00'),
+(995103,'zorblat','2025-01-08 00:00:00');
