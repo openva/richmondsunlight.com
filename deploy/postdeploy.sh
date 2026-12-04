@@ -28,8 +28,8 @@ sudo chmod -R g+w "$SITE_PATH"/htdocs/
 # Files populated with secrets at deploy time must not be world-readable (the
 # appspec sets everything to 755)
 sudo chmod 640 "$SITE_PATH"/htdocs/includes/settings.inc.php
-sudo chmod o-rwx "$SITE_PATH"/deploy/sphinx.conf "$SITE_PATH"/deploy/database_export.sh \
-    "$SITE_PATH"/deploy/postfix/sasl_passwd
+sudo chmod o-rwx "$SITE_PATH"/deploy/sphinx.conf "$SITE_PATH"/deploy/manticore.conf \
+    "$SITE_PATH"/deploy/database_export.sh "$SITE_PATH"/deploy/postfix/sasl_passwd
 
 # Make sure the cache directories exist and are world-writeable
 mkdir -p "$SITE_PATH"/htdocs/cache/
@@ -93,27 +93,60 @@ fi
 # If this is for production, then reindex the data and start Memcached
 if [ "$DEPLOYMENT_GROUP_NAME" == "RS-Web-Fleet" ]
 then
-    # Copy over the Sphinx configuration, restart Sphinx
-    sudo cp "$SITE_PATH"/deploy/sphinx.conf /etc/sphinxsearch/sphinx.conf
-    if getent group sphinxsearch > /dev/null; then
-        sudo chown root:sphinxsearch /etc/sphinxsearch/sphinx.conf
-        sudo chmod 640 /etc/sphinxsearch/sphinx.conf
-    fi
-    # Sphinx and the indexer are started through systemd, not directly from this script. Anything
-    # this script starts belongs to codedeploy-agent, as far as systemd is concerned, so when the
-    # OOM killer killed Sphinx or the indexer, systemd stopped codedeploy-agent too, and every
-    # deployment after that failed.
-    sudo systemctl restart sphinxsearch
+    # Set up the search engine: Manticore, if it's installed, or else Sphinx, which it's replacing
+    # (see docs/manticore.md). The two can't be installed together, and switching from one to the
+    # other is done by hand, not by deployment, so this sets up whichever it finds.
+    #
+    # Each engine and its indexer are started through systemd, not directly from this script.
+    # Anything this script starts belongs to codedeploy-agent, as far as systemd is concerned, so
+    # when the OOM killer killed Sphinx or the indexer, systemd stopped codedeploy-agent too, and
+    # every deployment after that failed.
+    if [[ "$(dpkg-query -W -f='${db:Status-Status}' manticore 2>/dev/null)" == "installed" ]]; then
 
-    # Reindex nightly, rather than on every deployment.
-    sudo cp "$SITE_PATH"/deploy/systemd/sphinx-reindex.service "$SITE_PATH"/deploy/systemd/sphinx-reindex.timer \
-        /etc/systemd/system/
-    sudo systemctl daemon-reload
-    sudo systemctl enable --now sphinx-reindex.timer
+        # Copy over the configuration, readable by searchd and the indexer, which run as manticore.
+        sudo cp "$SITE_PATH"/deploy/manticore.conf /etc/manticoresearch/manticore.conf
+        sudo chown root:manticore /etc/manticoresearch/manticore.conf
+        sudo chmod 640 /etc/manticoresearch/manticore.conf
 
-    # But if there's no index at all (a new server), build one now, without waiting for it.
-    if [[ ! -f /var/lib/sphinxsearch/data/bills.sph ]]; then
-        sudo systemctl start --no-block sphinx-reindex.service
+        # Reindex nightly, rather than on every deployment, and not with Sphinx's timer, if it's
+        # still there.
+        sudo cp "$SITE_PATH"/deploy/systemd/manticore-reindex.service \
+            "$SITE_PATH"/deploy/systemd/manticore-reindex.timer /etc/systemd/system/
+        sudo systemctl daemon-reload
+        sudo systemctl disable --now sphinx-reindex.timer 2> /dev/null || true
+        sudo systemctl enable --now manticore-reindex.timer
+        sudo systemctl enable manticore
+
+        # If there's no index at all (a new server), build one now (in about a minute and a half),
+        # and wait for it: searchd serves a new index only once it restarts.
+        if [[ ! -f /var/lib/manticore/bills.sph ]]; then
+            sudo systemctl start manticore-reindex.service
+        fi
+        sudo systemctl restart manticore
+
+    else
+
+        # Copy over the Sphinx configuration, restart Sphinx
+        sudo cp "$SITE_PATH"/deploy/sphinx.conf /etc/sphinxsearch/sphinx.conf
+        if getent group sphinxsearch > /dev/null; then
+            sudo chown root:sphinxsearch /etc/sphinxsearch/sphinx.conf
+            sudo chmod 640 /etc/sphinxsearch/sphinx.conf
+        fi
+        sudo systemctl restart sphinxsearch
+
+        # Reindex nightly, rather than on every deployment, and not with Manticore's timer, if
+        # it's there (after going back to Sphinx).
+        sudo cp "$SITE_PATH"/deploy/systemd/sphinx-reindex.service "$SITE_PATH"/deploy/systemd/sphinx-reindex.timer \
+            /etc/systemd/system/
+        sudo systemctl daemon-reload
+        sudo systemctl disable --now manticore-reindex.timer 2> /dev/null || true
+        sudo systemctl enable --now sphinx-reindex.timer
+
+        # But if there's no index at all (a new server), build one now, without waiting for it.
+        if [[ ! -f /var/lib/sphinxsearch/data/bills.sph ]]; then
+            sudo systemctl start --no-block sphinx-reindex.service
+        fi
+
     fi
 
     if ! systemctl is-active --quiet memcached; then

@@ -1,5 +1,5 @@
 # Rebuilds the Sphinx search index. Run nightly by sphinx-reindex.timer, or by hand with
-# `sudo systemctl start sphinx-reindex`. It takes ~40 minutes. Installed by deploy/postdeploy.sh.
+# `sudo systemctl start sphinx-reindex`. It takes about 70 seconds. Installed by deploy/postdeploy.sh.
 
 [Unit]
 Description=Rebuild the Sphinx search index
