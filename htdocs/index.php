@@ -129,7 +129,7 @@ if (mysqli_num_rows($result) > 0) {
 		<p class="updates-more"><a href="/bills/activity/">More bill activity »</a></p>';
 }
 
-# Legislative Map
+# Legislative Map (which needs a Mapbox token, which development and testing may not have)
 $sql = 'SELECT
 			bills.number,
 			bills.catch_line,
@@ -142,7 +142,7 @@ $sql = 'SELECT
 		WHERE
 			bills.session_id=' . SESSION_ID;
 $result = mysqli_query($GLOBALS['db'], $sql);
-if (mysqli_num_rows($result) > 0) {
+if (MAPBOX_TOKEN !== '' && mysqli_num_rows($result) > 0) {
     $places = [];
     while ($place = mysqli_fetch_array($result, MYSQLI_ASSOC)) {
         $place_json = [];

@@ -148,7 +148,7 @@ else {
     # List all of the bills in this portfolio.
     $sql = 'SELECT bills.id, bills.number, bills.session_id, bills.chamber,
 			bills.catch_line, bills.summary, bills.status, bills.outcome, sessions.year,
-			representatives.name_formatted AS patron, representatives.shortname AS patron_shortname,
+			terms.name_formatted AS patron, people.shortname AS patron_shortname,
 				(SELECT COUNT(*)
 				FROM comments
 				WHERE status = "published" AND bill_id = bills.id) AS comments,
@@ -156,8 +156,9 @@ else {
 			FROM bills
 			LEFT JOIN sessions
 				ON bills.session_id = sessions.id
-			LEFT JOIN representatives
-				ON bills.chief_patron_id = representatives.id
+			LEFT JOIN people
+				ON people.id = bills.chief_patron_id'
+			. Legislator::termJoin('bills.chief_patron_id', 'bills.date_introduced', 'bills.chamber') . '
 			LEFT JOIN dashboard_bills
 				ON dashboard_bills.bill_id = bills.id
 			WHERE dashboard_bills.portfolio_id = ? AND dashboard_bills.excluded = "n"

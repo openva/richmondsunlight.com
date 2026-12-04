@@ -148,6 +148,47 @@ a img {
 
 
 /* TAGS */
+/* The box for adding tags to a bill, and the suggestions beneath it (see js/tag-suggest.js). */
+.tag-input {
+	position: relative;
+}
+	.tag-input input {
+		width: 80%;
+		box-sizing: border-box;
+	}
+	.tag-input .tag-suggestions {
+		position: absolute;
+		top: 100%;
+		left: 0;
+		z-index: 1000;
+		box-sizing: border-box;
+		width: 80%;
+		max-height: 15em;
+		overflow-y: auto;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: 11px;
+		text-align: left;
+		background-color: #fff;
+		border: 1px solid #aaa;
+		box-shadow: 0 3px 6px rgba(0, 0, 0, .2);
+	}
+		.tag-input .tag-suggestions[hidden] {
+			display: none;
+		}
+		/* (With #sidebar, to outweigh the phone layout's padding of "#sidebar ul > li".) */
+		#sidebar .tag-input .tag-suggestions li,
+		.tag-input .tag-suggestions li {
+			margin: 0;
+			padding: .3em .5em;
+			cursor: pointer;
+		}
+			.tag-input .tag-suggestions li:hover,
+			.tag-input .tag-suggestions li.active {
+				background-color: #dccbaf;
+			}
+
 ul.tags {
 	margin: 0 0 1em 1em;
 	padding : 0;
@@ -185,13 +226,70 @@ div.poll-number {
 
 /*	INFO BALLOONS */
 
-.qtip {
-	background-color: #dccbaf;
+/* Tooltips (see tooltip() in js/functions.js). "light" is for mentions of bills, legislators,
+   laws, and terms; "dark" is for help. */
+.tooltip {
+	position: absolute;
+	z-index: 15000;
+	display: none;
+	box-sizing: border-box;
 	text-align: left;
+	direction: ltr;
+	word-wrap: break-word;
+	border: 1px solid;
 }
-	.qtip .ui-tooltip-content {
-		padding: .5em;
-		font-size: .9em;
+	.tooltip.tooltip-open {
+		display: block;
+	}
+	/* The arrow, pointing at the element: a square turned 45°, half of it showing. */
+	.tooltip::before {
+		content: "";
+		position: absolute;
+		left: var(--arrow-left, 50%);
+		bottom: -7px;
+		width: 12px;
+		height: 12px;
+		margin-left: -6px;
+		background: inherit;
+		border: inherit;
+		border-width: 0 1px 1px 0;
+		transform: rotate(45deg);
+	}
+	.tooltip.tooltip-below::before {
+		top: -7px;
+		bottom: auto;
+		border-width: 1px 0 0 1px;
+	}
+	.tooltip-light {
+		width: 300px;
+		max-width: calc(100vw - 10px);
+		font-size: 14px;
+		line-height: 20px;
+		color: #333;
+		background-color: #fff;
+		border-color: #ccc;
+		border-radius: 6px;
+		box-shadow: 0 5px 10px rgba(0, 0, 0, .2);
+	}
+		.tooltip-light .tooltip-content {
+			padding: 9px 14px;
+		}
+	.tooltip-dark {
+		max-width: 280px;
+		font-size: 10.5px;
+		line-height: 12px;
+		color: #f3f3f3;
+		background-color: #505050;
+		border-color: #303030;
+		box-shadow: 1px 1px 3px 1px rgba(0, 0, 0, .15);
+	}
+		.tooltip-dark .tooltip-content {
+			padding: 5px 9px;
+		}
+	@media print {
+		.tooltip {
+			display: none !important;
+		}
 	}
 
 .balloon {
@@ -376,9 +474,6 @@ div#public-portfolio .bill {
 	height: auto;
 	background-color: transparent;
 }
-	.tabs > ul.ui-widget.ui-widget-content {
-		border: 0;
-	}
 	.tabs > ul li {
 		float: left;
 		margin: 0 5px -1px 0;
@@ -389,7 +484,7 @@ div#public-portfolio .bill {
 		background-color: #f8f8f8;
 		border-radius: 4px 4px 0 0;
 	}
-		.tabs > ul li.ui-state-active {
+		.tabs > ul li.tabs-tab-active {
 			background-color: #f4eee5;
 			border-bottom: 1px solid #f4eee5;
 		}
@@ -402,7 +497,7 @@ div#public-portfolio .bill {
 			text-decoration: none;
 			border: 0;
 		}
-		.ui-tabs .ui-tabs-nav li a {
+		.tabs-ready .tabs-nav li a {
 			padding: .33em .5em !important;
 		}
 			.tabs > ul li a:hover {
@@ -710,6 +805,39 @@ body#body-bills div#options ul {
 	text-overflow: wrap;
 	padding: 1em;
 }
+
+/* A slide-out tab (see slideOutTab() in js/functions.js): fixed at the right edge of the window,
+   off it but for its handle, which is turned on its side, to the panel's left. */
+.slide-out {
+	position: fixed;
+	top: 200px;
+	right: 0;
+	box-sizing: border-box;
+	transform: translateX(100%);
+	border-right: none;
+}
+	.slide-out.slide-out-ready {
+		transition: transform .5s ease 0s;
+	}
+	.slide-out.slide-out-open {
+		transform: translateX(0%);
+	}
+	.slide-out .slide-out-handle {
+		position: absolute;
+		top: -1px;
+		left: 0;
+		display: block;
+		box-sizing: border-box;
+		padding: .4em;
+		cursor: pointer;
+		transform-origin: 0% 0%;
+		transform: rotate(-90deg) translate(-100%, -100%);
+	}
+	@media print {
+		.slide-out {
+			display: none !important;
+		}
+	}
 
 /*
  * The Photosynthesis bill portfolio sidebar tab
@@ -1448,12 +1576,13 @@ ul.place-map-popup li {
 			width: 100%;
 		}
 
-	/* A bill's tags. (jQuery Tags Input sets the size inline, hence !important.) */
-	#tags_tagsinput {
-		width: 100% !important;
-		height: auto !important;
+	/* A bill's tags. */
+	.tag-input input,
+	.tag-input .tag-suggestions {
+		width: 100%;
+	}
+	.tag-input input {
 		min-height: 44px;
-		box-sizing: border-box;
 	}
 
 	/* Your Legislators' address form. */
@@ -1936,3 +2065,71 @@ div#content ul.day-coming-up {
 			background-color: #790806;
 			color: #fff;
 		}
+
+/* Tabs, as made by makeTabs() (js/functions.js). These were the styles of jQuery UI's theme,
+   which was loaded after this file, so they're here at the end, and their selectors are as
+   specific as the theme's were, so that they win and lose against the rules above as they did. */
+.tabs-ready {
+	font-family: Verdana, Arial, sans-serif;
+	font-size: 1em;
+	color: #333;
+	border-radius: 5px;
+}
+	.tabs-ready input,
+	.tabs-ready select,
+	.tabs-ready textarea,
+	.tabs-ready button {
+		font-family: Verdana, Arial, sans-serif;
+		font-size: 1em;
+	}
+	.tabs-ready a {
+		color: #333;
+	}
+.tabs-nav {
+	border: 1px solid #dccbaf;
+	background: #dccbaf;
+	color: #333;
+	font-weight: bold;
+	border-radius: 5px;
+}
+	.tabs-nav a {
+		color: #333;
+	}
+	.tabs-nav .tabs-tab {
+		border: 1px solid #d3d3d3;
+		background: #e6e6e6;
+		font-weight: normal;
+		color: #555;
+	}
+	.tabs-tab {
+		border-top-left-radius: 5px;
+		border-top-right-radius: 5px;
+	}
+		.tabs-tab a,
+		.tabs-tab a:link,
+		.tabs-tab a:visited {
+			color: #555;
+			text-decoration: none;
+		}
+	.tabs-nav .tabs-tab-active {
+		border: 1px solid #aaa;
+		background: #fff;
+		font-weight: normal;
+		color: #212121;
+	}
+		.tabs-tab-active a,
+		.tabs-tab-active a:link,
+		.tabs-tab-active a:visited {
+			color: #212121;
+			text-decoration: none;
+		}
+.tabs-panel {
+	border: 1px solid #f4eee5;
+	background: #fff;
+	color: #333;
+	border-bottom-left-radius: 5px;
+	border-bottom-right-radius: 5px;
+}
+	.tabs-panel a {
+		color: #333;
+	}

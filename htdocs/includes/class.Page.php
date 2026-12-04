@@ -152,7 +152,7 @@ class Page
             $page = str_replace('%page_sidebar%', $this->page_sidebar, $page);
         }
         $page = str_replace('%html_head%', (string) $this->html_head, $page);
-        $page = str_replace('%css_version%', self::css_version(), $page);
+        $page = str_replace('%asset_version%', self::asset_version(), $page);
         $page = str_replace('%account%', $account, $page);
         if (isset($this->body_tag)) {
             $page = str_replace('%body_tag%', $this->body_tag, $page);
@@ -232,15 +232,20 @@ class Page
     }
 
     /**
-     * A version for the site's stylesheets' URLs, which changes whenever one of them changes.
-     * Browsers cache CSS for a month (see .htaccess), so this makes them fetch it again after a
-     * deploy changes it. It's a hash of when they changed, rather than the time itself, because
-     * the security scan flags timestamps in pages.
+     * A version for the URLs of the site's stylesheets and its own scripts (those in js/, not
+     * js/vendor/), which changes whenever one of them changes. Browsers cache them (see
+     * .htaccess), so this makes them fetch them again after a deploy changes them. It's a hash of
+     * when they changed, rather than the time itself, because the security scan flags timestamps
+     * in pages.
      */
-    private static function css_version(): string
+    public static function asset_version(): string
     {
-        $css = dirname(__DIR__) . '/css';
-        $files = array_merge(glob($css . '/*.css') ?: [], glob($css . '/new/*.css') ?: []);
+        $root = dirname(__DIR__);
+        $files = array_merge(
+            glob($root . '/css/*.css') ?: [],
+            glob($root . '/css/new/*.css') ?: [],
+            glob($root . '/js/*.js') ?: []
+        );
         return substr(md5(implode(',', array_map('filemtime', $files))), 0, 8);
     }
 }

@@ -48,22 +48,23 @@ $site_section = '';
 
 # Select information about this bill.
 $sql = 'SELECT bills.id, bills.number, bills.session_id, bills.chamber, bills.catch_line,
-		bills.chief_patron_id, bills.summary, bills.notes, representatives.name AS patron,
+		bills.chief_patron_id, bills.summary, bills.notes, people.name AS patron,
 		districts.number AS patron_district, sessions.year, bills_status.status AS status_line,
 		bills_status.translation AS status_line_translation,
 		DATE_FORMAT("%m/%d/%Y", bills_status.date) AS status_line_date,
-		representatives.party AS patron_party, representatives.chamber AS patron_chamber,
-		representatives.shortname AS patron_shortname, committees.name AS committee_name,
+		terms.party AS patron_party, terms.chamber AS patron_chamber,
+		people.shortname AS patron_shortname, committees.name AS committee_name,
 		committees.shortname AS committee_shortname
 		FROM bills
 		LEFT JOIN votes
 			ON bills.id=votes.bill_id
 		LEFT JOIN sessions
 			ON sessions.id=bills.session_id
-		LEFT JOIN representatives
-			ON representatives.id=bills.chief_patron_id
+		LEFT JOIN people
+			ON people.id = bills.chief_patron_id'
+			. Legislator::termJoin('bills.chief_patron_id', 'bills.date_introduced', 'bills.chamber') . '
 		LEFT JOIN districts
-			ON representatives.district_id=districts.id
+			ON terms.district_id=districts.id
 		LEFT JOIN bills_status
 			ON bills_status.lis_vote_id=votes.lis_id
 		LEFT JOIN committees

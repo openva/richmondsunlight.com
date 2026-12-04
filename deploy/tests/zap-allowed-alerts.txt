@@ -28,3 +28,8 @@
 # The Docker site that's scanned has no HTTPS, unlike the real site, which only serves HTTPS.
 # (Only the full scan reports this.)
 10106       HTTP Only Site
+
+# The maps' district boundaries are lists of coordinates, and ZAP takes some of their digits (the
+# 2105265665 in 37.2105265665) for Unix timestamps. Nothing on the site discloses a timestamp
+# that matters.
+10096       Timestamp Disclosure - Unix

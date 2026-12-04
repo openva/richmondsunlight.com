@@ -71,7 +71,7 @@ composer install
 Install JavaScript dependencies:
 ```bash
 cd htdocs/js/vendor
-yarn install && yarn build
+npm run build
 ```
 
 ### Code Quality
@@ -330,8 +330,7 @@ composer install
 JavaScript:
 ```bash
 cd htdocs/js/vendor
-yarn upgrade
-yarn build
+npm run build
 ```
 
 ### Working with the API

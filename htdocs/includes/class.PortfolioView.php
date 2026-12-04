@@ -300,7 +300,7 @@ class PortfolioView
 					<td><a href="/bill/' . SESSION_YEAR . '/' . $bill['number'] . '/">' . $number . '</a></td>
 					<td>' . $bill['catch_line'] . '</td>
 					<td>' . $bill['last_action'] . '</td>
-					<td sorttable_customkey="' . $timestamp . '">' . $bill['last_date'] . '</td>
+					<td data-sort-value="' . $timestamp . '">' . $bill['last_date'] . '</td>
 					<td class="options">' . $button . '
 					</td>
 				</tr>

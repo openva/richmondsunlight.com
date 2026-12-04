@@ -288,9 +288,8 @@ class Bill2
                 LEFT JOIN sessions
                     ON sessions.id=bills.session_id
                 LEFT JOIN people
-                    ON people.id=bills.chief_patron_id
-                LEFT JOIN terms
-                    ON terms.person_id=people.id
+                    ON people.id=bills.chief_patron_id'
+                . Legislator::termJoin('bills.chief_patron_id', 'bills.date_introduced', 'bills.chamber') . '
                 LEFT JOIN districts
                     ON terms.district_id=districts.id
                 LEFT JOIN committees
@@ -310,7 +309,7 @@ class Bill2
      */
     private function enrichBillData(array &$bill): void
     {
-        $bill['word_count'] = str_word_count($bill['full_text']);
+        $bill['word_count'] = str_word_count($bill['full_text'] ?? '');
         $bill['patron_suffix'] = '(' . $bill['patron_party'] . '-' . $bill['patron_place'] . ')';
 
         if ($bill['patron_chamber'] == 'house') {
@@ -339,16 +338,19 @@ class Bill2
         }
 
         $sql = 'SELECT
-                    representatives.shortname,
-                    representatives.name_formatted,
-                    representatives.partisanship
+                    people.shortname,
+                    terms.name_formatted,
+                    terms.partisanship
                 FROM bills_copatrons
-                LEFT JOIN representatives
-                    ON bills_copatrons.legislator_id=representatives.id
+                LEFT JOIN bills
+                    ON bills_copatrons.bill_id=bills.id
+                LEFT JOIN people
+                    ON bills_copatrons.legislator_id=people.id'
+                . Legislator::termJoin('bills_copatrons.legislator_id', 'bills.date_introduced') . '
                 WHERE bills_copatrons.bill_id = :bill_id
                 ORDER BY
-                    representatives.chamber ASC,
-                    representatives.name ASC';
+                    terms.chamber ASC,
+                    people.name COLLATE utf16_unicode_ci ASC';
         $stmt = $this->getDb()->prepare($sql);
         $stmt->execute(['bill_id' => $bill['id']]);
 
@@ -470,12 +472,12 @@ class Bill2
                     bills.chamber,
                     bills.catch_line,
                     bills.status,
-                    representatives.name AS patron,
+                    people.name AS patron,
                     sessions.year,
                     bills.date_introduced
                 FROM bills
-                LEFT JOIN representatives
-                    ON bills.chief_patron_id = representatives.id
+                LEFT JOIN people
+                    ON bills.chief_patron_id = people.id
                 LEFT JOIN sessions
                     ON bills.session_id = sessions.id
                 WHERE

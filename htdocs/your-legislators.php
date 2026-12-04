@@ -65,12 +65,16 @@ if ($has_address || $has_coordinates) {
             if (empty($district_ids)) {
                 $page_body .= '<p>Your legislators could not be identified.</p>';
             } else {
-                $sql = 'SELECT representatives.shortname, representatives.name_formatted AS name,
-					districts.number, districts.id AS district_id, representatives.chamber
-					FROM representatives
+                $sql = 'SELECT people.shortname, terms.name_formatted AS name,
+					districts.number, districts.id AS district_id, terms.chamber
+					FROM terms
+					INNER JOIN people
+						ON terms.person_id=people.id
 					LEFT JOIN districts
-						ON representatives.district_id=districts.id
-					WHERE representatives.district_id IN (' . implode(',', $district_ids) . ')';
+						ON terms.district_id=districts.id
+					WHERE terms.district_id IN (' . implode(',', $district_ids) . ')
+						AND terms.date_started <= CURDATE()
+						AND (terms.date_ended IS NULL OR terms.date_ended >= CURDATE())';
                 $result = mysqli_query($GLOBALS['db'], $sql);
                 if (mysqli_num_rows($result) == 0) {
                     $page_body .= '<p>Your legislators could not be identified.</p>';

@@ -116,7 +116,7 @@ if (!empty($legislator['email'])) {
  * Display a map of the district boundaries.
  */
 
-if ($legislator['district_boundaries'] != false) {
+if (MAPBOX_TOKEN !== '' && $legislator['district_boundaries'] != false) {
     /*
      * Pull out the relevant bit from the GeoJSON
      */

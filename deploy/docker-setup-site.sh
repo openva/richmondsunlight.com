@@ -49,7 +49,7 @@ export NVM_DIR="$HOME/.nvm"
 nvm install 20
 
 # Install Node dependencies
-(cd htdocs/js/vendor && yarn build)
+(cd htdocs/js/vendor && npm run build)
 
 # Move over the settings file.
 cp deploy/settings-docker.inc.php htdocs/includes/settings.inc.php

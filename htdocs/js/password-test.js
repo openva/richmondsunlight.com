@@ -1,3 +1,5 @@
+/* The password strength meter, on the registration and account pages. It uses zxcvbn-ts, with
+   its common and English dictionaries (loaded by those pages). */
 $(document).ready(function() {
 
     var strength = {
@@ -8,6 +10,12 @@ $(document).ready(function() {
             4: "Strong ☻"
     }
 
+    var zxcvbn = new zxcvbnts.core.ZxcvbnFactory({
+        translations: zxcvbnts["language-en"].translations,
+        graphs: zxcvbnts["language-common"].adjacencyGraphs,
+        dictionary: Object.assign({}, zxcvbnts["language-common"].dictionary, zxcvbnts["language-en"].dictionary)
+    });
+
     var password = document.getElementById("password");
     var meter = document.getElementById("password-strength-meter");
     var text = document.getElementById("password-strength-text");
@@ -15,14 +23,17 @@ $(document).ready(function() {
     password.addEventListener("input", function()
     {
         var val = password.value;
-        var result = zxcvbn(val);
+        var result = zxcvbn.check(val);
 
         // Update the password strength meter
         meter.value = result.score;
 
         // Update the text indicator
         if(val !== "") {
-            text.innerHTML = "Strength: " + "<strong>" + strength[result.score] + "</strong>" + "<span class='feedback'>" + result.feedback.warning + " " + result.feedback.suggestions + "</span";
+            var feedback = [result.feedback.warning].concat(result.feedback.suggestions)
+                .filter(function(s) { return s; }).join(" ");
+            text.innerHTML = "Strength: <strong>" + strength[result.score] + "</strong>";
+            $("<span class='feedback'></span>").text(feedback).appendTo(text);
         }
         else {
             text.innerHTML = "";

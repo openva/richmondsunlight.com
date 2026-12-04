@@ -16,27 +16,14 @@ if [ "$SITE_SET_UP" -eq "0" ]; then
         echo "/var/swap.1   swap    swap    defaults        0   0" | sudo tee -a /etc/fstab
     fi
 
-    # Add the Certbot repo
-    dpkg -s certbot
-    if [ $? -eq 1 ]; then
-        sudo add-apt-repository -y ppa:certbot/certbot
-    fi
-
-    # Add the Yarn repo
-    dpkg -s yarn
-    if [ $? -eq 1 ]; then
-        curl -sS https://dl.yarnpkg.com/debian/pubkey.gpg | gpg --dearmor -o /usr/share/keyrings/yarnkey.gpg
-        echo "deb [signed-by=/usr/share/keyrings/yarnkey.gpg] https://dl.yarnpkg.com/debian/ stable main" | tee /etc/apt/sources.list.d/yarn.list
-    fi
-
     # Install all packages.
     sudo apt update
     sudo DEBIAN_FRONTEND=noninteractive apt -y upgrade
     sudo DEBIAN_FRONTEND=noninteractive apt install -y apache2 curl geoip-database git gzip \
     unzip openssl mysql-client memcached \
     php php-mysql php-curl php-mbstring php-xml php-memcached php-gd \
-    python python-pip s3cmd sphinxsearch wget awscli certbot \
-    python3-certbot-apache yarn imagemagick
+    sphinxsearch wget certbot \
+    python3-certbot-apache imagemagick
 
     # Install Codedeploy
     # OK well this doesn't make any sense, because Codedeploy has to be installed before this

@@ -410,12 +410,6 @@ ul.tabs li {
 			background-color: #f4eee5;
 		}
 
-/* Strip default jQuery UI border around tabbed panels */
-.tabs.ui-tabs.ui-widget.ui-widget-content {
-	border: 0;
-	background: transparent;
-}
-
 /* A legislator's biographical section */
 div.tabs > div {
 	background-color: #f4eee5;
@@ -613,7 +607,7 @@ a.balloon div {
 		}
 
 	/* Room to tap the links in lists. */
-	#content ul:not(.ui-tabs-nav) > li,
+	#content ul:not(.tabs-nav) > li,
 	#content ol > li,
 	#sidebar ul > li {
 		padding: .3em 0;

@@ -68,21 +68,21 @@ services:
     networks:
       - rs_network
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-ppassword"]
+      test: ["CMD", "mariadb-admin", "ping", "-h", "localhost", "-u", "root", "-ppassword"]
       start_period: 30s
       interval: 15s
       timeout: 5s
       retries: 3
 
-  # Security testing service. In the "tools" profile, so that it's started only by docker-tests.sh
-  # (with "docker compose run"), for the scan, rather than with everything else.
+  # Security testing service: ZAP's own image, pinned (update the version and digest together). In
+  # the "tools" profile, so that it's started only by docker-tests.sh (with "docker compose run"),
+  # for the scan, rather than with everything else. It runs as root, rather than as the image's zap
+  # user, so that it can write its reports into zap-reports/, which in CI is owned by the runner's
+  # user.
   owasp_zap:
     profiles: [tools]
-    build:
-      context: deploy/
-      dockerfile: ZAP.Dockerfile
-    ports:
-      - "5002:8080"
+    image: zaproxy/zap-stable:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+    user: root
     container_name: rs_zap
     networks:
       - rs_network
@@ -115,7 +115,7 @@ services:
   # Headless browser for interaction tests. Also in the "tools" profile, for docker-tests.sh.
   playwright:
     profiles: [tools]
-    image: mcr.microsoft.com/playwright:v1.57.0-jammy
+    image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
     working_dir: /workspace
     volumes:
       - type: bind

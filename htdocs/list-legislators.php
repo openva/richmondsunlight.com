@@ -155,7 +155,10 @@ $districts = array(
         'features' => array()
     )
 );
-if (mysqli_num_rows($result) > 0) {
+// The map needs a Mapbox token, which development and testing may not have.
+if (MAPBOX_TOKEN === '') {
+    $page_body .= '<p>The map of districts isn’t available.</p>';
+} elseif (mysqli_num_rows($result) > 0) {
     while ($row = mysqli_fetch_assoc($result)) {
         if (empty($row['boundaries']) || !isset($districts[$row['chamber']])) {
             continue;
@@ -283,14 +286,12 @@ if (mysqli_num_rows($result) > 0) {
                 }
             });
 
-            $("#tab_group_one").tabs({
-                activate: function(event, ui) {
-                    if (ui.newPanel.attr("id") === "districts" && map) {
-                        map.resize();
-                        fitToData();
-                    }
+            $("#tab_group_one").on("tabchange", function(event, ui) {
+                if (ui.newPanel.attr("id") === "districts" && map) {
+                    map.resize();
+                    fitToData();
                 }
-                });
+            });
                 var clickHandler = function(e) {
                     if (!e.features || !e.features.length) {
                         return;

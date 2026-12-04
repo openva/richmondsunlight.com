@@ -30,18 +30,19 @@ $bill = mysqli_real_escape_string($GLOBALS['db'], $_REQUEST['bill']);
 # RETRIEVE THE BILL INFO FROM THE DATABASE
 $sql = 'SELECT bills.id, bills.number, bills.session_id, bills.chamber,
 		bills.catch_line, bills.chief_patron_id, bills.summary,
-		bills.full_text, bills.notes, representatives.name AS patron,
+		bills.full_text, bills.notes, people.name AS patron,
 		districts.number AS patron_district, sessions.year,
-		representatives.party AS patron_party,
-		representatives.chamber AS patron_chamber,
-		representatives.shortname AS patron_shortname
+		terms.party AS patron_party,
+		terms.chamber AS patron_chamber,
+		people.shortname AS patron_shortname
 		FROM bills
 		LEFT JOIN sessions
 		ON sessions.id=bills.session_id
-		LEFT JOIN representatives
-		ON representatives.id=bills.chief_patron_id
+		LEFT JOIN people
+		ON people.id = bills.chief_patron_id'
+			. Legislator::termJoin('bills.chief_patron_id', 'bills.date_introduced', 'bills.chamber') . '
 		LEFT JOIN districts
-		ON representatives.district_id=districts.id
+		ON terms.district_id=districts.id
 		WHERE bills.number="' . $bill . '" AND sessions.year=' . $year;
 $result = mysqli_query($GLOBALS['db'], $sql);
 if (mysqli_num_rows($result) > 0) {
