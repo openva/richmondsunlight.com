@@ -438,14 +438,17 @@ function explain_status($status)
     return $descriptions[$status] ?? $status;
 }
 
-# A simple wrapper for CURL.
+# A simple wrapper for CURL. It gives up after $timeout seconds: much of what it fetches is the
+# API, on the same server, from a page that holds an Apache worker while it waits, so a slow API
+# shouldn't keep the page waiting long.
 function get_content($url, $timeout = 10)
 {
     $ch = curl_init();
 
     curl_setopt($ch, CURLOPT_URL, $url);
     curl_setopt($ch, CURLOPT_HEADER, 0);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, min(5, $timeout));
+    curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
     curl_setopt($ch, CURLOPT_MAXREDIRS, 10);
     curl_setopt($ch, CURLOPT_AUTOREFERER, true);
     curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
