@@ -36,8 +36,13 @@ $date = (string) ($_GET['date'] ?? '');
 
 if ($date === 'latest' || $date === 'next') {
     $day = Day::from_api($date);
+    // Without /1.1/day/next.json (as before rs-api has it), the most recent day says what's coming
+    // up next, if anything is, and is the place to go if nothing is.
     if ($day === null && $date === 'next') {
         $day = Day::from_api('latest');
+        if (!empty($day['coming_up']['date'])) {
+            $day = ['date' => $day['coming_up']['date']];
+        }
     }
     if ($day !== null) {
         header('Location: ' . Day::page_path($day['date']), true, 302);

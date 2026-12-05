@@ -83,9 +83,10 @@ if (count($past_days) > 0) {
  */
 $describe = function (array $day) use ($is_upcoming): string {
     if ($is_upcoming($day)) {
-        return $day['meetings'] > 0
-            ? $day['meetings'] . ($day['meetings'] === 1 ? ' meeting scheduled' : ' meetings scheduled')
-            : 'Scheduled';
+        if ($day['meetings'] === 0) {
+            return 'Scheduled';
+        }
+        return $day['meetings'] . ($day['meetings'] === 1 ? ' meeting scheduled' : ' meetings scheduled');
     }
     $parts = [];
     if (count($day['floor']) === 2) {

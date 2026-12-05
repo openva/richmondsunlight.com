@@ -1302,15 +1302,32 @@ class Day
             $summary[] = 'The ' . reset($floor_chambers) . ' is scheduled to meet in a floor session.';
         }
         if (count($committee_meetings) > 0) {
-            $summary[] = (count($committee_meetings) === 1
-                ? 'One committee or subcommittee is scheduled to meet'
-                : count($committee_meetings) . ' committees and subcommittees are scheduled to meet')
-                . (count($bills) > 0 ? ', with ' . (count($bills) === 1 ? 'one bill' : count($bills) . ' bills') . ' on the docket.' : '.');
+            $summary[] = self::scheduled_meetings_sentence(count($committee_meetings), count($bills));
         } elseif (count($day['meetings']) > 0) {
             $summary[] = count($day['meetings']) === 1 ? 'One meeting is scheduled.' : count($day['meetings']) . ' meetings are scheduled.';
         }
 
         return $summary;
+    }
+
+    /**
+     * How many committees and subcommittees are scheduled to meet, and how many bills are on their
+     * dockets, as a sentence.
+     *
+     * @param int $meetings
+     * @param int $bills
+     * @return string
+     */
+    private static function scheduled_meetings_sentence(int $meetings, int $bills): string
+    {
+        $sentence = $meetings === 1
+            ? 'One committee or subcommittee is scheduled to meet'
+            : $meetings . ' committees and subcommittees are scheduled to meet';
+        if ($bills === 0) {
+            return $sentence . '.';
+        }
+
+        return $sentence . ', with ' . ($bills === 1 ? 'one bill' : $bills . ' bills') . ' on the docket.';
     }
 
     /**
