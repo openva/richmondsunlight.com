@@ -262,7 +262,6 @@ if (isset($_POST['submit'])) {
         # The account's fields. (create_user() leaves out the empty ones.)
         $new_user = [
             'dashboard' => 'y',
-            'type' => 'free',
             'name' => $form_data['name'],
             'email' => $form_data['email'],
             'password' => $form_data['password'],

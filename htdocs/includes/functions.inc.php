@@ -156,7 +156,7 @@ function seconds_to_time($seconds, $lpad = false)
 # Create a new user, and start their session (their session ID is their account's cookie_hash).
 # $options are the account's fields, by name; a field it can't have is left out, and so is an empty
 # one. With 'dashboard' => 'y' (register.php), they also get a Photosynthesis record, which holds
-# 'organization', 'type' and 'expires'. We wrap the function in function_exists() because WordPress
+# 'organization'. We wrap the function in function_exists() because WordPress
 # 2.6 turns out to use exactly the same function name, thus preventing the Richmond Sunlight blog
 # from working. So here's the solution. We don't need create_user() on the blog, anyway.
 if (!function_exists('create_user')) {
@@ -166,7 +166,7 @@ if (!function_exists('create_user')) {
             'name', 'email', 'password', 'private_hash', 'url', 'zip', 'mailing_list', 'latitude',
             'longitude',
         ];
-        $dashboard_fields = ['organization', 'type', 'expires'];
+        $dashboard_fields = ['organization'];
 
         # Store a hash of the password, never the password. (A blank one is no password at all.)
         if (isset($options['password'])) {
@@ -240,7 +240,7 @@ function get_user()
 			users.zip, users.city, users.state, users.house_district_id, users.senate_district_id,
 			users.latitude, users.longitude, users.trusted, users.ip, users.date_modified,
 			users.date_created, users.private_hash, dashboard_user_data.organization,
-			dashboard_user_data.type, dashboard_user_data.last_access
+			dashboard_user_data.last_access
 			FROM users
 			LEFT JOIN dashboard_user_data
 				ON users.id=dashboard_user_data.user_id

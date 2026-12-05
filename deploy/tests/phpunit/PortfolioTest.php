@@ -268,7 +268,7 @@ class PortfolioTest extends TestCase
         $this->users[] = $user_id;
         mysqli_execute_query(
             $GLOBALS['db'],
-            'INSERT INTO dashboard_user_data SET user_id = ?, type = "free", email_active = "y", unsub_hash = "depart01", last_access = NOW(), date_created = NOW()',
+            'INSERT INTO dashboard_user_data SET user_id = ?, email_active = "y", unsub_hash = "depart01", last_access = NOW(), date_created = NOW()',
             [$user_id]
         );
         $portfolio = Portfolio::create($user_id, ['name' => 'Bills']);
@@ -305,10 +305,9 @@ class PortfolioTest extends TestCase
         $this->assertSame(0, $this->rows('SELECT COUNT(*) FROM dashboard_user_data WHERE user_id = ?', [$user_id]));
 
         $this->assertNotNull(Portfolio::create($user_id, ['name' => 'Bills']));
-        $result = mysqli_execute_query($GLOBALS['db'], 'SELECT email_active, type, unsub_hash FROM dashboard_user_data WHERE user_id = ?', [$user_id]);
+        $result = mysqli_execute_query($GLOBALS['db'], 'SELECT email_active, unsub_hash FROM dashboard_user_data WHERE user_id = ?', [$user_id]);
         $settings = mysqli_fetch_assoc($result);
         $this->assertSame('y', $settings['email_active']);
-        $this->assertSame('free', $settings['type']);
         $this->assertMatchesRegularExpression('/^[a-z0-9]{8}$/', $settings['unsub_hash']);
 
         // Only once.
@@ -650,6 +649,27 @@ class PortfolioTest extends TestCase
         $this->assertSame('', Portfolio::notes_html(null));
 
         $this->assertSame('&lt;script&gt;alert(&quot;hi&quot;)&lt;/script&gt;', Portfolio::text('<script>alert("hi")</script>'));
+    }
+
+    /**
+     * Names, notes, and tags are kept as typed, in any language (the tables were once latin1, which
+     * kept none of this). Not emoji yet: the connection is utf8mb3 (see Database::connect_mysqli()).
+     */
+    public function testAnyLanguageIsKept(): void
+    {
+        $text = 'Ελλάδα — 日本語, “Ünïcödé” ✓';
+        $portfolio = $this->make(self::USER, ['name' => $text, 'notes' => $text]);
+        $this->assertSame($text, $portfolio['name']);
+        $this->assertSame($text, $portfolio['notes']);
+
+        $record = Portfolio::add_bill($portfolio['hash'], self::USER, 'HB2049');
+        $this->assertNotNull($record);
+        Portfolio::set_notes(self::USER, $record['record_id'], $text);
+        $result = mysqli_execute_query($GLOBALS['db'], 'SELECT notes FROM dashboard_bills WHERE id = ?', [$record['record_id']]);
+        $this->assertSame($text, mysqli_fetch_row($result)[0]);
+
+        $smart = $this->make(self::USER, ['name' => 'Smart'], Portfolio::criteria(['tag' => 'éducation']));
+        $this->assertSame(['éducation'], $smart['criteria']['tags']);
     }
 
     public function testCsrfTokens(): void

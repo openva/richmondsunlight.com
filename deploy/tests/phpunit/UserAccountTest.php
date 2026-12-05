@@ -78,7 +78,7 @@ class UserAccountTest extends TestCase
     {
         $result = mysqli_execute_query(
             $GLOBALS['db'],
-            'SELECT users.*, dashboard_user_data.organization, dashboard_user_data.type
+            'SELECT users.*, dashboard_user_data.organization
                 FROM users LEFT JOIN dashboard_user_data ON dashboard_user_data.user_id = users.id
                 WHERE cookie_hash = ?',
             [$hash]
@@ -114,13 +114,12 @@ class UserAccountTest extends TestCase
      */
     public function testRegistering(): void
     {
-        create_user(['dashboard' => 'y', 'type' => 'free', 'name' => 'Pat Doe', 'email' => 'pat@example.com',
+        create_user(['dashboard' => 'y', 'name' => 'Pat Doe', 'email' => 'pat@example.com',
             'password' => 'correct horse', 'organization' => 'Friends of the James']);
 
         $user = $this->stored($_SESSION['id']);
         $this->assertTrue(Password::verify('correct horse', $user['password']));
         $this->assertSame('Friends of the James', $user['organization']);
-        $this->assertSame('free', $user['type']);
     }
 
     /**

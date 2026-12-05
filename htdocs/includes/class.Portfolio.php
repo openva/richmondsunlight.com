@@ -143,8 +143,7 @@ class Portfolio
             mysqli_execute_query(
                 $GLOBALS['db'],
                 'INSERT IGNORE INTO dashboard_user_data
-                SET user_id = ?, email_active = "y", type = "free", last_access = NOW(), unsub_hash = ?,
-                date_created = NOW()',
+                SET user_id = ?, email_active = "y", last_access = NOW(), unsub_hash = ?, date_created = NOW()',
                 [$user_id, $hash]
             );
         } catch (mysqli_sql_exception $e) {

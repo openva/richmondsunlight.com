@@ -89,7 +89,7 @@ test.describe('Photosynthesis', () => {
     await expect(page.locator('#listing-pwt01').getByRole('cell', { name: 'HB41' })).toBeVisible({ timeout: 15000 });
   });
 
-  test('logged-in paid user can create a new portfolio', async ({ page }) => {
+  test('logged-in user can create a new portfolio', async ({ page }) => {
     await loginTestUser(page);
     await page.goto('/portfolios/');
 
@@ -99,7 +99,7 @@ test.describe('Photosynthesis', () => {
     await createForm.locator('input[type="submit"][value="Create"]').click();
 
     await expect(page).toHaveURL(/\/portfolios\/$/, { timeout: 10000 });
-    // New portfolio appears as an <h1> heading (paid user view)
+    // The new portfolio appears, with its name as a heading.
     await expect(page.locator('h1').filter({ hasText: portfolioName })).toBeVisible({ timeout: 15000 });
   });
 
@@ -156,8 +156,7 @@ test.describe('Photosynthesis', () => {
     await expect(page.locator('h1').filter({ hasText: name })).toHaveCount(0);
   });
 
-  test('a user who never paid can make a second portfolio, and a smart portfolio', async ({ page }) => {
-    // tester@example.com is a "free" user.
+  test('a user with no organization can make a second portfolio, and a smart portfolio', async ({ page }) => {
     await loginAs(page, 'tester@example.com');
     await page.goto('/portfolios/');
     const stamp = Date.now();
