@@ -40,6 +40,7 @@ $html_head = '
 	<link rel="stylesheet" href="/css/photosynthesis.css" type="text/css" />
 	<script src="/js/portfolio-notes.js" defer></script>
 	<script src="/js/portfolio-edit.js" defer></script>';
+	<script src="/js/portfolio-form.js" defer></script>';
 
 # Start displaying the main page, with why the last change failed, if it did (see
 # process-actions.php).
