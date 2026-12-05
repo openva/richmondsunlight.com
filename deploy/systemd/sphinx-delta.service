@@ -1,0 +1,16 @@
+# Rebuilds bills_delta, the Sphinx index of bills changed since the nightly rebuild, so that
+# changes are searchable within minutes (see deploy/sphinx.conf and deploy/search-reindex.sh). Run
+# every five minutes by sphinx-delta.timer, but does nothing outside legislative season and
+# sessions, unless the nightly rebuild has failed, when it rebuilds everything. Installed by
+# deploy/postdeploy.sh, while Sphinx is the search engine.
+
+[Unit]
+Description=Rebuild the Sphinx index of recent changes
+After=sphinxsearch.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rs-search-reindex sphinx delta
+# Give the web server priority over the indexer.
+Nice=10
+IOSchedulingClass=idle
