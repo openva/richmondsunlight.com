@@ -30,7 +30,7 @@ The local database has these accounts, from `deploy/mysql/test-users.sql`. Each 
 
 | Email | What it's for |
 |-------|---------------|
-| `testuser@example.com` | Portfolios. It's a paid account, with a private portfolio, "Test Portfolio," and a public one. Both have HB2049. |
+| `testuser@example.com` | Portfolios. It's an organization's account, with a private portfolio, "Test Portfolio," and a public one. Both have HB2049. |
 | `trusted@example.com` | A trusted user, who can delete bills' tags. |
 | `legislator@example.com` | A legislator's account (linked to legislator 269), with public portfolios that rs-api's tests use. |
 | `tester@example.com` | Logging in. |

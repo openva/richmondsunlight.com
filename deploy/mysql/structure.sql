@@ -490,7 +490,7 @@ CREATE TABLE `dashboard_bills` (
   KEY `user_id` (`user_id`,`bill_id`),
   KEY `portfoilo_id` (`portfolio_id`),
   FULLTEXT KEY `notes` (`notes`)
-) ENGINE=InnoDB AUTO_INCREMENT=53969 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
+) ENGINE=InnoDB AUTO_INCREMENT=53969 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -503,11 +503,11 @@ DROP TABLE IF EXISTS `dashboard_portfolios`;
 CREATE TABLE `dashboard_portfolios` (
   `id` mediumint(8) unsigned NOT NULL AUTO_INCREMENT,
   `user_id` int(5) unsigned NOT NULL,
-  `name` varchar(120) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
-  `hash` char(5) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
-  `notes` text CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL,
-  `notify` enum('daily','none') CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT 'none',
-  `public` enum('y','n') CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT 'n',
+  `name` varchar(120) NOT NULL,
+  `hash` char(5) NOT NULL,
+  `notes` text DEFAULT NULL,
+  `notify` enum('daily','none') NOT NULL DEFAULT 'none',
+  `public` enum('y','n') NOT NULL DEFAULT 'n',
   `watch_list_id` mediumint(8) unsigned DEFAULT NULL,
   `view_count` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `date_created` datetime NOT NULL,
@@ -519,7 +519,7 @@ CREATE TABLE `dashboard_portfolios` (
   KEY `watch_list_id` (`watch_list_id`),
   KEY `public` (`public`),
   FULLTEXT KEY `notes` (`notes`)
-) ENGINE=InnoDB AUTO_INCREMENT=5162 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
+) ENGINE=InnoDB AUTO_INCREMENT=5162 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -531,19 +531,16 @@ DROP TABLE IF EXISTS `dashboard_user_data`;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `dashboard_user_data` (
   `user_id` int(8) unsigned NOT NULL,
-  `organization` varchar(128) CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL,
-  `email_active` enum('y','n') CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT 'y',
-  `type` enum('paid','free') CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT 'free',
+  `organization` varchar(128) DEFAULT NULL,
   `last_access` datetime NOT NULL,
-  `expires` date DEFAULT NULL,
-  `unsub_hash` char(8) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
+  `unsub_hash` char(8) NOT NULL,
   `last_notified` datetime DEFAULT NULL,
   `date_created` datetime NOT NULL,
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`user_id`),
-  KEY `organization_id` (`organization`,`email_active`,`expires`),
+  KEY `organization_id` (`organization`),
   CONSTRAINT `parent_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE NO ACTION
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -562,7 +559,7 @@ CREATE TABLE `dashboard_watch_lists` (
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=34 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
+) ENGINE=InnoDB AUTO_INCREMENT=34 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -575,11 +572,11 @@ DROP TABLE IF EXISTS `dashboard_watch_list_tags`;
 CREATE TABLE `dashboard_watch_list_tags` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `watch_list_id` mediumint(8) unsigned NOT NULL,
-  `tag` varchar(30) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
+  `tag` varchar(30) NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `watch_list_tag` (`watch_list_id`,`tag`),
   CONSTRAINT `watch_list_tags_watch_list` FOREIGN KEY (`watch_list_id`) REFERENCES `dashboard_watch_lists` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --

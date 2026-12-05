@@ -25,7 +25,9 @@ $page_title = 'Portfolios » Edit Portfolio';
 $site_section = 'photosynthesis';
 
 # ADDITIONAL HTML HEADERS
-$html_head = '<link rel="stylesheet" href="/css/photosynthesis.css" />';
+# The form is checked before it's sent (and again when it's saved).
+$html_head = '<link rel="stylesheet" href="/css/photosynthesis.css" />
+<script src="/js/portfolio-form.js" defer></script>';
 
 # INITIALIZE SESSION
 resume_session();

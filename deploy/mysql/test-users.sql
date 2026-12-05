@@ -180,12 +180,12 @@ INSERT INTO dashboard_portfolios (
     NOW()
 );
 
--- Dashboard user data: gives test users access to Photosynthesis
-INSERT INTO dashboard_user_data (user_id, type, organization, email_active, last_access, unsub_hash, date_created)
-VALUES (90001, 'paid', 'Test Organization', 'y', NOW(), 'pwtest01', NOW());
+-- Photosynthesis settings: each user's organization, and their portfolio email's unsubscribe link.
+INSERT INTO dashboard_user_data (user_id, organization, last_access, unsub_hash, date_created)
+VALUES (90001, 'Test Organization', NOW(), 'pwtest01', NOW());
 
-INSERT INTO dashboard_user_data (user_id, type, organization, email_active, last_access, unsub_hash, date_created)
-VALUES (90004, 'free', NULL, 'y', NOW(), 'pwtest04', NOW());
+INSERT INTO dashboard_user_data (user_id, organization, last_access, unsub_hash, date_created)
+VALUES (90004, NULL, NOW(), 'pwtest04', NOW());
 
 -- Pre-load HB2049 (bill ID 77600, 2025 session) into both portfolios for view/public tests
 INSERT INTO dashboard_bills (user_id, bill_id, portfolio_id, date_created)
@@ -231,8 +231,8 @@ INSERT INTO dashboard_portfolios (
     NOW()
 );
 
-INSERT INTO dashboard_user_data (user_id, type, organization, email_active, last_access, unsub_hash, date_created)
-VALUES (90003, 'free', NULL, 'y', NOW(), 'pwtest03', NOW());
+INSERT INTO dashboard_user_data (user_id, organization, last_access, unsub_hash, date_created)
+VALUES (90003, NULL, NOW(), 'pwtest03', NOW());
 
 INSERT INTO dashboard_bills (user_id, bill_id, portfolio_id, date_created)
 SELECT DISTINCT 90003, tags.bill_id, (SELECT id FROM dashboard_portfolios WHERE hash = 'pwts1'), NOW()

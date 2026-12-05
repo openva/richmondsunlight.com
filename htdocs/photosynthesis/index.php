@@ -39,7 +39,8 @@ if (@logged_in() === false || !Portfolio::can_use($user)) {
 $html_head = '
 	<link rel="stylesheet" href="/css/photosynthesis.css" type="text/css" />
 	<script src="/js/portfolio-notes.js" defer></script>
-	<script src="/js/portfolio-edit.js" defer></script>';
+	<script src="/js/portfolio-edit.js" defer></script>
+	<script src="/js/portfolio-form.js" defer></script>';
 
 # Start displaying the main page, with why the last change failed, if it did (see
 # process-actions.php).
@@ -93,6 +94,10 @@ if (count($normal) > 0) {
 			</form>
 		</div>';
 }
+
+# The button for making another portfolio.
+$page_body .= '
+		<p class="create-portfolio">' . PortfolioView::create_link() . '</p>';
 
 # All of the user's portfolios, each with a dialog for editing it.
 $dialogs = '';
@@ -158,30 +163,8 @@ foreach (Portfolio::for_user((int) $user['id']) as $portfolio) {
 }
 $page_body .= $dialogs;
 
-# Making more portfolios, normal and smart.
-$page_body .= '
-	<div id="create-portfolios" class="tabs">
-		<h1>Create a Portfolio</h1>
-		<ul>
-			<li><a href="#create-portfolio">Portfolio</a></li>
-			<li><a href="#create-smart-portfolio">Smart Portfolio</a></li>
-		</ul>
-
-		<div id="create-portfolio">
-			<p>A list of bills that you choose.</p>
-			' . PortfolioView::form([], 'new-') . '
-		</div>
-
-		<div id="create-smart-portfolio">
-			<p>A list that fills itself, with every bill that matches what you choose here, as bills
-			are filed, tagged, and referred.</p>
-			' . PortfolioView::smart_form([], 'new-smart-') . '
-		</div>
-	</div>';
-
-$page_body .= '
-	<p class="preferences"><a href="/portfolios/preferences/">Your name, e-mail address, password,
-	and e-mail updates</a></p>';
+# Making more portfolios, normal and smart, in a dialog (opened by the button at the top).
+$page_body .= PortfolioView::create_dialog();
 
 # The last thing that we do is up the last access date in the session data.
 $_SESSION['last_access'] = time();

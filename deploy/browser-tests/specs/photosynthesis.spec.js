@@ -54,6 +54,12 @@ async function act(page, form) {
   return resp.json();
 }
 
+// Open the dialog for creating a portfolio, on /portfolios/.
+async function openCreate(page) {
+  await page.locator('p.create-portfolio a').click();
+  await expect(page.locator('dialog#create-portfolio')).toBeVisible();
+}
+
 // The hash of the newest of the logged-in user's portfolios with this name.
 async function hashOf(page, name) {
   await page.goto('/portfolios/');
@@ -89,17 +95,18 @@ test.describe('Photosynthesis', () => {
     await expect(page.locator('#listing-pwt01').getByRole('cell', { name: 'HB41' })).toBeVisible({ timeout: 15000 });
   });
 
-  test('logged-in paid user can create a new portfolio', async ({ page }) => {
+  test('logged-in user can create a new portfolio', async ({ page }) => {
     await loginTestUser(page);
     await page.goto('/portfolios/');
+    await openCreate(page);
 
     const portfolioName = `Playwright Portfolio ${Date.now()}`;
     const createForm = page.locator('form:has(input[name="add-portfolio"])');
     await createForm.locator('input[name="form_data[name]"]').fill(portfolioName);
     await createForm.locator('input[type="submit"][value="Create"]').click();
 
-    await expect(page).toHaveURL(/\/portfolios\/$/, { timeout: 10000 });
-    // New portfolio appears as an <h1> heading (paid user view)
+    // It goes to the new portfolio, which has its name as a heading.
+    await expect(page).toHaveURL(/\/portfolios\/#[a-z0-9]{5}$/, { timeout: 10000 });
     await expect(page.locator('h1').filter({ hasText: portfolioName })).toBeVisible({ timeout: 15000 });
   });
 
@@ -139,6 +146,7 @@ test.describe('Photosynthesis', () => {
     await loginTestUser(page);
     await page.goto('/portfolios/');
     const name = `<script>window.portfolioXss = 1</script><b>Bold</b> ${Date.now()}`;
+    await openCreate(page);
     const createForm = page.locator('form:has(input[name="add-portfolio"])');
     await createForm.locator('input[name="form_data[name]"]').fill(name);
     await createForm.locator('input[name="form_data[notes]"], textarea[name="form_data[notes]"]').fill('<img src=x onerror="window.notesXss = 1">Notes');
@@ -156,12 +164,12 @@ test.describe('Photosynthesis', () => {
     await expect(page.locator('h1').filter({ hasText: name })).toHaveCount(0);
   });
 
-  test('a user who never paid can make a second portfolio, and a smart portfolio', async ({ page }) => {
-    // tester@example.com is a "free" user.
+  test('a user with no organization can make a second portfolio, and a smart portfolio', async ({ page }) => {
     await loginAs(page, 'tester@example.com');
     await page.goto('/portfolios/');
     const stamp = Date.now();
 
+    await openCreate(page);
     const normal = page.locator('form:has(input[name="add-portfolio"])');
     await normal.locator('input[name="form_data[name]"]').fill(`Second ${stamp}`);
     await Promise.all([page.waitForNavigation(), normal.locator('input[type="submit"]').click()]);
@@ -169,6 +177,7 @@ test.describe('Photosynthesis', () => {
     // Bills can now be added to either.
     await expect(page.locator('#add-bill-form select[name="portfolio"] option[value="pwt04"]')).toHaveCount(1);
 
+    await openCreate(page);
     await page.locator('a[href="#create-smart-portfolio"]').click();
     const smart = page.locator('form:has(input[name="add-smart-portfolio"])');
     await smart.locator('input[name="form_data[name]"]').fill(`Dogs ${stamp}`);
@@ -269,6 +278,7 @@ test.describe('Photosynthesis', () => {
     await loginAs(page, 'testuser@example.com');
     await page.goto('/portfolios/');
     const name = `By tag ${Date.now()}`;
+    await openCreate(page);
     await page.locator('a[href="#create-smart-portfolio"]').click();
     const form = page.locator('form:has(input[name="add-smart-portfolio"])');
     await form.locator('input[name="form_data[name]"]').fill(name);
@@ -307,15 +317,89 @@ test.describe('Photosynthesis', () => {
     await expect(page.locator('#tag-1')).toHaveValue('');
     await expect(page.locator('.warning')).toContainText('except those you’ve written notes on');
 
-    // Taking every criterion away is refused.
+    // Taking every criterion away is refused, before the form is sent.
     await page.locator('#patron').selectOption('');
     await page.locator('#committee').selectOption('');
-    await Promise.all([page.waitForNavigation(), page.locator('#submit').click()]);
+    await page.locator('#submit').click();
+    await expect(page).toHaveURL(new RegExp(`/portfolios/edit/${hash}/$`));
+    expect(await page.locator('#tag-1').evaluate((input) => input.validationMessage)).toContain('Choose a tag, a patron, or a committee');
+    await expect(page.locator('#messages')).toHaveCount(0);
+
+    // And when it's saved, if it's sent anyway, as without the script. (The button, named "submit,"
+    // hides the form's submit(), which doesn't send the button, which the page looks for.)
+    await Promise.all([page.waitForNavigation(), page.locator('#submit').evaluate((button) => {
+      const pressed = Object.assign(document.createElement('input'), { type: 'hidden', name: 'submit', value: 'Save Changes' });
+      button.form.append(pressed);
+      HTMLFormElement.prototype.submit.call(button.form);
+    })]);
     await expect(page.locator('#messages')).toContainText('needs a tag, a patron, or a committee');
 
     // Without a criterion, it can't be made, either.
     expect((await act(page, { 'add-smart-portfolio': 'y', 'form_data[name]': name })).success).toBe(false);
     await page.goto('/portfolios/');
+    expect((await act(page, { 'delete-portfolio': hash })).success).toBe(true);
+  });
+
+  test('a smart portfolio’s form is checked before it’s sent', async ({ page }) => {
+    await loginAs(page, 'testuser@example.com');
+    await page.goto('/portfolios/');
+    await openCreate(page);
+    await page.locator('a[href="#create-smart-portfolio"]').click();
+    const form = page.locator('form:has(input[name="add-smart-portfolio"])');
+    const name = form.locator('input[name="form_data[name]"]');
+    const tag = form.locator('#new-smart-tag-1');
+    const sent = [];
+    page.on('request', (request) => {
+      if (request.method() === 'POST') {
+        sent.push(request.url());
+      }
+    });
+    const message = (locator) => locator.evaluate((input) => input.validationMessage);
+
+    // A name of only spaces.
+    await name.fill('   ');
+    await tag.fill('education');
+    await form.locator('input[type="submit"]').click();
+    expect(await message(name)).toContain('Give this portfolio a name');
+
+    // No tag, patron, or committee.
+    const title = `Checked ${Date.now()}`;
+    await name.fill(title);
+    await tag.fill('  ');
+    await form.locator('input[type="submit"]').click();
+    expect(await message(tag)).toContain('Choose a tag, a patron, or a committee');
+    // Trying again, unchanged, still isn't sent.
+    await form.locator('input[type="submit"]').click();
+    expect(sent).toEqual([]);
+    await expect(page.locator('#messages')).toHaveCount(0);
+
+    // Choosing one clears the message, and it's sent.
+    await form.locator('#new-smart-committee').selectOption('6');
+    expect(await message(tag)).toBe('');
+    await Promise.all([page.waitForNavigation(), form.locator('input[type="submit"]').click()]);
+    await expect(page.locator('h1', { hasText: title })).toBeVisible();
+    expect((await act(page, { 'delete-portfolio': await hashOf(page, title) })).success).toBe(true);
+  });
+
+  test('a smart portfolio’s dialog is checked before it’s sent, and can still be canceled', async ({ page }) => {
+    await loginAs(page, 'testuser@example.com');
+    const name = `Dialog ${Date.now()}`;
+    expect((await act(page, { 'add-smart-portfolio': 'y', 'form_data[name]': name, 'form_data[tag]': 'education' })).success).toBe(true);
+    const hash = await hashOf(page, name);
+    await page.goto('/portfolios/');
+    await page.locator(`#portfolio-${hash} a.edit-portfolio`).click();
+    const dialog = page.locator(`#edit-${hash}`);
+    await expect(dialog).toBeVisible();
+
+    await dialog.locator(`#edit-${hash}-tag-1`).fill('');
+    await dialog.locator('input[type="submit"]').click();
+    await expect(dialog).toBeVisible();
+    expect(await dialog.locator(`#edit-${hash}-tag-1`).evaluate((input) => input.validationMessage)).toContain('Choose a tag');
+
+    // Cancel closes it, checking nothing, and forgets the change.
+    await dialog.locator('button.cancel').click();
+    await expect(dialog).toBeHidden();
+    await expect(dialog.locator(`#edit-${hash}-tag-1`)).toHaveValue('education');
     expect((await act(page, { 'delete-portfolio': hash })).success).toBe(true);
   });
 
@@ -351,6 +435,31 @@ test.describe('Photosynthesis', () => {
     await expect(page.locator(`#hidden-${hash}`)).toContainText('HB1591');
 
     expect((await act(page, { 'delete-portfolio': hash })).success).toBe(true);
+  });
+
+  test('a portfolio is created in a dialog over the page, which can be closed', async ({ page }) => {
+    await loginTestUser(page);
+    await page.goto('/portfolios/');
+    const dialog = page.locator('dialog#create-portfolio');
+    await expect(dialog).toBeHidden();
+    // Nothing for creating one is on the page itself.
+    await expect(page.locator('form:has(input[name="add-portfolio"])').first()).toBeHidden();
+
+    await openCreate(page);
+    // The name is ready to type in.
+    await expect(dialog.locator('#new-name')).toBeFocused();
+    await dialog.locator('#new-name').fill('Not made');
+    await dialog.locator('#create-normal-portfolio button.cancel').click();
+    await expect(dialog).toBeHidden();
+    // Closing it forgets what was typed.
+    await openCreate(page);
+    await expect(dialog.locator('#new-name')).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await openCreate(page);
+    await dialog.locator('header button[aria-label="Close"]').click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('h1', { hasText: 'Not made' })).toHaveCount(0);
   });
 
   test('a portfolio is edited in a dialog over the page', async ({ page }) => {
@@ -484,8 +593,45 @@ test.describe('Photosynthesis', () => {
     await expect(page.locator('text=This portfolio has no bills.')).toBeVisible();
   });
 
-  test('an email’s unsubscribe link asks, then stops the email, which preferences then show', async ({ page }) => {
-    // pwtest04 is tester@example.com's unsubscribe hash.
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('the Create button goes to a page with the forms, which make a portfolio', async ({ page }) => {
+      await loginTestUser(page);
+      await page.goto('/portfolios/');
+      await expect(page.locator('p.create-portfolio a')).toHaveAttribute('href', '/portfolios/create/');
+      await page.goto('/portfolios/create/');
+      const form = page.locator('form:has(input[name="add-portfolio"])');
+      const name = `Without script ${Date.now()}`;
+      await form.locator('input[name="form_data[name]"]').fill(name);
+      await Promise.all([page.waitForNavigation(), form.locator('input[type="submit"]').click()]);
+      await expect(page).toHaveURL(/\/portfolios\/#[a-z0-9]{5}$/);
+      await expect(page.locator('h1', { hasText: name })).toBeVisible();
+
+      // A smart portfolio without a criterion comes back here, saying why.
+      await page.goto('/portfolios/create/');
+      const smart = page.locator('form:has(input[name="add-smart-portfolio"])');
+      await smart.locator('input[name="form_data[name]"]').fill('Nothing');
+      await Promise.all([page.waitForNavigation(), smart.locator('input[type="submit"]').click()]);
+      await expect(page).toHaveURL(/\/portfolios\/create\/$/);
+      await expect(page.locator('#messages')).toContainText('a tag, a patron, or a committee');
+
+      expect((await act(page, { 'delete-portfolio': await hashOf(page, name) })).success).toBe(true);
+    });
+  });
+
+  test('an email’s unsubscribe link asks, then turns off each portfolio’s email, which editing one turns back on', async ({ page }) => {
+    // tester@example.com's portfolio, pwt04, sends email. (pwtest04 is their unsubscribe hash.)
+    await loginAs(page, 'tester@example.com');
+    const setEmail = async (choice) => {
+      await page.goto('/portfolios/');
+      await page.locator('#portfolio-pwt04 a.edit-portfolio').click();
+      const dialog = page.locator('#edit-pwt04');
+      await dialog.locator(`#edit-pwt04-${choice}`).check();
+      await Promise.all([page.waitForNavigation(), dialog.locator('input[type="submit"]').click()]);
+    };
+    await setEmail('daily');
+
     await page.goto('/portfolios/unsubscribe/pwtest04/');
     await Promise.all([page.waitForNavigation(), page.locator('#unsubscribe input[type="submit"]').click()]);
     await expect(page.locator('#messages')).toContainText('You won’t get any more email');
@@ -494,17 +640,27 @@ test.describe('Photosynthesis', () => {
     await page.goto('/portfolios/unsubscribe/pwtest04/');
     await expect(page.locator('#content, body').first()).toContainText('already unsubscribed');
 
-    await loginAs(page, 'tester@example.com');
-    await page.goto('/portfolios/preferences/');
-    await expect(page.locator('#email-active-n')).toBeChecked();
-
-    // Turned back on there.
-    await page.locator('#email-active-y').check();
-    await Promise.all([page.waitForNavigation(), page.locator('input[name="submit"]').click()]);
-    await expect(page.locator('#email-active-y')).toBeChecked();
+    // The portfolio's email is off, and editing it turns it back on.
+    await page.goto('/portfolios/');
+    await expect(page.locator('#edit-pwt04-none')).toBeChecked();
+    await setEmail('daily');
+    await page.goto('/portfolios/unsubscribe/pwtest04/');
+    await expect(page.locator('#unsubscribe')).toContainText('Stop sending you email');
+    await setEmail('none');
 
     // A link that isn't one is a 404.
     expect((await page.request.get('/portfolios/unsubscribe/zzzzzzzz/')).status()).toBe(404);
+  });
+
+  test('portfolios’ preferences are gone, and their addresses go to the account', async ({ page }) => {
+    for (const from of ['/portfolios/preferences/', '/photosynthesis/preferences/']) {
+      const resp = await page.request.get(from, { maxRedirects: 0 });
+      expect(resp.status(), from).toBe(301);
+      expect(new URL(resp.headers().location).pathname, from).toBe('/account/');
+    }
+    await loginTestUser(page);
+    await page.goto('/portfolios/');
+    await expect(page.locator('a[href="/portfolios/preferences/"]')).toHaveCount(0);
   });
 
   test('Photosynthesis’s old addresses go to the new ones, but not when a form is sent', async ({ page }) => {
@@ -514,7 +670,6 @@ test.describe('Photosynthesis', () => {
       '/photosynthesis/rss/portfolio/pwtp1/': '/portfolios/pwtp1/rss/',
       '/photosynthesis/portfolios/': '/portfolios/organizations/',
       '/photosynthesis/portfolios/edit/pwtp1/': '/portfolios/edit/pwtp1/',
-      '/photosynthesis/preferences/': '/portfolios/preferences/',
       '/photosynthesis/unsubscribe/pwtest04/': '/portfolios/unsubscribe/pwtest04/',
     };
     for (const [from, to] of Object.entries(moved)) {

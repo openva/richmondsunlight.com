@@ -134,8 +134,8 @@ rs_define('IA_SECRET_KEY', '');
 # Portfolio email (rs-machine's portfolio_email task; see docs/portfolios.md). PORTFOLIO_EMAIL is
 # "off," "dry-run" (log who would get what, and send nothing), "allowlist" (send only to the user
 # IDs in PORTFOLIO_EMAIL_ALLOWLIST, separated by commas), or "on" (send to everybody).
-rs_define('PORTFOLIO_EMAIL', 'dry-run');
-rs_define('PORTFOLIO_EMAIL_ALLOWLIST', '');
+rs_define('PORTFOLIO_EMAIL', 'allowlist');
+rs_define('PORTFOLIO_EMAIL_ALLOWLIST', '5059');
 
 # The SMTP server that PhpMailerMailer (portfolio email) sends through, or '' to send with PHP's
 # mail(): SES, with the SMTP credentials that deploy/config_variables.sh fills in. (The web server

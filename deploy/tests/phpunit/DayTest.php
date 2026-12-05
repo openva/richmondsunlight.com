@@ -125,4 +125,55 @@ class DayTest extends TestCase
         $this->assertStringContainsString('<a href="/bill/2026/hj14/">HJR 14</a>', $html);
         $this->assertStringContainsString('<a href="/bill/2026/sb12/">SB 12</a> &amp; more', $html);
     }
+
+    /** A meeting on a day yet to happen, with these bills on its docket. */
+    private function scheduledMeeting(string $type, array $bills): array
+    {
+        return ['type' => $type, 'actions' => [], 'docket' => array_map(fn($number) => ['number' => $number], $bills)];
+    }
+
+    /** A day yet to happen is summarized by what's scheduled, in the future tense. */
+    public function testSummarizesADayYetToHappen(): void
+    {
+        $day = [
+            'date' => '2099-01-14',
+            'upcoming' => true,
+            'chambers' => [
+                ['chamber' => 'house', 'floor' => false, 'scheduled' => true, 'actions' => []],
+                ['chamber' => 'senate', 'floor' => false, 'scheduled' => true, 'actions' => []],
+            ],
+            'meetings' => [
+                $this->scheduledMeeting('committee', ['hb1', 'hb2']),
+                $this->scheduledMeeting('subcommittee', ['hb2', 'sb3']),
+            ],
+        ];
+        $this->assertSame([
+            'The House and the Senate are scheduled to meet in floor sessions.',
+            '2 committees and subcommittees are scheduled to meet, with 3 bills on the docket.',
+        ], Day::summary($day));
+
+        $day['chambers'] = [$day['chambers'][1]];
+        $day['meetings'] = [$this->scheduledMeeting('committee', ['hb1'])];
+        $this->assertSame([
+            'The Senate is scheduled to meet in a floor session.',
+            'One committee or subcommittee is scheduled to meet, with one bill on the docket.',
+        ], Day::summary($day));
+
+        $day['chambers'] = [];
+        $day['meetings'] = [$this->scheduledMeeting('committee', [])];
+        $this->assertSame(['One committee or subcommittee is scheduled to meet.'], Day::summary($day));
+
+        $day['meetings'] = [$this->scheduledMeeting('other', []), $this->scheduledMeeting('other', [])];
+        $this->assertSame(['2 meetings are scheduled.'], Day::summary($day));
+
+        $day['meetings'] = [$this->scheduledMeeting('other', [])];
+        $this->assertSame(['One meeting is scheduled.'], Day::summary($day));
+    }
+
+    /** A day is yet to happen if its date is after today, even if the API doesn't say so. */
+    public function testADayAfterTodayIsYetToHappen(): void
+    {
+        $day = ['date' => '2099-01-14', 'chambers' => [], 'meetings' => [$this->scheduledMeeting('other', [])]];
+        $this->assertSame(['One meeting is scheduled.'], Day::summary($day));
+    }
 }

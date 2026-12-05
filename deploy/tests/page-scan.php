@@ -143,18 +143,26 @@ $pages =
         'string' => 'Metadata',
     ],
     [
-        'url' => '/schedule/2025/01/13/',
+        'url' => '/day/2025-01-13/',
         'http_status' => '200',
         'strings' => ['Neurological Injury', 'Zoning'],
     ],
     [
-        'url' => '/schedule/2025/01/32/',
+        'url' => '/day/2025-01-32/',
         'http_status' => '404',
+    ],
+    // The schedule is now each day's page.
+    [
+        'url' => '/schedule/2025/01/13/',
+        'http_status' => '301',
     ],
     [
         'url' => '/schedule/',
-        'http_status' => '200',
-        'string' => 'Schedule for',
+        'http_status' => '302',
+    ],
+    [
+        'url' => '/day/next/',
+        'http_status' => '302',
     ],
     [
         'url' => '/account/register/',

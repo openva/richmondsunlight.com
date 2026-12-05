@@ -3,7 +3,8 @@
 /**
  * A day in the General Assembly: what each chamber did on the floor, every committee and
  * subcommittee meeting (its video, its outcomes, and the rest of its docket), and, on the most
- * recent day, what's scheduled next. See docs/minutes-replacement.md.
+ * recent day, what's scheduled next. A day that hasn't happened yet is what's scheduled for it: each
+ * chamber's floor session, and each meeting and its docket. See docs/minutes-replacement.md.
  *
  * The API serves days (/1.1/day/{date}.json and /1.1/days.json, through record_for_api() and
  * list_for_api()), and the site's /day/ pages show them (through from_api() and list_from_api()).
@@ -481,28 +482,45 @@ class Day
     }
 
     /**
-     * The nearest date with a page before or after a date, no later than today.
+     * The nearest date with a page before or after a date (which might be a day that's only
+     * scheduled so far).
      *
      * @param string $date YYYY-MM-DD
      * @param bool $after Whether to look after the date, rather than before it
+     * @param bool $past Whether to look only at days no later than today
      * @return string|null
      */
-    public static function adjacent(string $date, bool $after): ?string
+    public static function adjacent(string $date, bool $after, bool $past = false): ?string
     {
-        $today = date('Y-m-d');
         if ($after) {
             $from = date('Y-m-d', strtotime($date . ' +1 day'));
-            $to = $today;
+            $to = '9999-12-31';
         } else {
             // Sessions are never more than a year apart.
             $from = date('Y-m-d', strtotime($date . ' -400 days'));
-            $to = min($today, date('Y-m-d', strtotime($date . ' -1 day')));
+            $to = date('Y-m-d', strtotime($date . ' -1 day'));
         }
+        if ($past) {
+            $to = min($to, date('Y-m-d'));
+        }
+        return self::first_date($from, $to, $after);
+    }
+
+    /**
+     * The first (or last) date with a page between two dates.
+     *
+     * @param string $from YYYY-MM-DD
+     * @param string $to YYYY-MM-DD
+     * @param bool $first Whether to find the first date, rather than the last
+     * @return string|null
+     */
+    private static function first_date(string $from, string $to, bool $first): ?string
+    {
         if ($from > $to) {
             return null;
         }
         $rows = self::rows(
-            'SELECT d FROM (' . self::dates_sql() . ') AS dates ORDER BY d ' . ($after ? 'ASC' : 'DESC') . ' LIMIT 1',
+            'SELECT d FROM (' . self::dates_sql() . ') AS dates ORDER BY d ' . ($first ? 'ASC' : 'DESC') . ' LIMIT 1',
             str_repeat('s', 10),
             array_merge(...array_fill(0, 5, [$from, $to]))
         );
@@ -517,7 +535,20 @@ class Day
      */
     public static function latest(): ?string
     {
-        return self::adjacent(date('Y-m-d', strtotime('+1 day')), false);
+        return self::adjacent(date('Y-m-d', strtotime('+1 day')), false, true);
+    }
+
+    /**
+     * The next date with a page, from today on (or from tomorrow, after 4 PM, when today's
+     * meetings are mostly over): the day to look at to see what's coming up.
+     *
+     * @return string|null
+     */
+    public static function upcoming(): ?string
+    {
+        $from = date('H') >= 16 ? date('Y-m-d', strtotime('+1 day')) : date('Y-m-d');
+
+        return self::first_date($from, '9999-12-31', true);
     }
 
     /**
@@ -840,14 +871,18 @@ class Day
      * Everything that happened on a day, from the legislature's records. Each action keeps its
      * bill's ID, its chief patron's ID, and its vote's ID (_bill_id, _patron_id, and _vote_id).
      *
+     * A day that hasn't happened yet has only what's scheduled for it: each chamber's floor
+     * session's time, and each meeting and its docket.
+     *
      * @param string $date YYYY-MM-DD
-     * @return array|null The day, or null if it hasn't happened yet, or nothing happened
+     * @return array|null The day, or null if nothing happened or is scheduled
      */
     private static function build(string $date): ?array
     {
-        if (!self::is_date($date) || $date > date('Y-m-d')) {
+        if (!self::is_date($date)) {
             return null;
         }
+        $today = date('Y-m-d');
         self::$committees = null;
         $committees = self::committees();
 
@@ -1033,17 +1068,28 @@ class Day
             unset($list);
         }
 
+        // Today's and later floor sessions are listed when they're scheduled, before they happen.
+        if ($date >= $today) {
+            foreach ($floor_times as $name => $time) {
+                if (in_array($name, ['house', 'senate'], true)) {
+                    $chambers[$name] ??= $chamber($name);
+                }
+            }
+        }
+
         // Whether each chamber met on the floor.
         foreach ($chambers as $name => &$floor) {
             $floor['floor'] = count($floor['videos']) > 0 || $floor['minutes'] !== null
                 || count(array_filter($floor['actions'], fn($action) => in_array($action['type'], ['passed', 'failed', 'reading', 'procedural'], true)
                     || ($action['vote'] !== null && $action['type'] !== 'referred'))) > 0;
             $floor['time'] = $floor_times[$name] ?? null;
+            $floor['scheduled'] = !$floor['floor'] && $date >= $today && array_key_exists($name, $floor_times);
         }
         unset($floor);
 
         // Outside of a session, there are only meetings.
-        $in_session = self::in_session($date) || count(array_filter($chambers, fn($c) => $c['floor'])) > 0;
+        $in_session = self::in_session($date)
+            || count(array_filter($chambers, fn($c) => $c['floor'] || $c['scheduled'])) > 0;
         if (!$in_session) {
             $chambers = [];
         }
@@ -1052,27 +1098,27 @@ class Day
 
         $chambers = array_values(array_filter(
             [$chambers['house'] ?? null, $chambers['senate'] ?? null],
-            fn($c) => $c !== null && ($c['floor'] || count($c['actions']) > 0)
+            fn($c) => $c !== null && ($c['floor'] || $c['scheduled'] || count($c['actions']) > 0)
         ));
 
         if (count($chambers) === 0 && count($meetings) === 0) {
             return null;
         }
 
-        $next = self::adjacent($date, true);
         $day = [
             'date' => $date,
             'url' => self::url($date),
+            'upcoming' => $date > $today,
             'in_session' => $in_session,
             'previous' => self::adjacent($date, false),
-            'next' => $next,
+            'next' => self::adjacent($date, true),
             'chambers' => $chambers,
             'meetings' => $meetings,
             'coming_up' => null,
         ];
 
         // On the most recent day, what's scheduled next.
-        if ($next === null) {
+        if ($date <= $today && self::adjacent($date, true, true) === null) {
             $day['coming_up'] = self::coming_up();
         }
 
@@ -1082,7 +1128,7 @@ class Day
     /**
      * The next day that has anything scheduled, after today, and its meetings and dockets.
      *
-     * @return array|null date, schedule_url, and meetings
+     * @return array|null date, url (its page), floor, and meetings
      */
     private static function coming_up(): ?array
     {
@@ -1103,7 +1149,9 @@ class Day
 
         return [
             'date' => $date,
-            'schedule_url' => 'https://www.richmondsunlight.com/schedule/' . str_replace('-', '/', $date) . '/',
+            'url' => self::url($date),
+            // Deprecated: the schedule's pages are now days' pages.
+            'schedule_url' => self::url($date),
             'floor' => $floor_times,
             'meetings' => array_map([self::class, 'finished_meeting'], self::sorted_meetings($meetings)),
         ];
@@ -1113,20 +1161,19 @@ class Day
      * Every day in a year that has a page, for the API, with how much happened on it.
      *
      * @param int $year
-     * @return array Each day's date, url, the chambers that met on the floor, and how many videos,
-     *               meetings, and decisions on bills there were
+     * @return array Each day's date, url, whether it's yet to happen (upcoming), the chambers that
+     *               met on the floor, and how many videos, meetings, and decisions on bills there
+     *               were (or, for a day yet to happen, how many meetings are scheduled)
      */
     public static function list_for_api(int $year): array
     {
         $from = $year . '-01-01';
-        $to = min($year . '-12-31', date('Y-m-d'));
-        if ($from > $to) {
-            return [];
-        }
+        $to = $year . '-12-31';
+        $today = date('Y-m-d');
 
         $days = [];
-        $day = function (string $date) use (&$days) {
-            $days[$date] ??= ['date' => $date, 'url' => self::url($date), 'floor' => [], 'videos' => 0, 'meetings' => 0, 'actions' => 0];
+        $day = function (string $date) use (&$days, $today) {
+            $days[$date] ??= ['date' => $date, 'url' => self::url($date), 'upcoming' => $date > $today, 'floor' => [], 'videos' => 0, 'meetings' => 0, 'actions' => 0];
             return $date;
         };
 
@@ -1191,6 +1238,9 @@ class Day
      */
     public static function summary(array $day): array
     {
+        if (!empty($day['upcoming']) || ($day['date'] ?? '') > date('Y-m-d')) {
+            return self::scheduled_summary($day);
+        }
         $floor_chambers = array_map(fn($c) => ucfirst($c['chamber']), array_filter($day['chambers'], fn($c) => $c['floor']));
         $committee_meetings = array_filter($day['meetings'], fn($m) => $m['type'] !== 'other');
         $outcomes = ['advanced' => [], 'stopped' => []];
@@ -1228,14 +1278,68 @@ class Day
     }
 
     /**
+     * What's scheduled for a day that hasn't happened yet, in a sentence or two: which chambers will
+     * meet on the floor, how many meetings there will be, and how many bills are on their dockets.
+     *
+     * @param array $day From the API
+     * @return string[] Sentences
+     */
+    private static function scheduled_summary(array $day): array
+    {
+        $floor_chambers = array_map(fn($c) => ucfirst($c['chamber']), array_filter($day['chambers'], fn($c) => !empty($c['scheduled'])));
+        $committee_meetings = array_filter($day['meetings'], fn($m) => $m['type'] !== 'other');
+        $bills = [];
+        foreach ($day['meetings'] as $meeting) {
+            foreach ($meeting['docket'] as $bill) {
+                $bills[$bill['number']] = true;
+            }
+        }
+
+        $summary = [];
+        if (count($floor_chambers) === 2) {
+            $summary[] = 'The House and the Senate are scheduled to meet in floor sessions.';
+        } elseif (count($floor_chambers) === 1) {
+            $summary[] = 'The ' . reset($floor_chambers) . ' is scheduled to meet in a floor session.';
+        }
+        if (count($committee_meetings) > 0) {
+            $summary[] = self::scheduled_meetings_sentence(count($committee_meetings), count($bills));
+        } elseif (count($day['meetings']) > 0) {
+            $summary[] = count($day['meetings']) === 1 ? 'One meeting is scheduled.' : count($day['meetings']) . ' meetings are scheduled.';
+        }
+
+        return $summary;
+    }
+
+    /**
+     * How many committees and subcommittees are scheduled to meet, and how many bills are on their
+     * dockets, as a sentence.
+     *
+     * @param int $meetings
+     * @param int $bills
+     * @return string
+     */
+    private static function scheduled_meetings_sentence(int $meetings, int $bills): string
+    {
+        $sentence = $meetings === 1
+            ? 'One committee or subcommittee is scheduled to meet'
+            : $meetings . ' committees and subcommittees are scheduled to meet';
+        if ($bills === 0) {
+            return $sentence . '.';
+        }
+
+        return $sentence . ', with ' . ($bills === 1 ? 'one bill' : $bills . ' bills') . ' on the docket.';
+    }
+
+    /**
      * Get a day from the API.
      *
-     * @param string $date YYYY-MM-DD, or "latest" for the most recent day
+     * @param string $date YYYY-MM-DD, "latest" for the most recent day, or "next" for the next day
+     *                     with anything scheduled
      * @return array|null The day, or null if there's no page for it (or the API can't be reached)
      */
     public static function from_api(string $date): ?array
     {
-        if ($date !== 'latest' && !self::is_date($date)) {
+        if ($date !== 'latest' && $date !== 'next' && !self::is_date($date)) {
             return null;
         }
         $json = get_content(API_URL . '1.1/day/' . $date . '.json');

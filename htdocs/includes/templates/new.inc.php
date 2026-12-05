@@ -131,10 +131,10 @@
                         <ul>
                         <li class="nav-section-link"><a href="/day/">All Days</a></li>
                         <li><a href="/day/latest/">Most Recent Day</a></li>
+                        <li><a href="/day/next/" accesskey="s">Coming Up</a></li>
                         <li><a href="/video/" accesskey="v">Video</a></li>
                         </ul>
                     </li>
-                    <li id="t-schedule"><a href="/schedule/" accesskey="s">Schedule</a></li>
                     <li id="t-stats"><a href="/statistics/" accesskey="t">Stats</a></li>
                     <li id="t-about"><a href="/about/" accesskey="a">About</a>
                     <ul>

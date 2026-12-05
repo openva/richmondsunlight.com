@@ -30,9 +30,10 @@ $is_ajax = (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest');
 
 /*
  * Send the user back to the page they came from, if it was on this site, or else to their
- * portfolios. A script gets JSON instead: whether it worked, and anything else to tell it.
+ * portfolios (or to $to, if it worked). A script gets JSON instead: whether it worked, and anything
+ * else to tell it.
  */
-function finish($success, $status = 200, $data = [])
+function finish($success, $status = 200, $data = [], $to = null)
 {
     if ($GLOBALS['is_ajax']) {
         http_response_code($success ? 200 : $status);
@@ -48,6 +49,10 @@ function finish($success, $status = 200, $data = [])
     # Why it failed is shown on the next page (see index.php).
     if (!$success && isset($data['error'])) {
         $_SESSION['photosynthesis_error'] = $data['error'];
+    }
+    if ($success && $to !== null) {
+        header('Location: ' . $to);
+        exit;
     }
     $back = '/portfolios/';
     $referer = parse_url((string) ($_SERVER['HTTP_REFERER'] ?? ''));
@@ -139,16 +144,16 @@ foreach (['hide-bill' => true, 'show-bill' => false] as $action => $excluded) {
 
 $form_data = (isset($_POST['form_data']) && is_array($_POST['form_data'])) ? $_POST['form_data'] : [];
 
-# Create a portfolio.
+# Create a portfolio, or a smart portfolio (which Portfolio::create() fills), and go to it on the
+# user's portfolios page (from its dialog there, or from /portfolios/create/).
 if (isset($_POST['add-portfolio'])) {
     $portfolio = Portfolio::create($user_id, $form_data);
-    finish($portfolio !== null, 422, ['error' => 'A portfolio needs a name.']);
+    finish($portfolio !== null, 422, ['error' => 'A portfolio needs a name.'], '/portfolios/#' . ($portfolio['hash'] ?? ''));
 }
-
-# Create a smart portfolio. (Portfolio::create() fills it.)
 if (isset($_POST['add-smart-portfolio'])) {
     $portfolio = Portfolio::create($user_id, $form_data, Portfolio::criteria($form_data));
-    finish($portfolio !== null, 422, ['error' => 'A smart portfolio needs a name, and a tag, a patron, or a committee.']);
+    finish($portfolio !== null, 422, ['error' => 'A smart portfolio needs a name, and a tag, a patron, or a committee.'],
+        '/portfolios/#' . ($portfolio['hash'] ?? ''));
 }
 
 finish(false, 400, ['error' => 'Nothing to do.']);

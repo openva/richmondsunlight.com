@@ -30,7 +30,7 @@ All API endpoints return JSON. Replace placeholders as described.
 - [Committee page](https://www.richmondsunlight.com/committee/house/appropriations/): Individual committee membership, bills referred, and video of its meetings. URL pattern: `/committee/{chamber}/{shortname}/`.
 - [Video](https://www.richmondsunlight.com/video/): Video of floor sessions and committee meetings, by year. Each video's page is at `/video/{slug}/`, with a guide to the bills taken up, the legislators who spoke, and a transcript; `?t={seconds}` starts it at a given time.
 - [Vote record](https://www.richmondsunlight.com/bill/2026/hb1/HV1/): Roll-call vote detail for a specific vote. URL pattern: `/bill/{year}/{number}/{lis_id}/`.
-- [Floor schedule](https://www.richmondsunlight.com/schedule/): Daily House and Senate floor schedule.
+- [Coming up](https://www.richmondsunlight.com/day/next/): The next day the General Assembly has anything scheduled: floor sessions, committee meetings, and their dockets.
 - [Search](https://www.richmondsunlight.com/search/): Full-text search across bills and legislators.
 - [Your legislators](https://www.richmondsunlight.com/your-legislators/): Look up legislators by address or coordinates.
 - [Downloads](https://www.richmondsunlight.com/downloads/): Bulk data downloads in common formats.

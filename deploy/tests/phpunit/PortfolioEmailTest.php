@@ -34,7 +34,7 @@ class PortfolioEmailTest extends TestCase
         if (mysqli_num_rows($result) == 0) {
             $this->markTestSkipped('deploy/migrate-portfolio-email.sql hasn’t been run.');
         }
-        $result = mysqli_execute_query($GLOBALS['db'], 'SELECT email_active, last_notified FROM dashboard_user_data WHERE user_id = ?', [self::USER]);
+        $result = mysqli_execute_query($GLOBALS['db'], 'SELECT last_notified FROM dashboard_user_data WHERE user_id = ?', [self::USER]);
         $this->saved = mysqli_fetch_assoc($result) ?: [];
         if (empty($this->saved)) {
             $this->markTestSkipped('The test users aren’t loaded (deploy/mysql/test-users.sql).');
@@ -47,7 +47,7 @@ class PortfolioEmailTest extends TestCase
 
         $this->portfolio = Portfolio::create(self::USER, ['name' => 'Emailed', 'notify' => 'daily']);
         Portfolio::add_bill($this->portfolio['hash'], self::USER, 'HB41');
-        $this->set_user_data('y', self::LAST_NOTIFIED);
+        $this->set_last_notified(self::LAST_NOTIFIED);
 
         // One action recorded before the last message, and two after.
         $this->add_action('Email test: referred', '2030-01-01 06:00:00');
@@ -63,7 +63,7 @@ class PortfolioEmailTest extends TestCase
         Portfolio::delete($this->portfolio['hash'], self::USER);
         mysqli_execute_query($GLOBALS['db'], 'DELETE FROM bills_status WHERE bill_id = ? AND status LIKE "Email test:%"', [$this->hb41]);
         mysqli_execute_query($GLOBALS['db'], 'DELETE FROM email_log WHERE user_id = ? AND date_created >= "2030-01-01"', [self::USER]);
-        $this->set_user_data($this->saved['email_active'], $this->saved['last_notified']);
+        $this->set_last_notified($this->saved['last_notified']);
     }
 
     private function add_action(string $status, string $recorded): void
@@ -75,12 +75,12 @@ class PortfolioEmailTest extends TestCase
         );
     }
 
-    private function set_user_data(string $email_active, ?string $last_notified): void
+    private function set_last_notified(?string $last_notified): void
     {
         mysqli_execute_query(
             $GLOBALS['db'],
-            'UPDATE dashboard_user_data SET email_active = ?, last_notified = ? WHERE user_id = ?',
-            [$email_active, $last_notified, self::USER]
+            'UPDATE dashboard_user_data SET last_notified = ? WHERE user_id = ?',
+            [$last_notified, self::USER]
         );
     }
 
@@ -147,15 +147,6 @@ class PortfolioEmailTest extends TestCase
         $this->assertStringNotContainsString('Email test: passed', $mailer->messages[0]['text']);
     }
 
-    public function testAUserWithEmailOffGetsNothing(): void
-    {
-        $this->set_user_data('n', self::LAST_NOTIFIED);
-        $mailer = new RecordingMailer();
-        $this->assertSame(0, $this->run_email($mailer)['recipients']);
-        $this->assertCount(0, $mailer->messages);
-        $this->assertSame(self::LAST_NOTIFIED, $this->last_notified());
-    }
-
     public function testAUserWhosePortfoliosDontSendEmailGetsNothing(): void
     {
         Portfolio::update($this->portfolio['hash'], self::USER, ['notify' => 'none']);
@@ -212,7 +203,7 @@ class PortfolioEmailTest extends TestCase
 
     public function testAUserWhoNeverHadAMessageStartsNow(): void
     {
-        $this->set_user_data('y', null);
+        $this->set_last_notified(null);
         $mailer = new RecordingMailer();
         $counts = $this->run_email($mailer);
         $this->assertSame(1, $counts['empty']);
@@ -223,7 +214,7 @@ class PortfolioEmailTest extends TestCase
     public function testADryRunShowsTheDayForAUserWhoNeverHadAMessage(): void
     {
         // Rather than always nothing, since a dry run never sets last_notified.
-        $this->set_user_data('y', null);
+        $this->set_last_notified(null);
         $mailer = new RecordingMailer();
         $this->assertSame(1, $this->run_email($mailer, ['dry_run' => true])['sent']);
         $this->assertStringContainsString('Email test: reported', $mailer->messages[0]['text']);
@@ -231,11 +222,40 @@ class PortfolioEmailTest extends TestCase
         $this->assertNull($this->last_notified());
     }
 
+    /**
+     * Unsubscribing sets each of the user's portfolios to send no email, and editing one turns it
+     * back on.
+     */
     public function testUnsubscribing(): void
     {
-        $this->assertTrue(PortfolioDigest::subscribed(self::UNSUB_HASH));
-        $this->assertSame(self::USER, PortfolioDigest::unsubscribe(self::UNSUB_HASH));
-        $this->assertFalse(PortfolioDigest::subscribed(self::UNSUB_HASH));
+        // What every test user's portfolios send, to put back.
+        $result = mysqli_query($GLOBALS['db'], 'SELECT id, notify FROM dashboard_portfolios WHERE user_id BETWEEN 90001 AND 90004');
+        $notify = mysqli_fetch_all($result, MYSQLI_ASSOC);
+        $other = Portfolio::create(self::USER, ['name' => 'Also emailed', 'notify' => 'daily']);
+        try {
+            $this->assertTrue(PortfolioDigest::subscribed(self::UNSUB_HASH));
+            $this->assertSame(self::USER, PortfolioDigest::unsubscribe(self::UNSUB_HASH));
+            $this->assertFalse(PortfolioDigest::subscribed(self::UNSUB_HASH));
+            $this->assertSame('none', Portfolio::find($this->portfolio['hash'], self::USER)['notify']);
+            $this->assertSame('none', Portfolio::find($other['hash'], self::USER)['notify']);
+            $this->assertSame(0, $this->run_email(new RecordingMailer())['recipients']);
+            $this->assertSame(self::LAST_NOTIFIED, $this->last_notified());
+
+            // Editing a portfolio turns it back on.
+            Portfolio::update($this->portfolio['hash'], self::USER, ['notify' => 'daily']);
+            $this->assertTrue(PortfolioDigest::subscribed(self::UNSUB_HASH));
+            $this->assertSame(1, $this->run_email(new RecordingMailer(), ['dry_run' => true])['sent']);
+
+            // Another user's unsubscribing leaves this user's portfolios alone.
+            $this->assertNotNull(PortfolioDigest::unsubscribe('pwtest04'));
+            $this->assertSame('daily', Portfolio::find($this->portfolio['hash'], self::USER)['notify']);
+        } finally {
+            Portfolio::delete($other['hash'], self::USER);
+            foreach ($notify as $portfolio) {
+                mysqli_execute_query($GLOBALS['db'], 'UPDATE dashboard_portfolios SET notify = ? WHERE id = ?', [$portfolio['notify'], $portfolio['id']]);
+            }
+        }
+
         $this->assertNull(PortfolioDigest::subscribed('zzzzzzzz'));
         $this->assertNull(PortfolioDigest::subscribed('PWTEST01'));
         $this->assertNull(PortfolioDigest::unsubscribe('nope'));

@@ -7,7 +7,8 @@
 # Stops portfolio email, from the link at the bottom of each message
 # (/portfolios/unsubscribe/{unsub_hash}/). Following the link asks; the button (a POST) stops
 # it. Mail programs' one-click unsubscribing (the message's List-Unsubscribe-Post header) is a POST
-# to the same address, so it stops it at once. Email can be turned back on in preferences.
+# to the same address, so it stops it at once. It sets each of the user's portfolios to send no
+# email; editing a portfolio turns it back on for that one.
 #
 ###
 
@@ -34,28 +35,21 @@ $subscribed = PortfolioDigest::subscribed($hash);
 
 if ($subscribed === null) {
     http_response_code(404);
-    $page_body = '<p>Sorry, but that unsubscribe link doesn’t work. To stop getting email about your
-        portfolios, <a href="/portfolios/preferences/">change your preferences</a>.</p>';
+    $page_body = '<p>Sorry, but that unsubscribe link doesn’t work. To stop getting email about a
+        portfolio, edit it on <a href="/portfolios/">your portfolios</a> page, and choose “No email.”</p>';
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $user_id = PortfolioDigest::unsubscribe($hash);
-
-    # get_user() keeps a copy of the user's record for an hour.
-    if (MEMCACHED_SERVER != '' && class_exists('Memcached')) {
-        $mc = new Memcached();
-        $mc->addServer(MEMCACHED_SERVER, MEMCACHED_PORT);
-        $mc->delete('user-' . $user_id);
-    }
-
+    PortfolioDigest::unsubscribe($hash);
     $page_body = '<div id="messages" class="updated">You won’t get any more email about your portfolios.</div>
-        <p>If you change your mind, you can turn it back on in
-        <a href="/portfolios/preferences/">your preferences</a>.</p>';
+        <p>If you change your mind, edit a portfolio on <a href="/portfolios/">your portfolios</a>
+        page, and choose to get email about it.</p>';
 } elseif ($subscribed === false) {
-    $page_body = '<p>You’re already unsubscribed: you don’t get email about your portfolios. You can
-        turn it back on in <a href="/portfolios/preferences/">your preferences</a>.</p>';
+    $page_body = '<p>You’re already unsubscribed: you don’t get email about any of your portfolios.
+        To get some, edit a portfolio on <a href="/portfolios/">your portfolios</a> page, and choose
+        to get email about it.</p>';
 } else {
     $page_body = '<form method="post" action="/portfolios/unsubscribe/' . htmlspecialchars($hash) . '/" id="unsubscribe">
-            <p>Stop sending you email about your portfolios? (You can turn it back on in
-            <a href="/portfolios/preferences/">your preferences</a>.)</p>
+            <p>Stop sending you email about your portfolios? (You can turn it back on for any of
+            them, by editing it.)</p>
             <input type="submit" value="Stop sending me email" />
         </form>';
 }

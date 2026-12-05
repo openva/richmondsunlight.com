@@ -155,10 +155,39 @@ test.describe('A day’s page', () => {
     await page.goto('/day/latest/');
     expect(new URL(page.url()).pathname).toMatch(/^\/day\/\d{4}-\d{2}-\d{2}\/$/);
     await expect(page.locator('#coming-up')).toContainText('Joint Subcommittee on Day Page Fixtures');
+    // It links to that day's page, as does the link to the next day.
+    const full = page.locator('#coming-up a', { hasText: 'The full schedule and dockets' });
+    await expect(full).toHaveAttribute('href', /^\/day\/\d{4}-\d{2}-\d{2}\/$/);
+    await expect(page.locator('.day-nav-next')).toBeVisible();
 
     // Other days don't.
     await page.goto(day);
     await expect(page.locator('#coming-up')).toHaveCount(0);
+  });
+
+  test('shows what’s scheduled for a day yet to happen', async ({ page }) => {
+    // day-page-fixtures.sql schedules a meeting on January 14, 2099.
+    const response = await page.goto('/day/2099-01-14/');
+    expect(response.status()).toBe(200);
+    await expect(page.locator('h1')).toContainText('Scheduled: Wednesday, January 14, 2099');
+    await expect(page.locator('.day-scheduled-note')).toBeVisible();
+    await expect(page.locator('#meetings')).toContainText('Joint Subcommittee on Day Page Fixtures');
+    await expect(page.locator('#meetings')).toContainText('10:00 am');
+    // Nothing is "pending" about a day that hasn't happened.
+    await expect(page.locator('#meetings .day-pending')).toHaveCount(0);
+  });
+
+  test('/day/next/ goes to the next day with anything scheduled', async ({ request }) => {
+    const response = await request.get('/day/next/', { maxRedirects: 0 });
+    expect(response.status()).toBe(302);
+    const date = new URL(response.headers().location, 'http://x').pathname.match(/^\/day\/(\d{4}-\d{2}-\d{2})\/$/)[1];
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    expect(date >= today).toBe(true);
+  });
+
+  test('outlines days yet to happen on the calendar', async ({ page }) => {
+    await page.goto('/day/2099/');
+    await expect(page.locator('.day-calendar td.day-upcoming a[href="/day/2099-01-14/"]')).toBeVisible();
   });
 
   test('is a 404 for a day with no page', async ({ request }) => {

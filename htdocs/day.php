@@ -9,10 +9,12 @@
 # (its video, what it did with each bill, and the rest of its docket). It starts with the day's
 # highlights (the bills most likely to interest a reader, and why), and ends with what people said
 # about the day's bills here, and the news about them. On the most recent day, it also shows what's
-# scheduled next. See docs/minutes-replacement.md.
+# scheduled next. A day that hasn't happened yet shows what's scheduled for it: each chamber's floor
+# session, and each meeting and its docket. See docs/minutes-replacement.md.
 #
-# The URL is /day/YYYY-MM-DD/, and /day/latest/ redirects to the most recent day. #house or #senate
-# shows only that chamber.
+# The URL is /day/YYYY-MM-DD/. /day/latest/ redirects to the most recent day, and /day/next/ to the
+# next day with anything scheduled (or, if there isn't one, to the most recent day). #house or
+# #senate shows only that chamber.
 #
 # Everything about the day comes from the API (/1.1/day/{date}.json).
 #
@@ -32,8 +34,16 @@ resume_session();
 # LOCALIZE AND CLEAN UP VARIABLES
 $date = (string) ($_GET['date'] ?? '');
 
-if ($date === 'latest') {
-    $day = Day::from_api('latest');
+if ($date === 'latest' || $date === 'next') {
+    $day = Day::from_api($date);
+    // Without /1.1/day/next.json (as before rs-api has it), the most recent day says what's coming
+    // up next, if anything is, and is the place to go if nothing is.
+    if ($day === null && $date === 'next') {
+        $day = Day::from_api('latest');
+        if (!empty($day['coming_up']['date'])) {
+            $day = ['date' => $day['coming_up']['date']];
+        }
+    }
     if ($day !== null) {
         header('Location: ' . Day::page_path($day['date']), true, 302);
         exit();
@@ -56,6 +66,9 @@ if (parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) !== Day::page_path($day['da
 $year = (int) substr($day['date'], 0, 4);
 $session_year = $year;
 $long_date = date('l, F j, Y', strtotime($day['date']));
+
+# Whether the day is yet to happen. (The API says so, but the date does too.)
+$upcoming = !empty($day['upcoming']) || $day['date'] > date('Y-m-d');
 
 /**
  * A bill's number as people write it (e.g., "HB 1384").
@@ -179,6 +192,14 @@ $when_html = function (array $meeting): string {
 };
 
 /**
+ * A meeting's ID on the page, which committees' pages link to: "meeting-house-courts". Only a
+ * committee's meeting has one.
+ */
+$meeting_id = fn(array $meeting): ?string => $meeting['type'] === 'committee' && !empty($meeting['chamber'])
+    && !empty($meeting['committee']['shortname'])
+    ? 'meeting-' . $meeting['chamber'] . '-' . $meeting['committee']['shortname'] : null;
+
+/**
  * A meeting's heading, linked to its committee's page, if it has one.
  */
 $meeting_heading = function (array $meeting, string $tag): string {
@@ -194,16 +215,17 @@ $meeting_heading = function (array $meeting, string $tag): string {
 # How much happened, in a sentence or two.
 $committee_meetings = array_filter($day['meetings'], fn($m) => $m['type'] !== 'other');
 $summary = Day::summary($day);
-$description = 'What happened in the Virginia General Assembly on ' . $long_date . '.';
+$description = ($upcoming ? 'What’s scheduled in the Virginia General Assembly on ' : 'What happened in the Virginia General Assembly on ')
+    . $long_date . '.';
 
 # PAGE METADATA
-$page_title = $long_date;
+$page_title = ($upcoming ? 'Scheduled: ' : '') . $long_date;
 $site_section = 'day';
 
 $html_head = '
 	<link rel="canonical" href="' . htmlspecialchars($day['url']) . '">
 	<meta name="description" content="' . htmlspecialchars($description . ' ' . implode(' ', $summary)) . '">
-	<meta property="og:title" content="' . htmlspecialchars('The General Assembly, ' . $long_date) . '">
+	<meta property="og:title" content="' . htmlspecialchars('The General Assembly, ' . $long_date . ($upcoming ? ' (scheduled)' : '')) . '">
 	<meta property="og:description" content="' . htmlspecialchars($description) . '">
 	<meta property="og:url" content="' . htmlspecialchars($day['url']) . '">
 	<meta property="og:type" content="website">
@@ -225,6 +247,14 @@ $page_body = '
             . date('l, F j', strtotime($day['next'])) . ' →</a>'
         : '<span></span>')
     . '</nav>';
+
+# A day yet to happen is only what's scheduled, which can change.
+if ($upcoming) {
+    $page_body .= '
+	<p class="day-scheduled-note">This day hasn’t happened yet, so this is what’s scheduled for it,
+	which can change. Once it happens, this page will fill in with the votes, the video, and the
+	minutes.</p>';
+}
 
 # The day's brief, if a language model has written one that passed its checks, and otherwise how
 # much happened.
@@ -329,9 +359,15 @@ if (count($day['chambers']) > 0) {
         $rest = array_filter($chamber['actions'], fn($a) => !in_array($a, $passed, true)
             && !in_array($a, $failed, true) && !in_array($a, $votes, true));
 
+        $scheduled = !empty($chamber['scheduled']);
         $page_body .= '
 		<section class="day-chamber" id="floor-' . $chamber['chamber'] . '" data-chamber="' . $chamber['chamber'] . '">
-			<h3>' . ($chamber['floor'] ? 'The ' . $name : 'Other ' . $name . ' Actions') . '</h3>';
+			<h3>' . ($chamber['floor'] || $scheduled ? 'The ' . $name : 'Other ' . $name . ' Actions') . '</h3>';
+        if ($scheduled) {
+            $page_body .= '
+			<p class="day-meeting-when">Scheduled to meet'
+                . (!empty($chamber['time']) ? ' at ' . date('g:i a', strtotime($chamber['time'])) : '') . '.</p>';
+        }
         if ($chamber['floor'] && count($chamber['videos']) === 0) {
             $page_body .= '
 			<p class="day-pending">There’s no video of this floor session yet.</p>';
@@ -387,6 +423,7 @@ if (count($day['meetings']) > 0) {
     foreach ($day['meetings'] as $meeting) {
         $page_body .= '
 		<article class="day-meeting day-meeting-' . htmlspecialchars($meeting['type']) . '"'
+            . ($meeting_id($meeting) !== null ? ' id="' . htmlspecialchars($meeting_id($meeting)) . '"' : '')
             . (!empty($meeting['chamber']) ? ' data-chamber="' . htmlspecialchars($meeting['chamber']) . '"' : '') . '>
 			' . $meeting_heading($meeting, 'h3') . $when_html($meeting) . $videos_html($meeting['videos']);
         if (count($meeting['actions']) > 0) {
@@ -401,12 +438,13 @@ if (count($day['meetings']) > 0) {
 			</details>';
             } else {
                 $page_body .= '
-			<h4>On the Docket <small>(' . count($meeting['docket']) . ')</small></h4>
-			<p class="day-pending">No actions have been recorded yet.</p>'
+			<h4>On the Docket <small>(' . count($meeting['docket']) . ')</small></h4>'
+                    . ($upcoming ? '' : '
+			<p class="day-pending">No actions have been recorded yet.</p>')
                     . $actions_html(array_map(fn($bill) => ['bill' => $bill, 'text' => '', 'outcome' => null, 'vote' => null], $meeting['docket']), false);
             }
         }
-        if (count($meeting['videos']) + count($meeting['actions']) + count($meeting['docket']) === 0) {
+        if (!$upcoming && count($meeting['videos']) + count($meeting['actions']) + count($meeting['docket']) === 0) {
             $page_body .= '
 			<p class="day-pending">Nothing more is recorded about this meeting yet.</p>';
         }
@@ -520,14 +558,17 @@ if (!empty($day['coming_up'])) {
 		</ul>';
     }
     $page_body .= '
-		<p><a href="' . htmlspecialchars(parse_url($next['schedule_url'], PHP_URL_PATH)) . '">The full schedule and dockets</a></p>
+		<p><a href="' . htmlspecialchars(parse_url($next['url'] ?? $next['schedule_url'], PHP_URL_PATH)) . '">The full schedule and dockets</a></p>
 	</section>';
 }
 
 # PAGE SIDEBAR
 $page_sidebar = '
 	<div class="box" id="about-this-page">
-		<h3>About This Page</h3>
+		<h3>About This Page</h3>' . ($upcoming ? '
+		<p>What the General Assembly has scheduled for this day, from the legislature’s schedule
+		and its committees’ dockets. Committees post their dockets a few days ahead, and change
+		them up to the last minute, so check back.</p>' : '') . '
 		<p>Everything that the General Assembly did on this day, gathered from the legislature’s
 		records: its votes and other actions on bills, its committees’ dockets and schedules, the
 		clerks’ minutes of each floor session, and video of the floor sessions and meetings.</p>
@@ -547,7 +588,7 @@ $page_sidebar = '
 		<ul>
 			<li><a href="/day/' . $year . '/">Every day of ' . $year . '</a></li>
 			<li><a href="/video/' . $year . '/">Every video of ' . $year . '</a></li>
-			<li><a href="/schedule/">The legislature’s schedule</a></li>
+			<li><a href="/day/next/">What’s coming up</a></li>
 			<li><a href="/rss/days/">Get each day by RSS</a>, the morning after</li>
 		</ul>
 	</div>';
