@@ -532,14 +532,13 @@ DROP TABLE IF EXISTS `dashboard_user_data`;
 CREATE TABLE `dashboard_user_data` (
   `user_id` int(8) unsigned NOT NULL,
   `organization` varchar(128) DEFAULT NULL,
-  `email_active` enum('y','n') NOT NULL DEFAULT 'y',
   `last_access` datetime NOT NULL,
   `unsub_hash` char(8) NOT NULL,
   `last_notified` datetime DEFAULT NULL,
   `date_created` datetime NOT NULL,
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`user_id`),
-  KEY `organization_id` (`organization`,`email_active`),
+  KEY `organization_id` (`organization`),
   CONSTRAINT `parent_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE NO ACTION
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;

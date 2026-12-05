@@ -234,7 +234,9 @@ php_value error_reporting 7
 # Portfolios. (Their code is in photosynthesis/, Photosynthesis being their old name.)
 RewriteRule ^portfolios/?$ /photosynthesis/index.php [QSA,L]
 RewriteRule ^portfolios/organizations/?$ /photosynthesis/list-portfolios.php [QSA,L]
-RewriteRule ^portfolios/preferences/?$ /photosynthesis/preferences.php [QSA,L]
+# Portfolios' preferences were the account's (name, email address, password), and whether to send
+# email, which each portfolio now says for itself.
+RewriteRule ^portfolios/preferences/?$ /account/ [R=301,L]
 RewriteRule ^portfolios/edit/([a-z0-9]{5})/?$ /photosynthesis/edit-portfolio.php?hash=$1 [QSA,L]
 RewriteRule ^portfolios/notes/([a-z0-9]{5})-([0-9]+)/?$ /photosynthesis/bill-notes.php?hash=$1&id=$2 [QSA,L]
 RewriteRule ^portfolios/unsubscribe/([a-z0-9]{8})/$ /photosynthesis/unsubscribe.php?hash=$1 [QSA,L]
@@ -250,7 +252,7 @@ RewriteRule ^photosynthesis/portfolios/?$ /portfolios/organizations/ [R=301,L]
 RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
 RewriteRule ^photosynthesis/portfolios/edit/([a-z0-9]{5})/?$ /portfolios/edit/$1/ [R=301,L]
 RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
-RewriteRule ^photosynthesis/preferences/?$ /portfolios/preferences/ [R=301,L]
+RewriteRule ^photosynthesis/preferences/?$ /account/ [R=301,L]
 RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
 RewriteRule ^photosynthesis/notes/([a-z0-9]{5})-([0-9]+)/?$ /portfolios/notes/$1-$2/ [R=301,L]
 RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
@@ -260,7 +262,6 @@ RewriteRule ^photosynthesis/rss/portfolio/([a-z0-9]{5})/?$ /portfolios/$1/rss/ [
 RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
 RewriteRule ^photosynthesis/([a-z0-9]{5})/$ /portfolios/$1/ [R=301,L]
 RewriteRule ^photosynthesis/portfolios/edit/([a-z0-9]{5})/?$ /photosynthesis/edit-portfolio.php?hash=$1 [QSA,L]
-RewriteRule ^photosynthesis/preferences/?$ /photosynthesis/preferences.php [QSA,L]
 RewriteRule ^photosynthesis/notes/([a-z0-9]{5})-([0-9]+)/?$ /photosynthesis/bill-notes.php?hash=$1&id=$2 [QSA,L]
 RewriteRule ^photosynthesis/unsubscribe/([a-z0-9]{8})/$ /photosynthesis/unsubscribe.php?hash=$1 [QSA,L]
 

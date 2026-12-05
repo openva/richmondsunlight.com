@@ -268,7 +268,7 @@ class PortfolioTest extends TestCase
         $this->users[] = $user_id;
         mysqli_execute_query(
             $GLOBALS['db'],
-            'INSERT INTO dashboard_user_data SET user_id = ?, email_active = "y", unsub_hash = "depart01", last_access = NOW(), date_created = NOW()',
+            'INSERT INTO dashboard_user_data SET user_id = ?, unsub_hash = "depart01", last_access = NOW(), date_created = NOW()',
             [$user_id]
         );
         $portfolio = Portfolio::create($user_id, ['name' => 'Bills']);
@@ -305,9 +305,8 @@ class PortfolioTest extends TestCase
         $this->assertSame(0, $this->rows('SELECT COUNT(*) FROM dashboard_user_data WHERE user_id = ?', [$user_id]));
 
         $this->assertNotNull(Portfolio::create($user_id, ['name' => 'Bills']));
-        $result = mysqli_execute_query($GLOBALS['db'], 'SELECT email_active, unsub_hash FROM dashboard_user_data WHERE user_id = ?', [$user_id]);
+        $result = mysqli_execute_query($GLOBALS['db'], 'SELECT unsub_hash FROM dashboard_user_data WHERE user_id = ?', [$user_id]);
         $settings = mysqli_fetch_assoc($result);
-        $this->assertSame('y', $settings['email_active']);
         $this->assertMatchesRegularExpression('/^[a-z0-9]{8}$/', $settings['unsub_hash']);
 
         // Only once.

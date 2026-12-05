@@ -202,7 +202,7 @@ if (!function_exists('create_user')) {
             $hash = mb_substr(str_shuffle('bcdfghjklmnpqrstvxyz0123456789'), 0, 8);
 
             $sql = 'INSERT INTO dashboard_user_data
-                SET user_id = ?, email_active = "y", last_access = NOW(), date_created = NOW(),
+                SET user_id = ?, last_access = NOW(), date_created = NOW(),
                 unsub_hash = ?';
             $params = [mysqli_insert_id($GLOBALS['db']), $hash];
             foreach ($dashboard as $field => $value) {

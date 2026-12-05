@@ -126,7 +126,7 @@ class Portfolio
 
     /**
      * Make sure that a user has Photosynthesis settings (a dashboard_user_data row), which email
-     * needs: whether it's on, and the hash in its unsubscribe link. They're made when a user first
+     * needs: the hash in its unsubscribe link, and when it was last sent. They're made when a user first
      * makes a portfolio or adds a bill.
      */
     public static function ensure_user_data(int $user_id): void
@@ -143,7 +143,7 @@ class Portfolio
             mysqli_execute_query(
                 $GLOBALS['db'],
                 'INSERT IGNORE INTO dashboard_user_data
-                SET user_id = ?, email_active = "y", last_access = NOW(), unsub_hash = ?, date_created = NOW()',
+                SET user_id = ?, last_access = NOW(), unsub_hash = ?, date_created = NOW()',
                 [$user_id, $hash]
             );
         } catch (mysqli_sql_exception $e) {

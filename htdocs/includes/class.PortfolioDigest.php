@@ -73,8 +73,8 @@ class PortfolioDigest
     }
 
     /**
-     * The users who get email: those with email on (dashboard_user_data.email_active), a valid
-     * address, and a portfolio set to send it (notify = "daily").
+     * The users who get email: those with a valid address, and a portfolio set to send it
+     * (notify = "daily").
      *
      * @return array[] Each with user_id, name, email, unsub_hash, last_notified, and portfolios
      *     (those set to send email, by name: each with hash, name, and bill_ids, but those hidden
@@ -88,7 +88,6 @@ class PortfolioDigest
                 JOIN users ON users.id = d.user_id
                 JOIN dashboard_portfolios p ON p.user_id = d.user_id AND p.notify = "daily"
                 LEFT JOIN dashboard_bills b ON b.portfolio_id = p.id AND b.excluded = "n"
-                WHERE d.email_active = "y"
                 ORDER BY users.id, p.name, p.id, b.bill_id';
         $result = mysqli_query($GLOBALS['db'], $sql);
         $recipients = [];
@@ -357,30 +356,48 @@ class PortfolioDigest
     }
 
     /**
-     * Whether a user, by the hash in their unsubscribe link, gets email: true, false, or null if
-     * there's no such user.
+     * Whether a user, by the hash in their unsubscribe link, gets email (any of their portfolios
+     * is set to send it): true, false, or null if there's no such user.
      */
     public static function subscribed(string $unsub_hash): ?bool
     {
-        if (preg_match('/^[a-z0-9]{8}$/', $unsub_hash) !== 1) {
+        $user_id = self::unsubscriber($unsub_hash);
+        if ($user_id === null) {
             return null;
         }
         $result = mysqli_execute_query(
             $GLOBALS['db'],
-            'SELECT email_active FROM dashboard_user_data WHERE unsub_hash = ?',
-            [$unsub_hash]
+            'SELECT 1 FROM dashboard_portfolios WHERE user_id = ? AND notify = "daily" LIMIT 1',
+            [$user_id]
         );
-        $row = $result ? mysqli_fetch_assoc($result) : null;
-        return $row ? $row['email_active'] == 'y' : null;
+        return $result !== false && mysqli_num_rows($result) > 0;
     }
 
     /**
-     * Stop sending email to a user, by the hash in their unsubscribe link. (They can turn it back
-     * on in their preferences.) Returns their user ID, or null if there's no such user.
+     * Stop sending email to a user, by the hash in their unsubscribe link: each of their portfolios
+     * is set to send none. (They can turn it back on for any of them, by editing it.) Returns their
+     * user ID, or null if there's no such user.
      */
     public static function unsubscribe(string $unsub_hash): ?int
     {
-        if (self::subscribed($unsub_hash) === null) {
+        $user_id = self::unsubscriber($unsub_hash);
+        if ($user_id === null) {
+            return null;
+        }
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'UPDATE dashboard_portfolios SET notify = "none" WHERE user_id = ?',
+            [$user_id]
+        );
+        return $user_id;
+    }
+
+    /**
+     * The user whose unsubscribe link has this hash, or null if there's none.
+     */
+    private static function unsubscriber(string $unsub_hash): ?int
+    {
+        if (preg_match('/^[a-z0-9]{8}$/', $unsub_hash) !== 1) {
             return null;
         }
         $result = mysqli_execute_query(
@@ -388,13 +405,8 @@ class PortfolioDigest
             'SELECT user_id FROM dashboard_user_data WHERE unsub_hash = ?',
             [$unsub_hash]
         );
-        $user_id = (int) mysqli_fetch_row($result)[0];
-        mysqli_execute_query(
-            $GLOBALS['db'],
-            'UPDATE dashboard_user_data SET email_active = "n" WHERE user_id = ?',
-            [$user_id]
-        );
-        return $user_id;
+        $row = $result ? mysqli_fetch_row($result) : null;
+        return $row ? (int) $row[0] : null;
     }
 
     /**
