@@ -41,7 +41,7 @@ if ($year !== null) {
     # A year to come has a calendar once anything is scheduled for it.
     if ($year > $this_year && count($days) === 0) {
         http_response_code(404);
-        include '404.php';
+        include_once '404.php';
         exit();
     }
 } else {
