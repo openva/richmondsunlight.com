@@ -170,11 +170,61 @@ class PortfolioView
             : self::form($form_data, $id . '-', true);
 
         return '
-	<dialog id="' . $id . '" class="edit-portfolio" aria-labelledby="' . $id . '-title">
+	<dialog id="' . $id . '" class="portfolio-dialog" aria-labelledby="' . $id . '-title">
 		<header>
 			<h2 id="' . $id . '-title">Edit ' . Portfolio::text($portfolio['name']) . '</h2>
 			<form method="dialog"><button type="submit" aria-label="Close">&#x2715;</button></form>
 		</header>' . $form . '
+	</dialog>';
+    }
+
+    /**
+     * The "Create a portfolio" button, which opens the dialog for creating one (create_dialog())
+     * over the page (htdocs/js/portfolio-edit.js). Without JavaScript, it goes to a page with the
+     * same forms, /portfolios/create/.
+     */
+    public static function create_link(): string
+    {
+        return '<a href="/portfolios/create/" class="create-portfolio" data-dialog="create-portfolio">Create a portfolio</a>';
+    }
+
+    /**
+     * The forms for creating a portfolio, normal and smart, each in a tab. In a dialog, each has a
+     * button to close the dialog.
+     */
+    public static function create_forms(bool $dialog = false): string
+    {
+        return '
+		<div id="create-portfolios" class="tabs">
+			<ul>
+				<li><a href="#create-normal-portfolio">Portfolio</a></li>
+				<li><a href="#create-smart-portfolio">Smart Portfolio</a></li>
+			</ul>
+
+			<div id="create-normal-portfolio">
+				<p>A list of bills that you choose.</p>
+				' . self::form([], 'new-', $dialog) . '
+			</div>
+
+			<div id="create-smart-portfolio">
+				<p>A list that fills itself, with every bill that matches what you choose here, as bills
+				are filed, tagged, and referred.</p>
+				' . self::smart_form([], 'new-smart-', $dialog) . '
+			</div>
+		</div>';
+    }
+
+    /**
+     * The dialog for creating a portfolio, with its forms (create_forms()).
+     */
+    public static function create_dialog(): string
+    {
+        return '
+	<dialog id="create-portfolio" class="portfolio-dialog" aria-labelledby="create-portfolio-title">
+		<header>
+			<h2 id="create-portfolio-title">Create a Portfolio</h2>
+			<form method="dialog"><button type="submit" aria-label="Close">&#x2715;</button></form>
+		</header>' . self::create_forms(true) . '
 	</dialog>';
     }
 

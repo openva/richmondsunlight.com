@@ -182,6 +182,7 @@ class PortfolioViewTest extends TestCase
     public function testAPageOfFormsHasNoDuplicateIds(): void
     {
         $html = PortfolioView::form([], 'normal-') . PortfolioView::smart_form([], 'smart-')
+            . PortfolioView::create_dialog()
             . PortfolioView::edit_dialog(['id' => 1, 'hash' => 'abc12', 'name' => 'Water', 'notes' => '', 'type' => 'normal',
                 'public' => 'y', 'notify' => 'none'])
             . PortfolioView::edit_dialog(['id' => 2, 'hash' => 'xyz34', 'name' => 'Schools', 'notes' => '', 'type' => 'smart',
@@ -205,6 +206,29 @@ class PortfolioViewTest extends TestCase
         $this->assertSame('education', $this->value($xpath, '//input[@id="edit-xyz34-tag-1"]/@value'));
         $this->assertSame('n', $this->value($xpath, '//input[@name="form_data[public]"][@checked]/@value'));
         $this->assertSame('dialog', $this->value($xpath, '//header/form/@method'));
+    }
+
+    /**
+     * The dialog for creating a portfolio has both forms, each in a tab, each with a button that
+     * closes the dialog; the button that opens it goes to a page with them, without JavaScript.
+     */
+    public function testTheCreateDialog(): void
+    {
+        $xpath = $this->dom(PortfolioView::create_dialog());
+
+        $this->assertSame('create-portfolio-title', $this->value($xpath, '//dialog[@id="create-portfolio"]/@aria-labelledby'));
+        $this->assertSame('Create a Portfolio', $this->value($xpath, '//h2[@id="create-portfolio-title"]'));
+        $this->assertSame('y', $this->value($xpath, '//div[@id="create-normal-portfolio"]//input[@name="add-portfolio"]/@value'));
+        $this->assertSame('y', $this->value($xpath, '//div[@id="create-smart-portfolio"]//input[@name="add-smart-portfolio"]/@value'));
+        $this->assertSame(2, $xpath->query('//form[@method="post"][@action="/photosynthesis/process-actions.php"]')->length);
+        $this->assertSame(2, $xpath->query('//button[@formmethod="dialog"]')->length);
+
+        $link = $this->dom(PortfolioView::create_link());
+        $this->assertSame('/portfolios/create/', $this->value($link, '//a/@href'));
+        $this->assertSame('create-portfolio', $this->value($link, '//a/@data-dialog'));
+
+        // On its own page, there's no dialog to close.
+        $this->assertSame(0, $this->dom(PortfolioView::create_forms())->query('//button[@formmethod="dialog"]')->length);
     }
 
     public function testThePortfolioScriptForAPublicPortfolio(): void

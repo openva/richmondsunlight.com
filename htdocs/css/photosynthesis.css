@@ -240,14 +240,23 @@ div#add-bill-form {
 		gap: 0.5em;
 	}
 
-/* Portfolio Creation Tabs */
-div#create-portfolios {
-	width: 300px;
-	float: right;
+/* The button that opens the dialog for creating a portfolio */
+p.create-portfolio {
+	margin: 0 0 1.5em 0;
+	text-align: right;
 }
-	div#create-portfolios h1 {
-		font-size: 1.3em;
+	p.create-portfolio a {
+		display: inline-block;
+		padding: 0.4em 0.9em;
+		border-radius: 4px;
+		background-color: #243a51;
+		color: #fff;
+		text-decoration: none;
 	}
+		p.create-portfolio a:hover,
+		p.create-portfolio a:focus-visible {
+			background-color: #0095eb;
+		}
 ul.tabs li a {
 	width: 100px;
 }
@@ -388,8 +397,9 @@ form.delete-portfolio {
 		font-style: italic;
 	}
 
-/* Editing a portfolio, in a dialog over /portfolios/ (htdocs/js/portfolio-edit.js opens it) */
-dialog.edit-portfolio {
+/* Creating or editing a portfolio, in a dialog over /portfolios/ (htdocs/js/portfolio-edit.js
+   opens it) */
+dialog.portfolio-dialog {
 	box-sizing: border-box;
 	width: min(34em, calc(100% - 2em));
 	max-height: calc(100dvh - 2em);
@@ -400,56 +410,63 @@ dialog.edit-portfolio {
 	box-shadow: 0 0.5em 2em rgb(0 0 0 / 0.35);
 	overflow: auto;
 }
-	dialog.edit-portfolio::backdrop {
+	dialog.portfolio-dialog::backdrop {
 		background-color: rgb(0 0 0 / 0.45);
 		backdrop-filter: blur(3px);
 	}
-	dialog.edit-portfolio header {
+	dialog.portfolio-dialog header {
 		display: flex;
 		justify-content: space-between;
 		align-items: baseline;
 		gap: 1em;
 	}
-		dialog.edit-portfolio h2 {
+		dialog.portfolio-dialog h2 {
 			margin: 0 0 0.5em 0;
 			font-size: 1.3em;
 		}
-		dialog.edit-portfolio header button {
+		dialog.portfolio-dialog header button {
 			background: none;
 			border: 0;
 			padding: 0.25em;
 			font-size: 1.2em;
 			cursor: pointer;
 		}
-	dialog.edit-portfolio tr {
+	dialog.portfolio-dialog tr {
 		border: 0;
 	}
-	dialog.edit-portfolio fieldset.portfolio-fields,
-	dialog.edit-portfolio table.form {
+	dialog.portfolio-dialog fieldset.portfolio-fields,
+	dialog.portfolio-dialog table.form {
 		width: 100%;
 		padding: 0;
 	}
-	dialog.edit-portfolio fieldset.portfolio-fields input[type=text],
-	dialog.edit-portfolio fieldset.portfolio-fields textarea {
+	dialog.portfolio-dialog fieldset.portfolio-fields input[type=text],
+	dialog.portfolio-dialog fieldset.portfolio-fields textarea {
 		box-sizing: border-box;
 		width: 100%;
 	}
-	dialog.edit-portfolio .warning {
+	/* The forms for creating a portfolio, each in a tab. */
+	dialog.portfolio-dialog div#create-portfolios .tabs-panel {
+		padding: 0.25em 0.5em 0.5em;
+	}
+		dialog.portfolio-dialog div#create-portfolios .tabs-panel > p {
+			margin: 0.25em 0 0.5em;
+		}
+	dialog.portfolio-dialog .warning {
 		font-size: 0.9em;
 	}
-	dialog.edit-portfolio .buttons {
+	dialog.portfolio-dialog .buttons {
 		text-align: right;
 	}
-		dialog.edit-portfolio .buttons .cancel {
+		dialog.portfolio-dialog .buttons .cancel {
 			margin-left: 0.5em;
 		}
 /* The page behind the dialog doesn't scroll. */
-body:has(dialog.edit-portfolio[open]) {
+body:has(dialog.portfolio-dialog[open]) {
 	overflow: hidden;
 }
 /* On a phone, the dialog fills the screen. */
 @media (max-width: 600px) {
-	dialog.edit-portfolio {
+	dialog.portfolio-dialog {
 		width: 100%;
 		max-width: none;
 		height: 100dvh;

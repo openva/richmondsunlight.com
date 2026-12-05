@@ -95,6 +95,10 @@ if (count($normal) > 0) {
 		</div>';
 }
 
+# The button for making another portfolio.
+$page_body .= '
+		<p class="create-portfolio">' . PortfolioView::create_link() . '</p>';
+
 # All of the user's portfolios, each with a dialog for editing it.
 $dialogs = '';
 foreach (Portfolio::for_user((int) $user['id']) as $portfolio) {
@@ -159,26 +163,8 @@ foreach (Portfolio::for_user((int) $user['id']) as $portfolio) {
 }
 $page_body .= $dialogs;
 
-# Making more portfolios, normal and smart.
-$page_body .= '
-	<div id="create-portfolios" class="tabs">
-		<h1>Create a Portfolio</h1>
-		<ul>
-			<li><a href="#create-portfolio">Portfolio</a></li>
-			<li><a href="#create-smart-portfolio">Smart Portfolio</a></li>
-		</ul>
-
-		<div id="create-portfolio">
-			<p>A list of bills that you choose.</p>
-			' . PortfolioView::form([], 'new-') . '
-		</div>
-
-		<div id="create-smart-portfolio">
-			<p>A list that fills itself, with every bill that matches what you choose here, as bills
-			are filed, tagged, and referred.</p>
-			' . PortfolioView::smart_form([], 'new-smart-') . '
-		</div>
-	</div>';
+# Making more portfolios, normal and smart, in a dialog (opened by the button at the top).
+$page_body .= PortfolioView::create_dialog();
 
 # The last thing that we do is up the last access date in the session data.
 $_SESSION['last_access'] = time();

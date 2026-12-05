@@ -238,6 +238,7 @@ RewriteRule ^portfolios/organizations/?$ /photosynthesis/list-portfolios.php [QS
 # email, which each portfolio now says for itself.
 RewriteRule ^portfolios/preferences/?$ /account/ [R=301,L]
 RewriteRule ^portfolios/edit/([a-z0-9]{5})/?$ /photosynthesis/edit-portfolio.php?hash=$1 [QSA,L]
+RewriteRule ^portfolios/create/?$ /photosynthesis/create-portfolio.php [QSA,L]
 RewriteRule ^portfolios/notes/([a-z0-9]{5})-([0-9]+)/?$ /photosynthesis/bill-notes.php?hash=$1&id=$2 [QSA,L]
 RewriteRule ^portfolios/unsubscribe/([a-z0-9]{8})/$ /photosynthesis/unsubscribe.php?hash=$1 [QSA,L]
 RewriteRule ^portfolios/([a-z0-9]{5})/$ /photosynthesis/public-portfolio.php?hash=$1 [QSA,L]

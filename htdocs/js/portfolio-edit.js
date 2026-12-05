@@ -1,10 +1,12 @@
 /*
- * Editing a portfolio, on /portfolios/
+ * Creating and editing portfolios, on /portfolios/
  *
  * A portfolio's "edit" link opens a dialog over the page, with the portfolio's form in it
- * (PortfolioView::edit_dialog()). The dialog does the rest itself: Esc, its close button, and its
- * Cancel button close it, and saving posts the form to the portfolio's edit page, which comes back
- * to /portfolios/. Without this script (or without dialogs), the link goes to that edit page.
+ * (PortfolioView::edit_dialog()), and the "Create a portfolio" button opens one with the forms for
+ * creating one (PortfolioView::create_dialog()). The dialog does the rest itself: Esc, its close
+ * button, and its Cancel buttons close it, and saving posts the form, which comes back to
+ * /portfolios/. Without this script (or without dialogs), each link goes to a page with its form
+ * (/portfolios/edit/{hash}/ or /portfolios/create/).
  *
  * It also copies a public portfolio's embed code (PortfolioView::embed()), whose Copy button is
  * hidden until this script shows it.

@@ -54,6 +54,12 @@ async function act(page, form) {
   return resp.json();
 }
 
+// Open the dialog for creating a portfolio, on /portfolios/.
+async function openCreate(page) {
+  await page.locator('p.create-portfolio a').click();
+  await expect(page.locator('dialog#create-portfolio')).toBeVisible();
+}
+
 // The hash of the newest of the logged-in user's portfolios with this name.
 async function hashOf(page, name) {
   await page.goto('/portfolios/');
@@ -92,14 +98,15 @@ test.describe('Photosynthesis', () => {
   test('logged-in user can create a new portfolio', async ({ page }) => {
     await loginTestUser(page);
     await page.goto('/portfolios/');
+    await openCreate(page);
 
     const portfolioName = `Playwright Portfolio ${Date.now()}`;
     const createForm = page.locator('form:has(input[name="add-portfolio"])');
     await createForm.locator('input[name="form_data[name]"]').fill(portfolioName);
     await createForm.locator('input[type="submit"][value="Create"]').click();
 
-    await expect(page).toHaveURL(/\/portfolios\/$/, { timeout: 10000 });
-    // The new portfolio appears, with its name as a heading.
+    // It goes to the new portfolio, which has its name as a heading.
+    await expect(page).toHaveURL(/\/portfolios\/#[a-z0-9]{5}$/, { timeout: 10000 });
     await expect(page.locator('h1').filter({ hasText: portfolioName })).toBeVisible({ timeout: 15000 });
   });
 
@@ -139,6 +146,7 @@ test.describe('Photosynthesis', () => {
     await loginTestUser(page);
     await page.goto('/portfolios/');
     const name = `<script>window.portfolioXss = 1</script><b>Bold</b> ${Date.now()}`;
+    await openCreate(page);
     const createForm = page.locator('form:has(input[name="add-portfolio"])');
     await createForm.locator('input[name="form_data[name]"]').fill(name);
     await createForm.locator('input[name="form_data[notes]"], textarea[name="form_data[notes]"]').fill('<img src=x onerror="window.notesXss = 1">Notes');
@@ -161,6 +169,7 @@ test.describe('Photosynthesis', () => {
     await page.goto('/portfolios/');
     const stamp = Date.now();
 
+    await openCreate(page);
     const normal = page.locator('form:has(input[name="add-portfolio"])');
     await normal.locator('input[name="form_data[name]"]').fill(`Second ${stamp}`);
     await Promise.all([page.waitForNavigation(), normal.locator('input[type="submit"]').click()]);
@@ -168,6 +177,7 @@ test.describe('Photosynthesis', () => {
     // Bills can now be added to either.
     await expect(page.locator('#add-bill-form select[name="portfolio"] option[value="pwt04"]')).toHaveCount(1);
 
+    await openCreate(page);
     await page.locator('a[href="#create-smart-portfolio"]').click();
     const smart = page.locator('form:has(input[name="add-smart-portfolio"])');
     await smart.locator('input[name="form_data[name]"]').fill(`Dogs ${stamp}`);
@@ -268,6 +278,7 @@ test.describe('Photosynthesis', () => {
     await loginAs(page, 'testuser@example.com');
     await page.goto('/portfolios/');
     const name = `By tag ${Date.now()}`;
+    await openCreate(page);
     await page.locator('a[href="#create-smart-portfolio"]').click();
     const form = page.locator('form:has(input[name="add-smart-portfolio"])');
     await form.locator('input[name="form_data[name]"]').fill(name);
@@ -332,6 +343,7 @@ test.describe('Photosynthesis', () => {
   test('a smart portfolio’s form is checked before it’s sent', async ({ page }) => {
     await loginAs(page, 'testuser@example.com');
     await page.goto('/portfolios/');
+    await openCreate(page);
     await page.locator('a[href="#create-smart-portfolio"]').click();
     const form = page.locator('form:has(input[name="add-smart-portfolio"])');
     const name = form.locator('input[name="form_data[name]"]');
@@ -423,6 +435,31 @@ test.describe('Photosynthesis', () => {
     await expect(page.locator(`#hidden-${hash}`)).toContainText('HB1591');
 
     expect((await act(page, { 'delete-portfolio': hash })).success).toBe(true);
+  });
+
+  test('a portfolio is created in a dialog over the page, which can be closed', async ({ page }) => {
+    await loginTestUser(page);
+    await page.goto('/portfolios/');
+    const dialog = page.locator('dialog#create-portfolio');
+    await expect(dialog).toBeHidden();
+    // Nothing for creating one is on the page itself.
+    await expect(page.locator('form:has(input[name="add-portfolio"])').first()).toBeHidden();
+
+    await openCreate(page);
+    // The name is ready to type in.
+    await expect(dialog.locator('#new-name')).toBeFocused();
+    await dialog.locator('#new-name').fill('Not made');
+    await dialog.locator('#create-normal-portfolio button.cancel').click();
+    await expect(dialog).toBeHidden();
+    // Closing it forgets what was typed.
+    await openCreate(page);
+    await expect(dialog.locator('#new-name')).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await openCreate(page);
+    await dialog.locator('header button[aria-label="Close"]').click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('h1', { hasText: 'Not made' })).toHaveCount(0);
   });
 
   test('a portfolio is edited in a dialog over the page', async ({ page }) => {
@@ -554,6 +591,33 @@ test.describe('Photosynthesis', () => {
     await page.goto('/portfolios/pwte1/');
     await expect(page.locator('h1')).toContainText('Empty Portfolio');
     await expect(page.locator('text=This portfolio has no bills.')).toBeVisible();
+  });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('the Create button goes to a page with the forms, which make a portfolio', async ({ page }) => {
+      await loginTestUser(page);
+      await page.goto('/portfolios/');
+      await expect(page.locator('p.create-portfolio a')).toHaveAttribute('href', '/portfolios/create/');
+      await page.goto('/portfolios/create/');
+      const form = page.locator('form:has(input[name="add-portfolio"])');
+      const name = `Without script ${Date.now()}`;
+      await form.locator('input[name="form_data[name]"]').fill(name);
+      await Promise.all([page.waitForNavigation(), form.locator('input[type="submit"]').click()]);
+      await expect(page).toHaveURL(/\/portfolios\/#[a-z0-9]{5}$/);
+      await expect(page.locator('h1', { hasText: name })).toBeVisible();
+
+      // A smart portfolio without a criterion comes back here, saying why.
+      await page.goto('/portfolios/create/');
+      const smart = page.locator('form:has(input[name="add-smart-portfolio"])');
+      await smart.locator('input[name="form_data[name]"]').fill('Nothing');
+      await Promise.all([page.waitForNavigation(), smart.locator('input[type="submit"]').click()]);
+      await expect(page).toHaveURL(/\/portfolios\/create\/$/);
+      await expect(page.locator('#messages')).toContainText('a tag, a patron, or a committee');
+
+      expect((await act(page, { 'delete-portfolio': await hashOf(page, name) })).success).toBe(true);
+    });
   });
 
   test('an email’s unsubscribe link asks, then turns off each portfolio’s email, which editing one turns back on', async ({ page }) => {
