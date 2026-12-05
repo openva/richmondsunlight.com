@@ -318,13 +318,14 @@ EOD;
 
 	<h3>Instructions</h3>
 	<p>Replace <code>2026</code> with the year you want. Lists every day of that year that has
-	anything recorded (video, minutes, a meeting, or a vote or other decision on a bill), oldest
-	first.</p>
+	anything recorded (video, minutes, a meeting, or a vote or other decision on a bill), or, for a
+	day yet to happen, anything scheduled (a meeting or a docket), oldest first.</p>
 
 	<h3>Returns</h3>
 	<ul>
 		<li>date</li>
 		<li>url (the day’s page on Richmond Sunlight)</li>
+		<li>upcoming (whether the day is yet to happen)</li>
 		<li>floor (the chambers that met on the floor: <code>house</code>, <code>senate</code>)</li>
 		<li>videos, meetings, and actions (how many of each there were)</li>
 	</ul>
@@ -337,17 +338,22 @@ EOD;
 	<h3>Example URI</h3>
 	<p><code>https://api.richmondsunlight.com/1.1/day/2026-01-26.json</code></p>
 	<p><code>https://api.richmondsunlight.com/1.1/day/latest.json</code> (the most recent day)</p>
+	<p><code>https://api.richmondsunlight.com/1.1/day/next.json</code> (the next day with anything
+	scheduled: today, or, after 4 p.m., from tomorrow on)</p>
 
 	<h3>Instructions</h3>
-	<p>Replace <code>2026-01-26</code> with the date you want. A day’s record fills in over a day
-	or two, as its votes, video, and minutes arrive.</p>
+	<p>Replace <code>2026-01-26</code> with the date you want. A day that hasn’t happened yet has
+	only what’s scheduled for it: each chamber’s floor session, and each meeting and its docket. A
+	day’s record fills in over a day or two, as its votes, video, and minutes arrive.</p>
 
 	<h3>Returns</h3>
 	<ul>
-		<li>date, url, and in_session (outside of a session, a day has only meetings)</li>
-		<li>previous and next (the nearest days before and after with records)</li>
+		<li>date, url, upcoming (whether the day is yet to happen), and in_session (outside of a
+		session, a day has only meetings)</li>
+		<li>previous and next (the nearest days before and after with records, or with anything
+		scheduled)</li>
 		<li>chambers (each chamber’s floor session: its videos, its minutes, and its actions on
-		bills that weren’t in a committee)</li>
+		bills that weren’t in a committee, and whether it’s scheduled but hasn’t yet met, and when)</li>
 		<li>meetings (each committee, subcommittee, or other meeting: its time and place, its
 		videos, its actions on bills, and the rest of its docket)</li>
 		<li>highlights (up to ten of the day’s bills that are most likely to interest a reader, best
@@ -362,15 +368,15 @@ EOD;
 		none)</li>
 		<li>site_activity (comments posted that day on the day’s bills, how those bills are doing
 		in our polls, and the year’s bills that the most people looked at that day)</li>
-		<li>coming_up (on the most recent day only: the next day with anything scheduled, and its
-		meetings and dockets)</li>
+		<li>coming_up (on the most recent day only: the next day with anything scheduled, its page’s
+		url, and its meetings and dockets; schedule_url is deprecated, and is the same as url)</li>
 	</ul>
 	<p>Each action has its bill, its text, its type (e.g., <code>passed</code>,
 	<code>committee</code>, <code>subcommittee</code>, <code>reading</code>), its outcome
 	(<code>advanced</code>, <code>stopped</code>, or <code>incorporated</code>), and its vote (the
 	tally, or that it was a voice vote, whether it was close, and the roll call’s URL).</p>
 
-	<p>Returns 404 if nothing is recorded for that date, or it hasn’t happened yet.</p>
+	<p>Returns 404 if nothing is recorded or scheduled for that date.</p>
 
 
 	<h2 id="tag-suggest">Tag suggestions</h2>

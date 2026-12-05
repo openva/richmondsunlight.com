@@ -21,7 +21,7 @@ const pages = [
   '/committee/senate/local-government/',
   '/day/2026/',
   '/day/2026-01-26/',
-  '/schedule/',
+  '/day/next/',
   '/statistics/',
   '/places/',
   '/places/richmond/',
@@ -65,7 +65,7 @@ test('the phone menu opens, and its sections open on a tap', async ({ page }) =>
   await expect(page.locator('#nav-toggle')).toHaveAttribute('aria-expanded', 'true');
 
   // Every section is listed.
-  for (const name of ['Home', 'Bills', 'Legislators', 'Places', 'Tools', 'Video', 'Schedule', 'Stats', 'About']) {
+  for (const name of ['Home', 'Bills', 'Legislators', 'Places', 'Tools', 'Daily', 'Stats', 'About']) {
     await expect(nav.locator('> li').filter({ hasText: name }).first()).toBeVisible();
   }
 
@@ -75,6 +75,6 @@ test('the phone menu opens, and its sections open on a tap', async ({ page }) =>
   await expect(page.locator('#t-bills .nav-section-link a')).toBeVisible();
 
   // A section without a submenu goes to its page.
-  await page.locator('#t-schedule > a').tap();
-  await expect(page).toHaveURL(/\/schedule\/$/);
+  await page.locator('#t-stats > a').tap();
+  await expect(page).toHaveURL(/\/statistics\/$/);
 });

@@ -54,15 +54,25 @@ test('/committee/senate/local-government/ renders bills list with bill links', a
 });
 
 // ---------------------------------------------------------------------------
-// Schedule page with docketed bills
+// A day's dockets (formerly the schedule page)
 // ---------------------------------------------------------------------------
 
 // 2025-01-13 has a docket entry for SB839 in committee 21 (senate/local-government).
-test('/schedule/2025/01/13/ shows docket listing with bill links', async ({ page }) => {
-  await page.goto('/schedule/2025/01/13/');
+test('/day/2025-01-13/ shows the docket, with bill links', async ({ page }) => {
+  await page.goto('/day/2025-01-13/');
   await expect(
-    page.locator('table.bill-listing a[href*="/bill/"]').first()
+    page.locator('#meetings a.day-bill-number[href*="/bill/"]').first()
   ).toBeVisible({ timeout: 10000 });
+});
+
+test('/schedule/ URLs go to days’ pages', async ({ request }) => {
+  let response = await request.get('/schedule/2025/01/13/', { maxRedirects: 0 });
+  expect(response.status()).toBe(301);
+  expect(new URL(response.headers().location, 'http://x').pathname).toBe('/day/2025-01-13/');
+
+  response = await request.get('/schedule/', { maxRedirects: 0 });
+  expect(response.status()).toBe(302);
+  expect(new URL(response.headers().location, 'http://x').pathname).toBe('/day/next/');
 });
 
 // ---------------------------------------------------------------------------

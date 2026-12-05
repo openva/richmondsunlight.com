@@ -16,7 +16,8 @@
 -- A party caucus, which days leave out.
 -- A meeting on January 27, 2026, so that January 26 isn't the most recent day, even where there's
 -- nothing later (as in CI), since the most recent day is the only one that shows what's coming up.
--- A meeting on January 14, 2099, so that the most recent day always has something coming up.
+-- A meeting on January 14, 2099, so that the most recent day always has something coming up, and
+-- there's always a day yet to happen (/day/2099-01-14/).
 --
 -- For the day's highlights and the sections after them, HB 341 also has a news story (the next
 -- day), a comment, page views from three people, and ten poll votes. (docker-setup-site.sh scores

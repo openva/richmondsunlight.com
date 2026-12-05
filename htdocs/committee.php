@@ -93,9 +93,8 @@ $page_sidebar .= '
 if (isset($committee->meeting->next)) {
     $page_sidebar .= '<p>The next scheduled meeting is on ' . $committee->meeting->next . '. '
         . number_format($committee->meeting->bill_count) . ' bills are on the agenda.
-		<a href="/schedule/' . $committee->meeting->year . '/' . $committee->meeting->month
-        . '/' . $committee->meeting->day . '/#' . $committee->chamber . '-' . $committee->shortname
-        . '">Details »</a></p>';
+		<a href="' . Day::page_path($committee->meeting->year . '-' . $committee->meeting->month . '-' . $committee->meeting->day)
+        . '#meeting-' . $committee->chamber . '-' . $committee->shortname . '">Details »</a></p>';
 }
 $page_sidebar .= '</div>';
 

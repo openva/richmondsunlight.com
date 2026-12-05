@@ -69,9 +69,13 @@ Every video (`files` row) has a `slug`, four random characters from `bcdfghjkmnp
 ## Day Pages
 
 `/day/YYYY-MM-DD/` shows everything the General Assembly did on a day; it replaced the minutes
-pages (`/minutes/...` redirects to it). Like video pages, day pages get their data from the API
-(`/1.1/day/{date}.json`, `/1.1/days.json`), whose logic is in this repo's
-`htdocs/includes/class.Day.php`. See `docs/minutes-replacement.md`.
+pages (`/minutes/...` redirects to it) and the schedule (`/schedule/...` too). Like video pages, day
+pages get their data from the API (`/1.1/day/{date}.json`, `/1.1/days.json`), whose logic is in this
+repo's `htdocs/includes/class.Day.php`. See `docs/minutes-replacement.md`.
+
+- A day yet to happen has a page if anything is scheduled for it, showing just that (the API marks
+  it `upcoming`). `/day/next/` is the next such day; `/day/latest/` (`Day::latest()`) is still the
+  most recent day that has happened.
 
 - Bill actions are matched to committees by the name in LIS's text, not by `votes.committee_id`
   (unreliable), and to subcommittees by the day's dockets.
