@@ -136,12 +136,11 @@ then
         sudo systemctl enable --now manticore-reindex.timer manticore-delta.timer
         sudo systemctl enable manticore
 
-        # If an index is missing (on a new server, there are none), build it now (both take about
-        # a minute and a half), and wait for it: searchd serves a new index only once it restarts.
-        if [[ ! -f /var/lib/manticore/bills.sph ]]; then
+        # If an index is missing (on a new server, there are none), build both now (in about a
+        # minute and a half), and wait for it: searchd serves a new index only once it restarts.
+        # (Not with the delta service, which does nothing out of legislative season.)
+        if [[ ! -f /var/lib/manticore/bills.sph || ! -f /var/lib/manticore/bills_delta.sph ]]; then
             sudo systemctl start manticore-reindex.service
-        elif [[ ! -f /var/lib/manticore/bills_delta.sph ]]; then
-            sudo systemctl start manticore-delta.service
         fi
         sudo systemctl restart manticore
 
@@ -164,10 +163,11 @@ then
             sudo systemctl disable --now "$timer" 2> /dev/null || true
         done
 
-        # If there's an index of bills but not yet of recent changes, build that (in a few
-        # seconds), before restarting Sphinx, which serves a new index only once it restarts.
+        # If there's an index of bills but not yet of recent changes, rebuild both (in about 70
+        # seconds), before restarting Sphinx, which serves a new index only once it restarts. (Not
+        # with the delta service, which does nothing out of legislative season.)
         if [[ -f /var/lib/sphinxsearch/data/bills.sph && ! -f /var/lib/sphinxsearch/data/bills_delta.sph ]]; then
-            sudo systemctl start sphinx-delta.service
+            sudo systemctl start sphinx-reindex.service
         fi
         sudo systemctl restart sphinxsearch
         sudo systemctl enable --now sphinx-reindex.timer sphinx-delta.timer
