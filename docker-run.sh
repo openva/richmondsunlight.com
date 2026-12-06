@@ -65,6 +65,7 @@ fi
 rm -f api/deploy/database.sql
 cp deploy/mysql/structure.sql api/deploy/00structure.sql
 cp deploy/mysql/basic-contents.sql api/deploy/basic-contents.sql
+cp deploy/mysql/code-fixtures.sql api/deploy/code-fixtures.sql
 cp deploy/mysql/test-records.sql api/deploy/test-records.sql
 cp deploy/mysql/test-users.sql api/deploy/test-users.sql
 cp deploy/mysql/video-records.sql api/deploy/video-records.sql

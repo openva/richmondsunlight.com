@@ -403,7 +403,7 @@
                         $.ajax({
                             url: 'https://vacode.org/api/law/'+section_number+'/',
                             type: 'GET',
-                            data: { fields: 'catch_line,ancestry', key: 'zxo8k592ztiwbgre' },
+                            data: { fields: 'catch_line,ancestry', key: <?php echo json_encode(VA_DECODED_KEY); ?> },
                             dataType: 'jsonp',
                         })
                         .then(function(section) {
@@ -431,7 +431,7 @@
                         $.ajax({
                             url: 'https://vacode.org/api/dictionary/' + encodeURI(term) + '/',
                             type: 'GET',
-                            data: { fields: 'definition,url,section_number,source', key: 'zxo8k592ztiwbgre' },
+                            data: { fields: 'definition,url,section_number,source', key: <?php echo json_encode(VA_DECODED_KEY); ?> },
                             dataType: 'jsonp',
                         })
                         .then(function(data) {
