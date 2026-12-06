@@ -1,0 +1,10 @@
+# Runs manticore-delta.service every five minutes. Installed by deploy/postdeploy.sh.
+
+[Unit]
+Description=Rebuild the Manticore index of recent changes every five minutes
+
+[Timer]
+OnCalendar=*:0/5
+
+[Install]
+WantedBy=timers.target

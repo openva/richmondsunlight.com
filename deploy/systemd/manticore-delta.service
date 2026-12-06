@@ -1,0 +1,19 @@
+# Rebuilds bills_delta, the Manticore index of bills changed since the nightly rebuild, so that
+# changes are searchable within minutes (see deploy/manticore.conf and deploy/search-reindex.sh).
+# Run every five minutes by manticore-delta.timer, but does nothing outside legislative season and
+# sessions, unless the nightly rebuild has failed, when it rebuilds everything. Installed by
+# deploy/postdeploy.sh, once Manticore is installed.
+
+[Unit]
+Description=Rebuild the Manticore index of recent changes
+After=manticore.service
+
+[Service]
+Type=oneshot
+# As searchd runs, so that it can read the files, and indexer can signal it.
+User=manticore
+Group=manticore
+ExecStart=/usr/local/sbin/rs-search-reindex manticore delta
+# Give the web server priority over the indexer.
+Nice=10
+IOSchedulingClass=idle

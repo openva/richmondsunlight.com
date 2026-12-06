@@ -108,8 +108,12 @@ if (!empty($q)) {
         $sphinx->SetFilter('year', array($year));
     }
 
-    # Issue the query.
-    $result = $sphinx->Query($q, 'bills');
+    # Issue the query, against the nightly index and the recent changes (see deploy/manticore.conf).
+    # If there's no index of recent changes yet, search the nightly one alone.
+    $result = $sphinx->Query($q, 'bills bills_delta');
+    if ($result === false && strpos($sphinx->GetLastError(), 'bills_delta') !== false) {
+        $result = $sphinx->Query($q, 'bills');
+    }
 
     # If there was an error getting Sphinx results, show Sphinx's error message.
     if ($sphinx->GetLastError()) {

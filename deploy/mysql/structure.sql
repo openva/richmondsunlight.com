@@ -141,7 +141,8 @@ CREATE TABLE `bills` (
   KEY `duplicates` (`session_id`,`summary_hash`,`id`),
   KEY `interestingness` (`interestingness`),
   KEY `dls_prepared` (`dls_prepared`),
-  KEY `places_checked` (`places_checked`)
+  KEY `places_checked` (`places_checked`),
+  KEY `date_modified` (`date_modified`)
 ) ENGINE=InnoDB AUTO_INCREMENT=86314 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
