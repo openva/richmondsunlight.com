@@ -28,6 +28,8 @@ class BillSectionsTest extends TestCase
             mysqli_execute_query($GLOBALS['db'], 'INSERT INTO code_sections SET section_number = ?, catch_line = ?',
                 [$number, $catchLine]);
         }
+        mysqli_execute_query($GLOBALS['db'], 'INSERT INTO code_references SET section_number = "99.9-999.13",
+            cites = "99.9-999.2"');
         foreach ([...array_keys(self::EXISTING), self::ADDED] as $number) {
             mysqli_execute_query($GLOBALS['db'], 'INSERT INTO bills_section_numbers SET full_text_id = 0, bill_id = ?,
                 section_number = ?, date_created = NOW()', [self::BILL, $number]);
@@ -45,10 +47,12 @@ class BillSectionsTest extends TestCase
     {
         mysqli_execute_query($GLOBALS['db'], 'DELETE FROM bills_section_numbers WHERE section_number LIKE "99.9-%"');
         mysqli_execute_query($GLOBALS['db'], 'DELETE FROM code_sections WHERE section_number LIKE "99.9-%"');
+        mysqli_execute_query($GLOBALS['db'], 'DELETE FROM code_references WHERE section_number LIKE "99.9-%"');
     }
 
     /**
-     * Every section, in numeric order, with those in the Code linked to vacode.org.
+     * Every section, in numeric order, with those in the Code linked to vacode.org, and how many
+     * sections cite each.
      */
     public function testListsEverySectionInNumericOrder(): void
     {
@@ -58,11 +62,12 @@ class BillSectionsTest extends TestCase
         ));
 
         $this->assertSame([
-            ['section_number' => '99.9-999.2', 'catch_line' => 'Dogs', 'in_code' => true,
+            ['section_number' => '99.9-999.2', 'catch_line' => 'Dogs', 'in_code' => true, 'cited_by' => 1,
                 'url' => 'https://vacode.org/99.9-999.2/'],
-            ['section_number' => '99.9-999.13', 'catch_line' => 'Cats', 'in_code' => true,
+            ['section_number' => '99.9-999.13', 'catch_line' => 'Cats', 'in_code' => true, 'cited_by' => 0,
                 'url' => 'https://vacode.org/99.9-999.13/'],
-            ['section_number' => self::ADDED, 'catch_line' => null, 'in_code' => false, 'url' => null],
+            ['section_number' => self::ADDED, 'catch_line' => null, 'in_code' => false, 'cited_by' => 0,
+                'url' => null],
         ], $sections);
     }
 

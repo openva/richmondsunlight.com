@@ -99,8 +99,61 @@ class RelatedBillsTest extends TestCase
         $this->assertLessThan($this->related()[1][0]['score'], $this->related()[8][0]['score']);
         $this->assertTrue(RelatedBills::isDefinitions('Definitions.'));
         $this->assertTrue(RelatedBills::isDefinitions('Definition; applicability'));
+        $this->assertTrue(RelatedBills::isDefinitions('(Effective July 1, 2026) Definitions'));
         $this->assertFalse(RelatedBills::isDefinitions('Defined terms in contracts'));
         $this->assertFalse(RelatedBills::isDefinitions(null));
+    }
+
+    /**
+     * A section that many others cite (such as § 58.1-3, the secrecy of tax information) is
+     * general, like a definitions section: it counts for less, and only as itself.
+     */
+    public function testAWidelyCitedSectionCountsOnlyAsItself(): void
+    {
+        $bills = [];
+        for ($i = 1; $i <= 20; $i++) {
+            $bills[$i] = ['number' => 'hb' . $i, 'summary_hash' => 'h' . $i];
+        }
+        $section = fn(int $bill, string $number, int $citedBy) => [$bill, $number, '46.2/6/1', 'Fees', $citedBy];
+
+        // The rest of the session, each bill with a tag of its own.
+        $tags = array_map(static fn(int $i): array => [$i, 'own ' . $i], array_keys($bills));
+
+        $sections = [$section(1, '46.2-694', 0), $section(2, '46.2-694', 0)];
+        $narrow = RelatedBills::compute($bills, $sections, $tags, self::UNITS)[1][0];
+        $sections = [$section(1, '46.2-694', RelatedBills::WIDELY_CITED), $section(2, '46.2-694', RelatedBills::WIDELY_CITED)];
+        $wide = RelatedBills::compute($bills, $sections, $tags, self::UNITS)[1][0];
+
+        $this->assertSame('Also amends § 46.2-694', $wide['reason']);
+        $this->assertLessThan($narrow['score'] / 4, $wide['score']);
+        $this->assertTrue(RelatedBills::isGeneral('Fees', RelatedBills::WIDELY_CITED));
+        $this->assertFalse(RelatedBills::isGeneral('Fees', RelatedBills::WIDELY_CITED - 1));
+    }
+
+    /**
+     * Bills are related, for less, when one amends a section that cites one the other amends,
+     * unless that's a general section, which so many cite.
+     */
+    public function testRelatesBillsThroughCrossReferences(): void
+    {
+        $bills = [];
+        for ($i = 1; $i <= 20; $i++) {
+            $bills[$i] = ['number' => 'hb' . $i, 'summary_hash' => 'h' . $i];
+        }
+        $sections = [
+            [1, '1-10', null, 'Duties', 0],
+            [2, '2-20', null, 'Powers', 0],
+            [3, '3-30', null, 'Definitions', 0],
+        ];
+        $references = [['1-10', '2-20'], ['1-10', '3-30']];
+
+        $related = RelatedBills::compute($bills, $sections, [], [], $references);
+
+        $this->assertSame([['related_id' => 2, 'score' => $related[1][0]['score'],
+            'reason' => 'Cross-reference: § 1-10 cites § 2-20']], $related[1]);
+        $this->assertSame(1, $related[2][0]['related_id'], 'Both ways.');
+        $this->assertArrayNotHasKey(3, $related);
+        $this->assertArrayNotHasKey(1, RelatedBills::compute($bills, $sections, [], []));
     }
 
     /**
