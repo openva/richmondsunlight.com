@@ -372,6 +372,61 @@ CREATE TABLE `chamber_status` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `code_references`
+--
+
+DROP TABLE IF EXISTS `code_references`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `code_references` (
+  `section_number` varchar(16) NOT NULL,
+  `cites` varchar(16) NOT NULL COMMENT 'A section that this one cites',
+  PRIMARY KEY (`section_number`,`cites`),
+  KEY `cites` (`cites`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin COMMENT='Sections of the Code of Virginia that cite others, from vacode.org';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `code_sections`
+--
+
+DROP TABLE IF EXISTS `code_sections`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `code_sections` (
+  `section_number` varchar(16) NOT NULL,
+  `catch_line` varchar(512) NOT NULL,
+  `structure_token` varchar(32) DEFAULT NULL COMMENT 'The smallest unit that the section is in',
+  `title_token` varchar(32) DEFAULT NULL,
+  `chapter_token` varchar(32) DEFAULT NULL COMMENT 'Null for a section that is in no chapter',
+  PRIMARY KEY (`section_number`),
+  KEY `structure_token` (`structure_token`),
+  KEY `title_token` (`title_token`),
+  KEY `chapter_token` (`chapter_token`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin COMMENT='Sections of the Code of Virginia, from vacode.org';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `code_structure`
+--
+
+DROP TABLE IF EXISTS `code_structure`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `code_structure` (
+  `token` varchar(32) NOT NULL COMMENT 'The unit''s path on vacode.org, such as 23.1/III/10',
+  `parent_token` varchar(32) DEFAULT NULL COMMENT 'Null for a title',
+  `label` varchar(16) NOT NULL COMMENT 'title, subtitle, part, subpart, chapter or article',
+  `identifier` varchar(16) NOT NULL,
+  `name` varchar(255) DEFAULT NULL,
+  `depth` tinyint(3) unsigned NOT NULL COMMENT '1 for a title',
+  `order_by` int(10) unsigned DEFAULT NULL COMMENT 'Its order among its parent''s units',
+  PRIMARY KEY (`token`),
+  KEY `parent_token` (`parent_token`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin COMMENT='Titles, chapters, articles, etc. of the Code of Virginia, from vacode.org';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `comments`
 --
 
