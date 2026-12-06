@@ -239,6 +239,24 @@ CREATE TABLE `bills_news` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `bills_related`
+--
+
+DROP TABLE IF EXISTS `bills_related`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `bills_related` (
+  `bill_id` mediumint(8) unsigned NOT NULL,
+  `related_id` mediumint(8) unsigned NOT NULL,
+  `score` float(7,2) NOT NULL,
+  `reason` varchar(320) NOT NULL COMMENT 'Why, such as "Also amends § 46.2-694", or "Shares tags: tenant and landlord"',
+  `date_created` datetime NOT NULL,
+  PRIMARY KEY (`bill_id`,`related_id`),
+  KEY `related_id` (`related_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci COMMENT='Each bill''s related bills, chosen by RelatedBills, from rs-machine''s related_bills task';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `bills_section_numbers`
 --
 

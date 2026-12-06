@@ -639,15 +639,16 @@ if (isset($bill['related']) && count($bill['related']) > 0) {
         $page_sidebar .= '
 			<li><a href="/bill/' . $related_bill['year'] . '/' . $related_bill['number']
             . '/" class="balloon">' . mb_strtoupper($related_bill['number']) . balloon($related_bill, 'bill')
-            . '</a>: ' . $related_bill['catch_line'] . '</li>';
+            . '</a>: ' . $related_bill['catch_line'];
+        // Why it's related (see RelatedBills), unless it's from the fallback on shared tags.
+        if (!empty($related_bill['reason'])) {
+            $page_sidebar .= ' <span class="related-reason">(' . htmlspecialchars($related_bill['reason']) . ')</span>';
+        }
+        $page_sidebar .= '</li>';
     }
     $page_sidebar .= '
-			</ul>';
-    // If there's no in-house metadata, this is from the Recorded Vote API
-    if (!isset($bill['related'][0]->id)) {
-        $page_sidebar .= '<p style="margin-top: 1em;">Related Bills from <a href="https://recordedvote.org/">Recorded Vote</a></p>';
-    }
-    $page_sidebar .= '</div>';
+			</ul>
+		</div>';
 }
 
 // PAGE CONTENT
