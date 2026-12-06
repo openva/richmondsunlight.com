@@ -250,12 +250,14 @@ CREATE TABLE `bills_section_numbers` (
   `full_text_id` mediumint(9) NOT NULL,
   `bill_id` mediumint(8) unsigned NOT NULL,
   `section_number` varchar(16) NOT NULL,
+  `structure_token` varchar(32) DEFAULT NULL COMMENT 'The smallest unit of the Code (code_structure.token) the section is in, or would be in',
   `date_created` datetime NOT NULL,
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `bill_id` (`bill_id`,`section_number`),
   KEY `full_text_id` (`full_text_id`),
-  KEY `section_number` (`section_number`)
+  KEY `section_number` (`section_number`),
+  KEY `structure_token` (`structure_token`)
 ) ENGINE=InnoDB AUTO_INCREMENT=170219 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
