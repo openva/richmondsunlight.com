@@ -28,11 +28,13 @@ services:
       timeout: 5s
       retries: 3
 
-  # API service
+  # API service. Named, so that CI can build it ahead of time, with its layers cached, and this uses
+  # that image rather than building it again.
   api:
     build:
       context: api/deploy/
       dockerfile: API.Dockerfile
+    image: rs_api:latest
     depends_on:
       memcached:
         condition: service_healthy
@@ -112,7 +114,9 @@ services:
     networks:
       - rs_network
 
-  # Headless browser for interaction tests. Also in the "tools" profile, for docker-tests.sh.
+  # Headless browser for interaction tests. Also in the "tools" profile, for docker-tests.sh. In CI,
+  # the tests use the browsers in this image, so its version must match @playwright/test's in
+  # deploy/browser-tests/package.json: update the two together (and the digest).
   playwright:
     profiles: [tools]
     image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
