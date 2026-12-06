@@ -562,9 +562,13 @@ class Bill2
         /*
          * Get an array of all sections of the Code of Virginia mentioned in this bill.
          */
-        $code_sections = bill_sections($bill_id);
+        // Only sections in the current Code have definitions on vacode.org.
+        $code_sections = array_values(array_filter(
+            bill_sections($bill_id) ?: [],
+            static fn(array $section): bool => $section['in_code']
+        ));
 
-        if ($code_sections !== false) {
+        if (count($code_sections) > 0) {
             /*
              * We need to include the section number in Javascript, since our API request (on
              * hover over each term) relies on it.

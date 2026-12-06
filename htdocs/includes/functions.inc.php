@@ -961,36 +961,58 @@ function tag_cloud($tags)
     return $html;
 }
 
-# Return a listing of all sections of the Code of Virginia that are mentioned in the bill ID in
-# question.
+/**
+ * The shape of a section number of the Code of Virginia: a title (such as 2.2, or 8.9A), then the
+ * section (such as 2.2-3705.7, or 19.2-83.6:1, or 16.1-69.48:1.01).
+ */
+const SECTION_NUMBER_PATTERN = '/^\d+(\.\d+[A-Z]?)?-\d+(\.\d+)*(:\d+(\.\d+)*)?$/';
+
+/**
+ * The sections of the Code of Virginia that a bill names, in numeric order (§ 58.1-609.2 before
+ * § 58.1-609.13), or false if it names none.
+ *
+ * Each has its `section_number`; and, if it's in the current Code (code_sections, loaded from
+ * vacode.org by rs-machine), its `catch_line` and a `url` on vacode.org, with `in_code` true.
+ * A section that isn't in the Code has `in_code` false, and null for the others: the bill may
+ * create it, or it may have been repealed or renumbered since. One that isn't even shaped like a
+ * section number (which every section in the Code is) was misread from the bill's text, as
+ * "60-day" or "59.1-364of" have been, and is left out.
+ */
 function bill_sections($bill_id)
 {
-    if (!isset($bill_id)) {
+    $bill_id = (int) $bill_id;
+    if ($bill_id <= 0) {
         return false;
     }
 
-    $sql = 'SELECT vacode.section_number, vacode.section_name AS catch_line
-			FROM bills_section_numbers
-			LEFT JOIN vacode
-				ON bills_section_numbers.section_number=vacode.section_number
-			WHERE bills_section_numbers.bill_id = ' . $bill_id . '
-			AND vacode.section_number IS NOT NULL
-			ORDER BY vacode.section_number ASC';
-
-    $result = mysqli_query($GLOBALS['db'], $sql);
-    if (mysqli_num_rows($result) < 1) {
+    $result = mysqli_execute_query(
+        $GLOBALS['db'],
+        'SELECT DISTINCT bills_section_numbers.section_number, code_sections.catch_line,
+            code_sections.section_number IS NOT NULL AS in_code
+        FROM bills_section_numbers
+        LEFT JOIN code_sections
+            ON bills_section_numbers.section_number = code_sections.section_number
+        WHERE bills_section_numbers.bill_id = ?',
+        [$bill_id]
+    );
+    if ($result === false) {
         return false;
-    } else {
-        while ($section = mysqli_fetch_array($result)) {
-            $section['url'] = 'https://vacode.org/' . $section['section_number'] . '/';
-            $sections[] = $section;
+    }
+
+    $sections = [];
+    while ($section = mysqli_fetch_assoc($result)) {
+        $section['in_code'] = (bool) $section['in_code'];
+        if (!$section['in_code'] && !preg_match(SECTION_NUMBER_PATTERN, $section['section_number'])) {
+            continue;
         }
+        $section['url'] = $section['in_code'] ? 'https://vacode.org/' . $section['section_number'] . '/' : null;
+        $sections[] = $section;
     }
-
-    # In case we wound up with no viable sections.
-    if (count($sections) == 0) {
+    if (count($sections) === 0) {
         return false;
     }
+
+    usort($sections, static fn(array $a, array $b): int => strnatcmp($a['section_number'], $b['section_number']));
 
     return $sections;
 }

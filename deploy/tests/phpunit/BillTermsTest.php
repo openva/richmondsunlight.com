@@ -52,8 +52,11 @@ class BillTermsTest extends TestCase
         $this->assertFalse((new Bill2())->get_terms());
     }
 
-    /** A section of the Code that's no real section, which HB2049 (77600) is made to cite. */
-    private const SECTION = '99.9-999';
+    /**
+     * A section of the Code that's no real section, which HB2049 (77600) is made to cite. It comes
+     * before the bill's real sections, so it's the first.
+     */
+    private const SECTION = '0.0-1';
     private const BILL = 77600;
 
     /**
@@ -66,7 +69,7 @@ class BillTermsTest extends TestCase
             $this->markTestSkipped('No database.');
         }
         $this->forgetSection();
-        mysqli_execute_query($GLOBALS['db'], 'INSERT INTO vacode SET section_number = ?, section_name = "Dogs"', [self::SECTION]);
+        mysqli_execute_query($GLOBALS['db'], 'INSERT INTO code_sections SET section_number = ?, catch_line = "Dogs"', [self::SECTION]);
         mysqli_execute_query(
             $GLOBALS['db'],
             'INSERT INTO bills_section_numbers SET full_text_id = 0, bill_id = ?, section_number = ?, date_created = NOW()',
@@ -99,7 +102,7 @@ class BillTermsTest extends TestCase
     private function forgetSection(): void
     {
         mysqli_execute_query($GLOBALS['db'], 'DELETE FROM bills_section_numbers WHERE section_number = ?', [self::SECTION]);
-        mysqli_execute_query($GLOBALS['db'], 'DELETE FROM vacode WHERE section_number = ?', [self::SECTION]);
+        mysqli_execute_query($GLOBALS['db'], 'DELETE FROM code_sections WHERE section_number = ?', [self::SECTION]);
     }
 
     protected function tearDown(): void
@@ -161,6 +164,20 @@ class BillTermsTest extends TestCase
             $bill = $this->terms($reply);
             $this->assertNull($bill->term_pcres ?? null, var_export($reply, true));
         }
+    }
+
+    /**
+     * A section that isn't in the Code (one the bill creates, say) has no definitions on
+     * vacode.org, so the first section that is in the Code is looked up instead.
+     */
+    public function testASectionNotInTheCodeIsntLookedUp(): void
+    {
+        $bill = $this->terms('["person"]');
+        mysqli_execute_query($GLOBALS['db'], 'DELETE FROM code_sections WHERE section_number = ?', [self::SECTION]);
+
+        $bill->get_terms();
+        $this->assertStringNotContainsString('&section=' . self::SECTION, $bill->requested);
+        $this->assertStringNotContainsString('"' . self::SECTION . '"', $bill->javascript);
     }
 
     public function testABillThatCitesNoSectionHasNoTerms(): void

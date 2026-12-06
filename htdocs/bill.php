@@ -843,16 +843,19 @@ $page_body .= '<h2>Description</h2>
 // Display a list of the sections of the Code of Virginia affected by this bill.
 $code_sections = bill_sections($bill['id']);
 
-if (($code_sections !== false) && (count($code_sections) > 0)) {
-    $page_body .= ' <em>Amends ';
+if ($code_sections !== false) {
+    // A section that isn't in the current Code (one the bill creates, or one since repealed or
+    // renumbered) has nothing on vacode.org to link to.
+    $cited = [];
     foreach ($code_sections as $section) {
-        $page_body .= '<a href="' . $section['url'] . '" class="code">§&nbsp;'
-            . $section['section_number'] . '</a>';
-        if (next($code_sections) != $section) {
-            $page_body .= ', ';
-        }
+        $number = '§&nbsp;' . htmlspecialchars($section['section_number']);
+        $cited[] = $section['in_code']
+            ? '<a href="' . htmlspecialchars($section['url']) . '" class="code" title="'
+                . htmlspecialchars((string) $section['catch_line']) . '">' . $number . '</a>'
+            : '<span class="code" title="Not in the current Code of Virginia">' . $number . '</span>';
     }
-    $page_body .= ' of the <a href="https://vacode.org/">Code of Virginia</a>.</em>';
+    $page_body .= ' <em>Amends ' . implode(', ', $cited)
+        . ' of the <a href="https://vacode.org/">Code of Virginia</a>.</em>';
 }
 
 // Show a link to the view full text, but only if we *have* the full text.

@@ -1126,24 +1126,6 @@ CREATE TABLE `users` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
--- Table structure for table `vacode`
---
-
-DROP TABLE IF EXISTS `vacode`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8mb4 */;
-CREATE TABLE `vacode` (
-  `title_number` varchar(16) DEFAULT NULL,
-  `title_name` varchar(128) DEFAULT NULL,
-  `chapter_number` varchar(16) DEFAULT NULL,
-  `chapter_name` varchar(128) DEFAULT NULL,
-  `section_number` varchar(16) NOT NULL,
-  `section_name` varchar(255) NOT NULL,
-  UNIQUE KEY `section_number` (`section_number`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
 -- Table structure for table `video_clips`
 --
 
