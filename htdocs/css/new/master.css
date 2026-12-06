@@ -270,6 +270,11 @@ div#content ul {
 	#sidebar ul, #sidebar ol {
 		margin-bottom: 0;
 	}
+	/* Why a related bill is related, on a bill's page */
+	#sidebar .related-reason {
+		color: #666;
+		font-size: .9em;
+	}
 
 #footer {
 	clear: both;

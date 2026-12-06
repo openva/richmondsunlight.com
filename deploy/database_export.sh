@@ -12,7 +12,7 @@ DATABASE="${MYSQL_DATABASE:-"{MYSQL_DATABASE}"}"
 export MYSQL_PWD="$PASSWORD"
 
 # All database tables that we want to export the structure of
-STRUCTURE=(bills bills_copatrons bills_full_text bills_places bills_news bills_section_numbers bills_status bills_status_narratives bills_views blacklist chamber_status code_references code_sections code_structure comments comments_subscriptions committees committee_members dashboard_bills dashboard_portfolios dashboard_user_data dashboard_watch_lists districts dockets files fiscal_impact_statements gazetteer logs meetings minutes polls people representatives representatives_votes sessions tags terms users video_clips video_index video_index_faces video_transcript votes)
+STRUCTURE=(bills bills_copatrons bills_full_text bills_places bills_news bills_related bills_section_numbers bills_status bills_status_narratives bills_views blacklist chamber_status code_references code_sections code_structure comments comments_subscriptions committees committee_members dashboard_bills dashboard_portfolios dashboard_user_data dashboard_watch_lists districts dockets files fiscal_impact_statements gazetteer logs meetings minutes polls people representatives representatives_votes sessions tags terms users video_clips video_index video_index_faces video_transcript votes)
 
 # All database tables that we want to export all contents of
 ALL_CONTENTS=(committees committee_members districts people representatives sessions terms)

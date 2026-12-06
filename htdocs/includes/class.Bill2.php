@@ -1014,43 +1014,51 @@ class Bill2
     }
 
     /**
-     * Assemble a list of related bills using external and internal similarity checks.
+     * The bill's related bills: those that RelatedBills chose (rs-machine's related_bills task),
+     * from bills_related, each with the reason it's related. A bill that has none there (from a
+     * session they haven't been chosen for) falls back on the bills that share the most tags.
      *
-     * @param array $bill Bill data array containing tags, identifiers, and metadata.
+     * @param array $bill Bill data array containing its id, session_id, tags, and summary_hash.
      *
      * @return array|false Related bills when found, or false if the input is incomplete.
      */
     public function related($bill)
     {
-
-        /*
-         * Make sure that the whole bill object has been passed along.
-         */
-        if (
-            !is_array($bill)
-            || !isset($bill['tags'])
-            || !is_array($bill['tags'])
-            || empty($bill['tags'])
-            || !isset($bill['id'])
-            || !isset($bill['number'])
-            || !isset($bill['summary_hash'])
-            || !isset($bill['session_id'])
-        ) {
+        if (!is_array($bill) || !isset($bill['id'], $bill['session_id'])) {
             return false;
         }
 
-        /*
-         * If the bill is from the current session, query the recordedvote.org API.
-         */
-        if ($bill['session_id'] == SESSION_ID) {
-            $result = $this->related_recordedvote($bill);
-        }
+        $stmt = $this->getDb()->prepare('SELECT
+                bills.id,
+                bills.number,
+                bills.catch_line,
+                DATE_FORMAT(bills.date_introduced, "%M %d, %Y") AS date_introduced,
+                committees.name,
+                sessions.year,
+                (
+                    SELECT translation
+                    FROM bills_status
+                    WHERE bill_id = bills.id AND translation IS NOT NULL
+                    ORDER BY date DESC, id DESC
+                    LIMIT 1
+                ) AS status,
+                bills_related.reason
+            FROM bills_related
+            JOIN bills
+                ON bills.id = bills_related.related_id
+            LEFT JOIN sessions
+                ON bills.session_id = sessions.id
+            LEFT JOIN committees
+                ON bills.last_committee_id = committees.id
+            WHERE bills_related.bill_id = :bill_id
+            ORDER BY bills_related.score DESC, bills.number
+            LIMIT ' . RelatedBills::SHOWN);
+        $stmt->execute(['bill_id' => $bill['id']]);
+        $related = $stmt->fetchAll();
 
-        /*
-         * If it's not from the current session, or if the recordedvote.org API returns false, then
-         * query the internal related-bill system.
-         */
-        if ($bill['session_id'] != SESSION_ID || $result == false) {
+        if (count($related) > 0) {
+            $this->related_bills = $related;
+        } elseif (isset($bill['tags'], $bill['summary_hash']) && is_array($bill['tags']) && !empty($bill['tags'])) {
             $this->related_internal($bill);
         }
 
@@ -1143,74 +1151,11 @@ class Bill2
     }
 
     /**
-     * How long to wait to connect to recordedvote.org, in seconds. With no limit, curl waits for
-     * minutes, and so does the request for the bill, which can't be answered until this is.
+     * How long to wait to connect to the Virginia Decoded API, in seconds. With no limit, curl
+     * waits for minutes, and so does the request for the bill, which can't be answered until this is.
      */
     private const TERMS_CONNECT_TIMEOUT = 2;
 
     /** The most seconds that the whole call to the Virginia Decoded API may take. */
     private const TERMS_TIMEOUT = 5;
-
-    private const RECORDEDVOTE_CONNECT_TIMEOUT = 2;
-
-    /** The most seconds that the whole call to recordedvote.org may take, answer included. */
-    private const RECORDEDVOTE_TIMEOUT = 5;
-
-    /**
-     * The URL at which recordedvote.org lists legislation similar to a bill.
-     *
-     * @param string $number A bill's number, such as "hb41".
-     */
-    protected function recordedvoteUrl(string $number): string
-    {
-        return 'https://api.recordedvote.org/v1/bill/similarity/' . $number . '?remove_duplicates=1';
-    }
-
-    /**
-     * Query the recordedvote.org API for similar legislation.
-     *
-     * @param array $bill Bill data array providing the number for the API request.
-     *
-     * @return bool True if related bills were retrieved, false on failure.
-     */
-    private function related_recordedvote($bill)
-    {
-
-        // Initialize cURL session
-        $curl = curl_init($this->recordedvoteUrl($bill['number']));
-        curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($curl, CURLOPT_HEADER, false);
-        curl_setopt($curl, CURLOPT_CONNECTTIMEOUT, self::RECORDEDVOTE_CONNECT_TIMEOUT);
-        curl_setopt($curl, CURLOPT_TIMEOUT, self::RECORDEDVOTE_TIMEOUT);
-        $json = curl_exec($curl);
-
-        if ($json === false) {
-            curl_close($curl);
-            return false;
-        }
-
-        curl_close($curl);
-
-        $related_bills = json_decode($json, true);
-
-        // A reply that isn't a list (an error page, say) is a failure, so the internal lookup is used.
-        if (!is_array($related_bills)) {
-            return false;
-        }
-
-        $this->related_bills = [];
-        $i = 0;
-        foreach ($related_bills as $related_bill) {
-            $tmp['number'] = strtolower($related_bill['bill_id']);
-            $tmp['catch_line'] = $related_bill['bill_description'];
-            $tmp['year'] = SESSION_YEAR;
-            $this->related_bills[] = $tmp;
-            $i++;
-            if ($i == 5) {
-                break;
-            }
-        }
-
-        return true;
-    }
 } // end class "Bill2"
