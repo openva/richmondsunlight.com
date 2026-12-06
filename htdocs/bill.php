@@ -856,7 +856,16 @@ if ($code_sections !== false) {
             : '<span class="code" title="Not in the current Code of Virginia">' . $number . '</span>';
     }
     $page_body .= ' <em>Amends ' . implode(', ', $cited)
-        . ' of the <a href="https://vacode.org/">Code of Virginia</a>.</em>';
+        . ' of the <a href="https://vacode.org/">Code of Virginia</a>.';
+
+    // A section that many others cite (often one that defines terms) changes them too.
+    $most_cited = array_reduce($code_sections, static fn(?array $most, array $section): ?array
+        => $section['cited_by'] > ($most['cited_by'] ?? 0) ? $section : $most);
+    if ($most_cited !== null && $most_cited['cited_by'] >= RelatedBills::WIDELY_CITED) {
+        $page_body .= ' Changes §&nbsp;' . htmlspecialchars($most_cited['section_number']) . ', which '
+            . number_format($most_cited['cited_by']) . ' other sections cite.';
+    }
+    $page_body .= '</em>';
 }
 
 // Show a link to the view full text, but only if we *have* the full text.
