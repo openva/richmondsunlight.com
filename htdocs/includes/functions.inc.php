@@ -972,7 +972,8 @@ const SECTION_NUMBER_PATTERN = '/^\d+(\.\d+[A-Z]?)?-\d+(\.\d+)*(:\d+(\.\d+)*)?$/
  * § 58.1-609.13), or false if it names none.
  *
  * Each has its `section_number`; and, if it's in the current Code (code_sections, loaded from
- * vacode.org by rs-machine), its `catch_line` and a `url` on vacode.org, with `in_code` true.
+ * vacode.org by rs-machine), its `catch_line` and a `url` on vacode.org, with `in_code` true; and
+ * `cited_by`, how many other sections of the Code cite it (code_references).
  * A section that isn't in the Code has `in_code` false, and null for the others: the bill may
  * create it, or it may have been repealed or renumbered since. One that isn't even shaped like a
  * section number (which every section in the Code is) was misread from the bill's text, as
@@ -988,7 +989,9 @@ function bill_sections($bill_id)
     $result = mysqli_execute_query(
         $GLOBALS['db'],
         'SELECT DISTINCT bills_section_numbers.section_number, code_sections.catch_line,
-            code_sections.section_number IS NOT NULL AS in_code
+            code_sections.section_number IS NOT NULL AS in_code,
+            (SELECT COUNT(*) FROM code_references
+                WHERE code_references.cites = bills_section_numbers.section_number) AS cited_by
         FROM bills_section_numbers
         LEFT JOIN code_sections
             ON bills_section_numbers.section_number = code_sections.section_number
@@ -1002,6 +1005,7 @@ function bill_sections($bill_id)
     $sections = [];
     while ($section = mysqli_fetch_assoc($result)) {
         $section['in_code'] = (bool) $section['in_code'];
+        $section['cited_by'] = (int) $section['cited_by'];
         if (!$section['in_code'] && !preg_match(SECTION_NUMBER_PATTERN, $section['section_number'])) {
             continue;
         }
