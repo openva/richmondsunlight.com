@@ -66,14 +66,30 @@ fi
 # Note: Test users are now loaded as part of the initial database.sql file during docker-run.sh,
 # not via load-test-users.sh, to ensure consistency with the database initialization
 
-# Run browser-based interaction tests
-if [ "${RUN_BROWSER}" = true ]; then
+mkdir -p "${ZAP_REPORT_DIR}"
+# Remove the last scan's report, so that it can't be mistaken for this one's
+rm -f "${ZAP_REPORT_DIR}/$(basename "${ZAP_REPORT_JSON}")"
+
+# Normalize and validate ZAP fail level
+ZAP_FAIL_LEVEL=$(echo "${ZAP_FAIL_LEVEL_RAW}" | tr '[:lower:]' '[:upper:]')
+case "${ZAP_FAIL_LEVEL}" in
+  PASS|IGNORE|INFO|WARN|FAIL) ;;
+  *)
+    echo "Invalid ZAP_FAIL_LEVEL '${ZAP_FAIL_LEVEL_RAW}'. Use one of PASS, IGNORE, INFO, WARN, FAIL." >&2
+    exit 1
+    ;;
+esac
+
+# Run the browser-based interaction tests. (Its exit status is the tests'.)
+run_playwright() {
   echo "Running Playwright browser interaction tests..."
   export PLAYWRIGHT_API_BASE_URL=${PLAYWRIGHT_API_BASE_URL:-http://rs_api}
   if [ "${CI:-}" = true ]; then
     # Use the browsers that come in the Playwright image, rather than downloading them again on
-    # every run. (Its version matches @playwright/test's; see docker-compose.yml.)
+    # every run. (Its version matches @playwright/test's; see docker-compose.yml.) CI is passed
+    # along, because playwright.config.js uses more workers in CI.
     $COMPOSE_BINARY run --rm \
+      -e CI=true \
       -e PLAYWRIGHT_BASE_URL="${ZAP_TARGET}" \
       -e PLAYWRIGHT_API_BASE_URL="${PLAYWRIGHT_API_BASE_URL}" \
       --workdir /workspace/deploy/browser-tests \
@@ -91,54 +107,65 @@ if [ "${RUN_BROWSER}" = true ]; then
       --workdir /workspace/deploy/browser-tests \
       playwright bash -lc "npm ci --ignore-scripts && npx playwright install chromium && npx playwright test"
   fi
-else
-  echo "Skipping Playwright browser interaction tests (disabled)."
-fi
+}
 
-mkdir -p "${ZAP_REPORT_DIR}"
-# Remove the last scan's report, so that it can't be mistaken for this one's
-rm -f "${ZAP_REPORT_DIR}/$(basename "${ZAP_REPORT_JSON}")"
-
-# Normalize and validate ZAP fail level
-ZAP_FAIL_LEVEL=$(echo "${ZAP_FAIL_LEVEL_RAW}" | tr '[:lower:]' '[:upper:]')
-case "${ZAP_FAIL_LEVEL}" in
-  PASS|IGNORE|INFO|WARN|FAIL) ;;
-  *)
-    echo "Invalid ZAP_FAIL_LEVEL '${ZAP_FAIL_LEVEL_RAW}'. Use one of PASS, IGNORE, INFO, WARN, FAIL." >&2
-    exit 1
-    ;;
-esac
-
-# Run an OWASP ZAP scan against the site.
+# Run an OWASP ZAP scan against the site: "baseline" or "full". (Its exit status is the scan's.)
 #
 # ZAP itself is told not to fail on warnings (-I), because its only way of allowing a finding is to
 # ignore its whole scan rule (every CSP problem, for instance). Instead, once it's done,
 # deploy/tests/check-zap-alerts.sh fails the build for any finding rated Low risk or higher that
 # isn't in deploy/tests/zap-allowed-alerts.txt, which lists the few that are allowed, and why.
 # (ZAP_FAIL_LEVEL is only the lowest level of finding that ZAP lists in its output.)
+run_zap() {
+  local script=zap-baseline.py
+  if [ "$1" = full ]; then script=zap-full-scan.py; fi
+  echo "Running OWASP ZAP $1 scan against ${ZAP_TARGET} (listing ${ZAP_FAIL_LEVEL}+ alerts)..."
+  $COMPOSE_BINARY run --rm --entrypoint="" -v "${ZAP_REPORT_DIR}:/zap/wrk" owasp_zap \
+    "${script}" \
+      -t "${ZAP_TARGET}" \
+      -m "${ZAP_BASELINE_MINUTES}" \
+      -I \
+      -J "${ZAP_REPORT_JSON}" \
+      -r "${ZAP_REPORT_HTML}" \
+      -l "${ZAP_FAIL_LEVEL}"
+}
+
+# The baseline scan only spiders the site (GETs), so it runs alongside the Playwright tests, and
+# its output is shown once they're done. The full scan attacks forms, which would change what the
+# tests find, so it runs after them. Either way, both run, and either failing fails this.
+PLAYWRIGHT_STATUS=0
+ZAP_STATUS=0
 if [ "${FULL_SCAN}" = true ]; then
-  echo "Running OWASP ZAP full scan against ${ZAP_TARGET} (listing ${ZAP_FAIL_LEVEL}+ alerts)..."
-  $COMPOSE_BINARY run --rm --entrypoint="" -v "${ZAP_REPORT_DIR}:/zap/wrk" owasp_zap \
-    zap-full-scan.py \
-      -t "${ZAP_TARGET}" \
-      -m "${ZAP_BASELINE_MINUTES}" \
-      -I \
-      -J "${ZAP_REPORT_JSON}" \
-      -r "${ZAP_REPORT_HTML}" \
-      -l "${ZAP_FAIL_LEVEL}"
-  echo "ZAP full scan complete. Reports available in ${ZAP_REPORT_DIR}."
+  if [ "${RUN_BROWSER}" = true ]; then
+    run_playwright || PLAYWRIGHT_STATUS=$?
+  else
+    echo "Skipping Playwright browser interaction tests (disabled)."
+  fi
+  run_zap full || ZAP_STATUS=$?
 else
-  echo "Running OWASP ZAP baseline scan against ${ZAP_TARGET} (listing ${ZAP_FAIL_LEVEL}+ alerts)..."
-  $COMPOSE_BINARY run --rm --entrypoint="" -v "${ZAP_REPORT_DIR}:/zap/wrk" owasp_zap \
-    zap-baseline.py \
-      -t "${ZAP_TARGET}" \
-      -m "${ZAP_BASELINE_MINUTES}" \
-      -I \
-      -J "${ZAP_REPORT_JSON}" \
-      -r "${ZAP_REPORT_HTML}" \
-      -l "${ZAP_FAIL_LEVEL}"
-  echo "ZAP baseline scan complete. Reports available in ${ZAP_REPORT_DIR}."
+  ZAP_LOG=$(mktemp)
+  run_zap baseline > "${ZAP_LOG}" 2>&1 &
+  ZAP_PID=$!
+  if [ "${RUN_BROWSER}" = true ]; then
+    run_playwright || PLAYWRIGHT_STATUS=$?
+  else
+    echo "Skipping Playwright browser interaction tests (disabled)."
+  fi
+  wait "${ZAP_PID}" || ZAP_STATUS=$?
+  cat "${ZAP_LOG}"
+  rm -f "${ZAP_LOG}"
 fi
+
+if [ "${PLAYWRIGHT_STATUS}" -ne 0 ]; then
+  echo "The Playwright tests failed (exit status ${PLAYWRIGHT_STATUS})." >&2
+fi
+if [ "${ZAP_STATUS}" -ne 0 ]; then
+  echo "The ZAP scan failed (exit status ${ZAP_STATUS})." >&2
+fi
+if [ "${PLAYWRIGHT_STATUS}" -ne 0 ] || [ "${ZAP_STATUS}" -ne 0 ]; then
+  exit 1
+fi
+echo "ZAP scan complete. Reports available in ${ZAP_REPORT_DIR}."
 
 # Fail if the scan found anything that isn't allowed. The JSON report that ZAP wrote to
 # ${ZAP_REPORT_JSON}, in its container, is in ${ZAP_REPORT_DIR} here.
