@@ -45,23 +45,26 @@ if (!empty($op)) {
     }
 
     /*
-     * We're going to have to clear the Memcached cache of comments for the bill being affected
-     * here, and Cloudflare's copies of its page and the home page, so let's get that out of the
-     * way at the outset.
+     * Once the comment is changed, forget the Memcached cache of comments for its bill, and
+     * Cloudflare's copies of its page and the home page. Only afterward: a request for the bill's
+     * page in between would otherwise cache its comments again, as they were, for a week.
      */
     $sql = 'SELECT bill_id AS id
             FROM comments
             WHERE id = ?';
     $result = mysqli_execute_query($GLOBALS['db'], $sql, [(int) $id]);
     $bill = $result ? mysqli_fetch_array($result) : null;
-    if (!empty($bill['id'])) {
+    $expire_bill = function () use ($bill) {
+        if (empty($bill['id'])) {
+            return;
+        }
         if (MEMCACHED_SERVER != '') {
             $mc = new Memcached();
             $mc->addServer(MEMCACHED_SERVER, MEMCACHED_PORT);
             $mc->delete('comments-' . $bill['id']);
         }
         Cloudflare::purge_bills([$bill['id']]);
-    }
+    };
 
     if ($op == 'spam' || $op == 'delete') {
         $result = mysqli_execute_query(
@@ -69,12 +72,14 @@ if (!empty($op)) {
             'UPDATE comments SET status = ? WHERE id = ?',
             [$op == 'spam' ? 'spam' : 'deleted', $id]
         );
+        $expire_bill();
         if ($result === true) {
             header('Location: ' . SITE_BASE_URL . '/admin/comments/', true, 303);
             exit();
         }
     } elseif ($op == 'pick') {
         $result = mysqli_execute_query($GLOBALS['db'], 'UPDATE comments SET editors_pick = "y" WHERE id = ?', [$id]);
+        $expire_bill();
         if ($result === true) {
             $page_body = '<p>Comment marked as an editor’s pick.</p>';
         }
