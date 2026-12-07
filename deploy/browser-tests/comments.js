@@ -18,4 +18,11 @@ async function postComment(request, form) {
   throw new Error('Commenting was rate-limited five times');
 }
 
-module.exports = { postComment };
+// The CSRF token (see htdocs/includes/class.Csrf.php) in the page open in this browser, which a
+// logged-in visitor's comment needs: a bill page has it if the browser has a session. (Logging in
+// starts a new session, with a new token, so load the page after logging in.)
+async function csrfToken(page) {
+  return page.locator('#comment-form input[name="csrf_token"]').inputValue();
+}
+
+module.exports = { postComment, csrfToken };

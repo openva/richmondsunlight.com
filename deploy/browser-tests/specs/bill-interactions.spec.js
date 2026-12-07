@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { postComment } = require('../comments');
+const { postComment, csrfToken } = require('../comments');
 
 const billPath = '/bill/2025/hb41/';
 const apiBaseUrl = process.env.PLAYWRIGHT_API_BASE_URL;
@@ -107,6 +107,7 @@ test.describe('Bill interactions', () => {
       age: 'https://example.com',
       bill_id: billId,
       comment: commentText,
+      csrf_token: await csrfToken(page),
     });
 
     await page.reload();
@@ -174,6 +175,18 @@ test.describe('Bill interactions', () => {
     expect(deleteResponse.ok()).toBeTruthy();
     await page.reload();
     await expect(page.locator('#tags_list li', { hasText: cleanTag })).toHaveCount(0, { timeout: 15000 });
+  });
+
+  test('delete-tags.php refuses a trusted user\'s request without their CSRF token', async ({ page }) => {
+    await loginTrustedUser(page);
+    for (const token of [undefined, 'wrong']) {
+      // (No tag has this ID, so nothing would be deleted even if the request were accepted.)
+      const resp = await page.request.post('/delete-tags.php', {
+        form: { tag_id: '999999999', bill_id: '1', tag: 'forged', ...(token ? { csrf_token: token } : {}) },
+      });
+      expect(resp.status()).toBe(403);
+      expect((await resp.json()).error).toBeTruthy();
+    }
   });
 
   test('logged-in user can track a bill from the bill page via AJAX', async ({ page }) => {

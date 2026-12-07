@@ -173,6 +173,66 @@ test('process-polls.php answers a JSON vote with the results', async ({ page }) 
   expect(resp.status()).toBe(400);
 });
 
+// A logged-in visitor's vote, tags, and comments need their session's CSRF token (see
+// htdocs/includes/class.Csrf.php), which their bill pages have, so that another site can't post them
+// as the visitor. (The anonymous tests above have no session: Docker's session cookie is Secure,
+// which a browser on plain HTTP doesn't keep, so each of their requests is a new visitor's.)
+test('a logged-in visitor\'s bill page has their CSRF token, and an anonymous one\'s doesn\'t', async ({ page }) => {
+  await page.goto(billPath);
+  await expect(page.locator('input[name="csrf_token"]')).toHaveCount(0);
+
+  await clearPollVotes();
+  await loginTestUser(page);
+  await page.goto(billPath);
+  for (const form of ['#poll-form', 'form[action="/process-tags.php"]', '#comment-form']) {
+    await expect(page.locator(`${form} input[name="csrf_token"]`)).toHaveCount(1);
+  }
+});
+
+test('process-polls.php counts a logged-in visitor\'s vote only with their CSRF token', async ({ page }) => {
+  await clearPollVotes();
+  await loginTestUser(page);
+  const vote = (headers) => page.request.post('/process-polls.php', {
+    headers: { 'Content-Type': 'application/json', ...headers },
+    data: JSON.stringify({ bill_id: Number(billId), vote: 'y' }),
+  });
+
+  for (const headers of [{}, { 'X-CSRF-Token': 'wrong' }]) {
+    const resp = await vote(headers);
+    expect(resp.status()).toBe(403);
+    expect((await resp.json()).error).toBeTruthy();
+  }
+
+  await page.goto(billPath);
+  const token = await page.locator('#poll-form input[name="csrf_token"]').inputValue();
+  const resp = await vote({ 'X-CSRF-Token': token });
+  expect(resp.status()).toBe(200);
+  expect(await resp.json()).toEqual({ results: { total: 1, yes: 1 } });
+});
+
+test('process-comments.php and process-tags.php refuse a logged-in visitor\'s post without their CSRF token', async ({ page }) => {
+  await loginTestUser(page);
+  for (const token of [undefined, 'wrong']) {
+    const comment = await page.request.post('/process-comments.php', {
+      form: {
+        expiration_date: 'Playwright Tester',
+        zip: 'testuser@example.com',
+        bill_id: billId,
+        comment: 'A comment that another site tried to post',
+        ...(token ? { csrf_token: token } : {}),
+      },
+    });
+    expect(comment.status()).toBe(403);
+    expect((await comment.json()).error).toBeTruthy();
+
+    const tags = await page.request.post('/process-tags.php', {
+      form: { tags: 'forged', bill_id: billId, ...(token ? { csrf_token: token } : {}) },
+    });
+    expect(tags.status()).toBe(403);
+    expect((await tags.json()).error).toBeTruthy();
+  }
+});
+
 test('voting in a bill page\'s poll shows the results without leaving the page', async ({ page }) => {
   await clearPollVotes();
   await page.goto(billPath);

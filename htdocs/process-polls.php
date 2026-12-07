@@ -99,7 +99,14 @@ if (mb_stristr($_SERVER['HTTP_USER_AGENT'], 'Wget') === true) {
 if (!in_array($poll['vote'] ?? '', ['y', 'n'], true) || $bill_id === false) {
     respond(400, ['error' => 'Choose yes or no.']);
 }
-if (!logged_in()) {
+# A vote from somebody with an account has to come with their session's token (see
+# class.Csrf.php), which the bill page gives them, so that another site can't vote as them. (Anybody
+# without one gets a new account, and so can't be voted as.)
+if (logged_in()) {
+    if (!Csrf::valid()) {
+        respond(403, ['error' => 'Your vote could not be counted. Please reload the page and try again.']);
+    }
+} else {
     create_user();
 }
 if (empty($_SESSION['id'])) {

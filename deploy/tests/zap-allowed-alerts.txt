@@ -33,3 +33,15 @@
 # 2105265665 in 37.2105265665) for Unix timestamps. Nothing on the site discloses a timestamp
 # that matters.
 10096       Timestamp Disclosure - Unix
+
+# Forms without a CSRF token. The session cookie is SameSite=Strict (htdocs/.htaccess), so browsers
+# don't send it with a request that another site starts, which makes a forged request anonymous.
+# And the forms that act as a logged-in visitor (the poll, tags, and comments, on bill pages) carry
+# a token, which the pages that receive them require (see htdocs/includes/class.Csrf.php), but only
+# for visitors who have a session, whose pages aren't cached: ZAP has none, so it sees them without.
+# Logging in, registering, and the contact form don't act as anybody who's logged in.
+10202       Absence of Anti-CSRF Tokens
+
+# The full scan's own check for the same thing, on the forms it posts to logged out (logging in, and
+# resetting a password), which, as above, don't act as anybody who's logged in.
+20012       Anti-CSRF Tokens Check

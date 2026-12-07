@@ -62,6 +62,16 @@ session_start();
 # Grab the user data.
 $user = get_user();
 
+# Tags from somebody with an account have to come with their session's token (see
+# class.Csrf.php), which the bill page gives them, so that another site can't tag as them. (Anybody
+# without one gets a new account, below, and so can't be tagged as.)
+if (logged_in() && !Csrf::valid()) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['error' => 'Your tags could not be saved. Please reload the page and try again.']);
+    exit();
+}
+
 # LOCALIZE VARIABLES
 $tags = $_POST['tags'];
 if (isset($_GET['delete']) && is_numeric($_GET['delete']) && strlen($_GET['delete']) < 10) {

@@ -318,7 +318,7 @@ if (MAPBOX_TOKEN === '') {
                         .setHTML("<strong>" + (props.name || label) + "</strong><br>" + label + "<br><em>Loading…</em>")
                         .addTo(map);
 
-                    $.ajax({ url: "<?php echo API_URL; ?>1.1/legislator/" + props.shortname + ".json" })
+                    $.ajax({ url: "' . API_URL . '1.1/legislator/" + props.shortname + ".json" })
                         .then(function(data) {
                             if (popupShortname !== props.shortname) return;
                             var html = "<img src=\"/images/legislators/thumbnails/" + props.shortname + ".jpg\" height=\"50\" style=\"float:left;margin:0 .5em .5em 0\" />"
