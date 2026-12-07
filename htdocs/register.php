@@ -141,9 +141,9 @@ if (isset($_POST['submit'])) {
         }
     }
 
-    # If somebody filled out this form in an implausibly short time (five seconds), then it's a
-    # spammer.
-    if ((time() - $form_data['time']) <= 5) {
+    # If somebody filled out this form in an implausibly short time (five seconds), or sent it
+    # without the time that the form gives (it's a Unix timestamp), then it's a spammer.
+    if (!ctype_digit((string) ($form_data['time'] ?? '')) || (time() - (int) $form_data['time']) <= 5) {
         die();
     }
 
