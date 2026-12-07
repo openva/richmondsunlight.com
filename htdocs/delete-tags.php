@@ -63,6 +63,14 @@ if ($user == false || $user['trusted'] == 'n') {
     exit();
 }
 
+// The request has to come with the user's session's token (see class.Csrf.php), which the bill page
+// gives them, so that another site can't delete tags as them.
+if (!Csrf::valid()) {
+    header('HTTP/1.0 403 Forbidden');
+    echo json_encode(['error' => 'The tag could not be deleted. Please reload the page and try again.']);
+    exit();
+}
+
 // LOCALIZE VARIABLES
 if (isset($_POST['tag_id']) && is_numeric($_POST['tag_id']) && strlen($_POST['tag_id']) < 10) {
     $tag_id = (int) $_POST['tag_id'];
