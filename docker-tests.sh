@@ -69,17 +69,28 @@ fi
 # Run browser-based interaction tests
 if [ "${RUN_BROWSER}" = true ]; then
   echo "Running Playwright browser interaction tests..."
-  HOST_PW_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS_PATH:-$(pwd)/.pw-browsers}
-  CONTAINER_PW_BROWSERS_PATH=/workspace/.pw-browsers
   export PLAYWRIGHT_API_BASE_URL=${PLAYWRIGHT_API_BASE_URL:-http://rs_api}
-  mkdir -p "${HOST_PW_BROWSERS_PATH}"
-  $COMPOSE_BINARY run --rm \
-    -e PLAYWRIGHT_BASE_URL="${ZAP_TARGET}" \
-    -e PLAYWRIGHT_BROWSERS_PATH="${CONTAINER_PW_BROWSERS_PATH}" \
-    -e PLAYWRIGHT_API_BASE_URL="${PLAYWRIGHT_API_BASE_URL}" \
-    -v "${HOST_PW_BROWSERS_PATH}:${CONTAINER_PW_BROWSERS_PATH}" \
-    --workdir /workspace/deploy/browser-tests \
-    playwright bash -lc "npm ci --ignore-scripts && npx playwright install chromium && npx playwright test"
+  if [ "${CI:-}" = true ]; then
+    # Use the browsers that come in the Playwright image, rather than downloading them again on
+    # every run. (Its version matches @playwright/test's; see docker-compose.yml.)
+    $COMPOSE_BINARY run --rm \
+      -e PLAYWRIGHT_BASE_URL="${ZAP_TARGET}" \
+      -e PLAYWRIGHT_API_BASE_URL="${PLAYWRIGHT_API_BASE_URL}" \
+      --workdir /workspace/deploy/browser-tests \
+      playwright bash -lc "npm ci --ignore-scripts && npx playwright test"
+  else
+    # Locally, keep the browsers in .pw-browsers, which persists between runs.
+    HOST_PW_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS_PATH:-$(pwd)/.pw-browsers}
+    CONTAINER_PW_BROWSERS_PATH=/workspace/.pw-browsers
+    mkdir -p "${HOST_PW_BROWSERS_PATH}"
+    $COMPOSE_BINARY run --rm \
+      -e PLAYWRIGHT_BASE_URL="${ZAP_TARGET}" \
+      -e PLAYWRIGHT_BROWSERS_PATH="${CONTAINER_PW_BROWSERS_PATH}" \
+      -e PLAYWRIGHT_API_BASE_URL="${PLAYWRIGHT_API_BASE_URL}" \
+      -v "${HOST_PW_BROWSERS_PATH}:${CONTAINER_PW_BROWSERS_PATH}" \
+      --workdir /workspace/deploy/browser-tests \
+      playwright bash -lc "npm ci --ignore-scripts && npx playwright install chromium && npx playwright test"
+  fi
 else
   echo "Skipping Playwright browser interaction tests (disabled)."
 fi
