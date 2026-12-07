@@ -63,9 +63,19 @@ jobs:
   integration:
     name: Integration Tests
     runs-on: ubuntu-24.04
-    needs: lint_unit
+    # Runs alongside lint_unit, which it needs nothing from. (The deploy job needs both.)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Pull the images that the tests run in (Playwright's and ZAP's) while everything else is set
+      # up, rather than when the tests start. "Wait for the test tools' images," below, waits for this.
+      - name: Pull the test tools' images, in the background
+        run: |
+          (
+            status=0
+            docker compose --profile tools pull --quiet playwright owasp_zap || status=$?
+            echo "$status" > "$RUNNER_TEMP/tools-pull.status"
+          ) > "$RUNNER_TEMP/tools-pull.log" 2>&1 &
 
       - name: Set branch name as env var
         run: echo "GITHUB_REF_NAME=${{ github.ref_name }}" >> $GITHUB_ENV
@@ -139,12 +149,37 @@ jobs:
           file: ./deploy/Web.Dockerfile
           push: false
           load: true
-          tags: rs_web:ci
+          # rs_web:latest is what docker-compose.yml names it, so that "docker compose up" uses this
+          tags: |
+            rs_web:ci
+            rs_web:latest
           cache-from: type=gha,scope=${{ github.ref_name }}
           cache-to: type=gha,mode=max,scope=${{ github.ref_name }}
 
+      # Likewise the API's image (tagged as docker-compose.yml names it), which would otherwise be
+      # built from scratch by "docker compose up" in docker-run.sh.
+      - name: Build the API's Docker image with cache
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: api/deploy/
+          file: api/deploy/API.Dockerfile
+          push: false
+          load: true
+          tags: rs_api:latest
+          cache-from: type=gha,scope=api-${{ github.ref_name }}
+          cache-to: type=gha,mode=max,scope=api-${{ github.ref_name }}
+
       - name: Run Docker environment
         run: ./docker-run.sh
+
+      # If the pull failed, "docker compose run" pulls the images when the tests need them.
+      - name: Wait for the test tools' images
+        run: |
+          timeout 600 bash -c 'until [ -f "$RUNNER_TEMP/tools-pull.status" ]; do sleep 1; done' || true
+          cat "$RUNNER_TEMP/tools-pull.log" || true
+          if [ "$(cat "$RUNNER_TEMP/tools-pull.status" 2>/dev/null)" != 0 ]; then
+            echo "::warning::Couldn't pull the test tools' images ahead of time; they'll be pulled when the tests need them."
+          fi
 
       - name: Run tests
         id: tests
@@ -155,9 +190,7 @@ jobs:
             ./docker-tests.sh
           fi
 
-      - name: Stop Docker
-        if: always()
-        run: ./docker-stop.sh
+      # Docker isn't stopped (with docker-stop.sh) when the tests are done: the runner is discarded.
 
       # For the SonarQube Cloud analysis, below. It names files by their paths in the container.
       - name: Upload test coverage

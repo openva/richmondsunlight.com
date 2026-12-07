@@ -94,7 +94,9 @@ if [[ "$FRESH" = true ]]; then
     docker compose build db
 fi
 
-# Stand it up
+# Stand it up. CI builds the web image (rs_web:ci, also tagged rs_web:latest) and the API's
+# (rs_api:latest) ahead of time, with their layers cached, so "up" builds only what's missing: the
+# database's image, and the API's where CI didn't build it.
 if docker image inspect rs_web:ci >/dev/null 2>&1; then
     echo "Found prebuilt rs_web:ci image; using it without rebuild."
     docker compose up -d

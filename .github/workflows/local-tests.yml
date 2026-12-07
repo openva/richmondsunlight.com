@@ -70,7 +70,10 @@ jobs:
           file: ./deploy/Web.Dockerfile
           push: false
           load: true
-          tags: rs_web:ci
+          # rs_web:latest is what docker-compose.yml names it, so that "docker compose up" uses this
+          tags: |
+            rs_web:ci
+            rs_web:latest
           cache-from: type=gha,scope=main
 
       - name: Run Docker environment
