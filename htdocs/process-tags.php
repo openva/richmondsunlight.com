@@ -56,6 +56,13 @@ include_once 'vendor/autoload.php';
 $database = new Database();
 $database->connect_mysqli();
 
+# Tags are added (and deleted) by posting: a link mustn't be able to change them.
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    exit();
+}
+
 # INITIALIZE SESSION
 session_start();
 
@@ -73,11 +80,16 @@ if (logged_in() && !Csrf::valid()) {
 }
 
 # LOCALIZE VARIABLES
-$tags = $_POST['tags'];
+# (A request without them, or with them in the wrong form, gets a 400: it's the request that's
+# wrong, not the server.)
+$tags = $_POST['tags'] ?? '';
+if (!is_string($tags)) {
+    $tags = '';
+}
 if (isset($_GET['delete']) && is_numeric($_GET['delete']) && strlen($_GET['delete']) < 10) {
     $delete = (int) $_GET['delete'];
 } elseif (!isset($_POST['bill_id'])) {
-    header('HTTP/1.0 500 Internal Server Error');
+    header('HTTP/1.0 400 Bad Request');
     $message = array('error' => 'No tags provided.');
     echo json_encode($message);
     exit();
@@ -109,7 +121,7 @@ if (empty($tags)) {
         exit();
     }
 
-    header('HTTP/1.0 500 Internal Server Error');
+    header('HTTP/1.0 400 Bad Request');
     $message = array('error' => 'No tags provided.');
     echo json_encode($message);
     exit();

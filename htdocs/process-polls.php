@@ -21,6 +21,13 @@ include_once 'vendor/autoload.php';
 $database = new Database();
 $database->connect_mysqli();
 
+# A vote changes something, so it has to be posted: a link mustn't be able to cast one.
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    exit;
+}
+
 # INITIALIZE SESSION
 session_start();
 
@@ -33,7 +40,7 @@ $wants_json = str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'application/json'
 if ($wants_json) {
     $poll = json_decode(file_get_contents('php://input'), true);
 } else {
-    $poll = $_REQUEST['poll'] ?? [];
+    $poll = $_POST['poll'] ?? [];
 }
 if (!is_array($poll)) {
     $poll = [];
