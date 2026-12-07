@@ -7,6 +7,11 @@ on:
   pull_request:
     branches: [main, deploy]
   workflow_dispatch:
+    inputs:
+      zap_full_scan:
+        description: Run ZAP's full scan, not just the baseline (adds 5 to 20 minutes)
+        type: boolean
+        default: false
   schedule:
     - cron: '0 4 * * *' # Redeploy at 4 AM every day
 
@@ -184,7 +189,9 @@ jobs:
       - name: Run tests
         id: tests
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ] || { [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.ref_name }}" = "deploy" ]; }; then
+          # ZAP's full scan (deploy/tests/zap-full.yaml) runs nightly, or when asked for in a manual run;
+          # it takes too long for every push and pull request, which get the baseline.
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.zap_full_scan }}" = "true" ]; then
             ./docker-tests.sh --zap-full-scan
           else
             ./docker-tests.sh

@@ -1,0 +1,75 @@
+# The OWASP ZAP baseline scan, which docker-tests.sh runs on every push and pull request: ZAP's
+# spider finds the site's pages, and its passive scan checks the responses, without attacking
+# anything. (zap-full.yaml is the nightly scan, which does.)
+#
+# This is an automation framework plan (https://www.zaproxy.org/docs/automate/automation-framework/)
+# rather than zap-baseline.py, because that script can't limit the spider: the site has over 10,000
+# pages, most of them bills, which take about five minutes to scan, and are nearly all alike. So the
+# spider keeps only a few of each kind of page (maxChildren: a few bills of each year, for
+# instance), and stops after a minute.
+#
+# ZAP_TARGET, set by docker-tests.sh, is the site to scan. It can't be http://rs_web: ZAP doesn't
+# follow links on a host whose name has an underscore, so it would scan only the home page.
+
+env:
+  contexts:
+    - name: richmondsunlight
+      urls:
+        - ${ZAP_TARGET}
+  parameters:
+    failOnError: true
+    progressToStdout: true
+
+jobs:
+  # Findings that ZAP is wrong about, marked as false positives, so that they don't fail the build.
+  # Unlike deploy/tests/zap-allowed-alerts.txt, which allows a kind of finding anywhere, each of
+  # these allows one only where it's known to be wrong, by the page or the text that set it off.
+  - type: alertFilter
+    alertFilters:
+      # "Source code disclosure": bills' text, which reads like code to ZAP ("select an equal number
+      # of the officers," "delete from the," "for success in sport:"). Only on bills' text, and never
+      # for PHP's "<?", which is a real leak wherever it is.
+      - ruleId: 10099
+        newRisk: False Positive
+        url: ".*/bill/[0-9]{4}/[a-z]+[0-9]+/fulltext/.*"
+        urlRegex: true
+        evidence: "^(?![\\s\\S]*<\\?)[\\s\\S]*$"
+        evidenceRegex: true
+      # "Debug error messages": the words "under construction," in bills' text and videos'
+      # transcripts.
+      - ruleId: 10023
+        newRisk: False Positive
+        evidence: "under construction"
+      # "Big redirect": Apache's ordinary redirect page, for a URL that ZAP made out of a script's
+      # string ("' + data.url + '"), which no link goes to.
+      - ruleId: 10044
+        newRisk: False Positive
+        url: ".*data\\.url.*"
+        urlRegex: true
+
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      enableTags: false
+
+  - type: spider
+    parameters:
+      context: richmondsunlight
+      maxDuration: 1
+      maxChildren: 10
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  # The JSON is what deploy/tests/check-zap-alerts.sh checks.
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk
+      reportFile: zap-report.json
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: /zap/wrk
+      reportFile: zap-report.html

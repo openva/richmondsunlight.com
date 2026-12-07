@@ -6,12 +6,16 @@
 # problem at once, which would hide new problems along with these.)
 #
 # Each line is a finding's alert reference, then why it's allowed. The reference is the
-# "alertRef" in ZAP's JSON report (zap-reports/zap-baseline.json): the scan rule's ID, and, for a
+# "alertRef" in ZAP's JSON report (zap-reports/zap-report.json): the scan rule's ID, and, for a
 # rule that can report several kinds of problem, a hyphen and the number of the kind. To allow
 # another finding, add its reference here, with the reason, rather than ignoring its whole rule.
 #
 # A finding is allowed wherever it occurs. For example, allowing 10055-4 allows a wildcard in any
 # CSP directive, not just in the ones that have one now.
+#
+# To allow a finding only where ZAP is wrong about it (on certain pages, or set off by certain
+# text), mark it as a false positive in the scans' plans (zap-baseline.yaml and zap-full.yaml)
+# instead.
 
 # The Content Security Policy (in htdocs/.htaccess) deliberately leaves scripts and styles loose,
 # because the site's pages use inline JavaScript and styles, and scripts and styles from other
