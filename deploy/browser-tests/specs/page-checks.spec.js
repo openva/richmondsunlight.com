@@ -173,6 +173,16 @@ test('process-polls.php answers a JSON vote with the results', async ({ page }) 
   expect(resp.status()).toBe(400);
 });
 
+test('process-polls.php refuses a vote that isn\'t posted', async ({ page }) => {
+  await clearPollVotes();
+  const resp = await page.request.get(
+    `/process-polls.php?poll[bill_id]=${billId}&poll[vote]=y&poll[return_to]=${encodeURIComponent(billPath)}`,
+    { maxRedirects: 0 }
+  );
+  expect(resp.status()).toBe(405);
+  expect(resp.headers()['allow']).toBe('POST');
+});
+
 // A logged-in visitor's vote, tags, and comments need their session's CSRF token (see
 // htdocs/includes/class.Csrf.php), which their bill pages have, so that another site can't post them
 // as the visitor. (The anonymous tests above have no session: Docker's session cookie is Secure,
@@ -230,6 +240,19 @@ test('process-comments.php and process-tags.php refuse a logged-in visitor\'s po
     });
     expect(tags.status()).toBe(403);
     expect((await tags.json()).error).toBeTruthy();
+  }
+});
+
+test('process-tags.php refuses a request that isn\'t posted', async ({ request }) => {
+  const resp = await request.get('/process-tags.php');
+  expect(resp.status()).toBe(405);
+  expect(resp.headers()['allow']).toBe('POST');
+});
+
+test('process-tags.php answers a malformed request with a 400, not a server error', async ({ request }) => {
+  for (const form of [{ tags: 'x' }, { bill_id: billId }, { 'tags[]': 'x', bill_id: billId }]) {
+    const resp = await request.post('/process-tags.php', { form });
+    expect(resp.status(), JSON.stringify(form)).toBe(400);
   }
 });
 
