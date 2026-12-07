@@ -491,11 +491,14 @@ class Import
 
     /**
      * What identifies a history entry, with its day: its text, without "Block Vote" or surrounding
-     * or repeated spaces. (As rs-machine's RsMachine\StatusHistoryDuplicates::key().)
+     * or repeated spaces, or the "G " or "C " that LIS's CSV put before the governor's and
+     * conference committees' actions, which its API doesn't. (As rs-machine's
+     * RsMachine\StatusHistoryDuplicates::key().)
      */
     private static function status_history_key(string $status, string $date): string
     {
-        $text = trim((string)preg_replace('/\s+/', ' ', str_replace('Block Vote', '', $status)));
+        $text = (string)preg_replace('/^\s*[GC] /', '', $status);
+        $text = trim((string)preg_replace('/\s+/', ' ', str_replace('Block Vote', '', $text)));
 
         return $text . '|' . substr($date, 0, 10);
     }
