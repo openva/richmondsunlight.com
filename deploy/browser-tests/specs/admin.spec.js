@@ -46,7 +46,10 @@ test.describe('Admin pages', () => {
 
   test('a comment can be made an editor’s pick, and deleted', async ({ page }) => {
     test.setTimeout(60000);
-    const billPath = '/bill/2025/hb41/';
+    // SB793 (in test-records.sql), which no other spec uses, not HB41: other specs load HB41's page
+    // while this runs, and a load that read its comments before the change can cache them again,
+    // as they were, after the change clears them.
+    const billPath = '/bill/2025/sb793/';
     const text = `A comment to moderate, ${Date.now()}.`;
     await page.goto(billPath);
     const billId = await page.locator('input[name="comment[bill_id]"]').inputValue();

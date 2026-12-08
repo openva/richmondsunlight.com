@@ -56,18 +56,40 @@ include_once 'vendor/autoload.php';
 $database = new Database();
 $database->connect_mysqli();
 
+# Tags are added (and deleted) by posting: a link mustn't be able to change them.
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    exit();
+}
+
 # INITIALIZE SESSION
 session_start();
 
 # Grab the user data.
 $user = get_user();
 
+# Tags from somebody with an account have to come with their session's token (see
+# class.Csrf.php), which the bill page gives them, so that another site can't tag as them. (Anybody
+# without one gets a new account, below, and so can't be tagged as.)
+if (logged_in() && !Csrf::valid()) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['error' => 'Your tags could not be saved. Please reload the page and try again.']);
+    exit();
+}
+
 # LOCALIZE VARIABLES
-$tags = $_POST['tags'];
+# (A request without them, or with them in the wrong form, gets a 400: it's the request that's
+# wrong, not the server.)
+$tags = $_POST['tags'] ?? '';
+if (!is_string($tags)) {
+    $tags = '';
+}
 if (isset($_GET['delete']) && is_numeric($_GET['delete']) && strlen($_GET['delete']) < 10) {
     $delete = (int) $_GET['delete'];
 } elseif (!isset($_POST['bill_id'])) {
-    header('HTTP/1.0 500 Internal Server Error');
+    header('HTTP/1.0 400 Bad Request');
     $message = array('error' => 'No tags provided.');
     echo json_encode($message);
     exit();
@@ -99,7 +121,7 @@ if (empty($tags)) {
         exit();
     }
 
-    header('HTTP/1.0 500 Internal Server Error');
+    header('HTTP/1.0 400 Bad Request');
     $message = array('error' => 'No tags provided.');
     echo json_encode($message);
     exit();

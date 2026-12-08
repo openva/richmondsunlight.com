@@ -40,11 +40,40 @@ class DayBriefTest extends TestCase
 
         $prompt = DayBrief::prompt($input);
         $this->assertStringContainsString('HB 341: Plastic bag tax; distribution to towns.', $prompt);
-        $this->assertStringContainsString('What happened, on the House floor: Read third time and defeated by House, 45–52', $prompt);
+        $this->assertStringContainsString('What happened, on the House floor, in the official wording: Read third time and defeated by House, 45–52', $prompt);
+        $this->assertStringContainsString('In plain words: The House defeated it.', $prompt);
+        $this->assertStringNotContainsString('(D-', $prompt);
+        $this->assertStringNotContainsString('(R-', $prompt);
         $this->assertStringContainsString('Use only the facts below', $prompt);
 
         // A day with no highlights needs no brief.
         $this->assertNull(DayBrief::input(array_merge(self::$day, ['highlights' => []])));
+    }
+
+    public function testDoesntTellTheModelHowLongBillsWereDiscussed(): void
+    {
+        $day = self::$day;
+        $day['highlights'][0]['reasons'] = ['Close vote, 45–52', '93 minutes of discussion', '28 legislators spoke'];
+        $this->assertSame(['Close vote, 45–52'], DayBrief::input($day)['highlights'][0]['reasons']);
+    }
+
+    public function testPutsActionsInPlainWords(): void
+    {
+        $plainly = fn(string $type, ?string $outcome, string $text, string $chamber = 'House')
+            => DayBrief::plainly(['type' => $type, 'outcome' => $outcome, 'text' => $text], $chamber);
+
+        $this->assertSame('A House subcommittee recommended killing it.',
+            $plainly('subcommittee', 'stopped', 'Subcommittee recommends laying on the table'));
+        $this->assertSame('A House subcommittee recommended approving it with changes and sending it to Appropriations.',
+            $plainly('subcommittee', 'advanced', 'Subcommittee recommends reporting with substitute and referring to Appropriations'));
+        $this->assertSame('A House subcommittee recommended putting it off until next year, which ends it for this year.',
+            $plainly('subcommittee', 'stopped', 'Subcommittee recommends continuing to 2027'));
+        $this->assertSame('A Senate committee killed it.',
+            $plainly('committee', 'stopped', 'Passed by indefinitely in Agriculture, Conservation and Natural Resources (8-Y 6-N)', 'Senate'));
+        $this->assertSame('A Senate committee approved it with changes and sent it to Finance and Appropriations.',
+            $plainly('committee', 'advanced', 'Reported from Agriculture, Conservation and Natural Resources with substitute and rereferred to Finance and Appropriations (7-Y 5-N)', 'Senate'));
+        $this->assertSame('The Senate passed it.', $plainly('passed', 'advanced', 'Read third time and passed Senate', 'Senate'));
+        $this->assertNull($plainly('reading', null, 'Read first time'));
     }
 
     public function testAcceptsABriefThatMatchesTheRecord(): void
@@ -69,6 +98,12 @@ class DayBriefTest extends TestCase
             $check('The House defeated HB 341, 45–52.'));
         $this->assertContains('It must be one paragraph of plain text, with no formatting, lists, or links.',
             $check('The House defeated **HB 341**, 45–52. See https://example.com.'));
+        $this->assertContains('It says "laid on the table": it must say what happened in plain words instead.',
+            $check('A subcommittee laid on the table HB 341. The vote was close.'));
+        $this->assertContains('It says "passed by indefinitely": it must say what happened in plain words instead.',
+            $check('A committee passed by indefinitely HB 341. The vote was close.'));
+        $this->assertContains('It must not say how long anything took.',
+            $check('The House defeated HB 341, 45–52, after a long debate of many minutes. The vote was close.'));
         // "HJR 12" and "HJ 12" are the same bill; a tally may be written with a hyphen.
         $this->assertSame([], $check('The House defeated HB 341, 45-52. The vote was close. It was in the news.'));
     }

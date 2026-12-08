@@ -85,7 +85,7 @@ class Database
          */
         if ($this->db !== false) {
             mysqli_select_db($this->db, MYSQL_DATABASE);
-            mysqli_query($this->db, 'SET NAMES "utf8"');
+            mysqli_query($this->db, 'SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci');
             $GLOBALS['db'] = $this->db;
             return $this->db;
         }

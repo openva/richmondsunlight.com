@@ -38,6 +38,12 @@ if (!empty($_GET['tag'])) {
 if (!empty($_GET['status'])) {
     if (($_GET['status'] == 'passed') || ($_GET['status'] == 'failed')) {
         $status = mysqli_real_escape_string($GLOBALS['db'], $_GET['status']);
+    } else {
+        # There's no such list (/bills/2025/anything/), so rather than the year's whole list, which
+        # would make every such URL a page, there's nothing.
+        http_response_code(404);
+        include '404.php';
+        exit();
     }
 }
 if (!empty($_GET['session_suffix'])) {

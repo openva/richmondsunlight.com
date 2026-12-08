@@ -24,11 +24,13 @@ allowed="$(sed -e 's/#.*//' "$allowlist" | awk 'NF { print $1 }')"
 
 # Every finding rated Low risk (riskcode 1) or higher whose reference isn't allowed, one per
 # line: its reference, risk, name, and how many URLs it was found on. (The report lists each
-# finding once per site scanned, with every URL where it was found.)
+# finding once per site scanned, with every URL where it was found. A finding that the scan's plan
+# marked as a false positive wherever it was found is listed with no URLs, and is left out.)
 problems="$(jq -r --arg allowed "$allowed" '
     ($allowed | split("\n")) as $allowed
     | .site[].alerts[]
     | select((.riskcode | tonumber) >= 1)
+    | select((.instances | length) > 0)
     | select(.alertRef as $ref | $allowed | index($ref) | not)
     | "\(.alertRef)\t\(.riskdesc)\t\(.name)\t\(.instances | length) URL(s), e.g. \(.instances[0].uri)"
 ' "$report")"

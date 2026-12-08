@@ -304,6 +304,13 @@ $(document).ready(function() {
 
 $debug_timing['portfolio data retrieved'] = microtime(true);
 
+// The poll's, tags', and comments' forms carry the visitor's CSRF token (see class.Csrf.php), which
+// process-polls.php and process-comments.php require from anybody logged in. Only somebody with
+// a session can be, and only their pages aren't cached (see Page::display()), so nobody else gets
+// one: making one would start a session for them, and keep their page out of Cloudflare's cache.
+// (process-tags.php and delete-tags.php require it too.)
+$csrf_field = (session_status() === PHP_SESSION_ACTIVE) ? Csrf::field() : '';
+
 // Instantiate our poll functionality.
 $poll = new Poll();
 $poll->bill_id = $bill['id'];
@@ -325,6 +332,7 @@ if ($poll_open) {
 			<div style="display: none;"><input type="radio" name="poll[vote]" value="x" />I’m a Spammer<br /></div>
 			<input type="hidden" name="poll[bill_id]" value="' . $bill['id'] . '">
 			<input type="hidden" name="poll[return_to]" value="' . htmlspecialchars($_SERVER['REQUEST_URI']) . '" />
+			' . $csrf_field . '
 			<input type="submit" name="submit" value="Vote"><br />
 			<p id="poll-error" role="alert"></p>
 			<p><a id="show-poll-results" style="cursor: pointer;">View Results</a></p>
@@ -412,9 +420,13 @@ if ($poll->get_results() !== false) {
                 }
                 error.textContent = '';
                 button.disabled = true;
+                var headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+                if (form.elements.csrf_token) {
+                    headers['X-CSRF-Token'] = form.elements.csrf_token.value;
+                }
                 fetch(form.action, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    headers: headers,
                     body: JSON.stringify({
                         bill_id: Number(form.elements['poll[bill_id]'].value),
                         vote: vote.value
@@ -465,7 +477,10 @@ if (isset($bill['tags']) && (count((array)$bill['tags']) > 0)) {
                 tagId = $link.data('id'),
                 billId = $link.data('bill'),
                 tagName = $link.data('tag');
-            $.post('/delete-tags.php', { tag_id: tagId, bill_id: billId, tag: tagName })
+            $.post('/delete-tags.php', {
+                tag_id: tagId, bill_id: billId, tag: tagName,
+                csrf_token: $('form[action="/process-tags.php"] input[name=csrf_token]').val() || ''
+            })
                 .done(function() {
                     // Remove the tag from the list on success
                     $link.closest('li').remove();
@@ -513,6 +528,7 @@ $page_sidebar .= '
 				</div>
 				<input type="hidden" name="tags[bill_id]" value="' . $bill['id'] . '" id="bill_id" />
 				<input type="hidden" name="tags[return_to]" value="' . $_SERVER['REQUEST_URI'] . '" />
+				' . $csrf_field . '
 				<input type="submit" name="submit" value="Save" id="tags_submit" />';
 
 $page_sidebar .=
@@ -538,7 +554,11 @@ $page_sidebar .=
                     return;
                 }
 
-                var posting = $.post( "/process-tags.php", { tags: tagList.join(","), bill_id: $("#bill_id").val() } );
+                var posting = $.post( "/process-tags.php", {
+                    tags: tagList.join(","),
+                    bill_id: $("#bill_id").val(),
+                    csrf_token: $('form[action="/process-tags.php"] input[name=csrf_token]').val() || ""
+                } );
 
                 // If the posting was successful.
                 posting.done(function( data ) {
@@ -1428,6 +1448,7 @@ if (($bill['session_id'] == SESSION_ID)) {
 
     $page_body .= '
             <input type="hidden" name="comment[bill_id]" id="bill_id" value="' . $bill['id'] . '" />
+            ' . $csrf_field . '
             <input type="submit" name="submit" id="comment-submit" value="Submit" />
             <div id="comment-error" style="background-color: pink; border: 3px solid black; padding: 1em; display: none; margin: 2em 0;"></div>
         </form>
@@ -1452,7 +1473,10 @@ if (($bill['session_id'] == SESSION_ID)) {
 
                     var posting = $.post(
                         "/process-comments.php",
-                        { expiration_date: expiration_date, zip: zip, age: age, bill_id: bill_id, subscribe: subscribe, comment: comment },
+                        {
+                            expiration_date: expiration_date, zip: zip, age: age, bill_id: bill_id, subscribe: subscribe, comment: comment,
+                            csrf_token: $("#comment-form input[name=csrf_token]").val() || ""
+                        },
                         null,
                         "json"
                     );

@@ -21,6 +21,13 @@ include_once 'vendor/autoload.php';
 $database = new Database();
 $database->connect_mysqli();
 
+# A vote changes something, so it has to be posted: a link mustn't be able to cast one.
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    exit;
+}
+
 # INITIALIZE SESSION
 session_start();
 
@@ -33,7 +40,7 @@ $wants_json = str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'application/json'
 if ($wants_json) {
     $poll = json_decode(file_get_contents('php://input'), true);
 } else {
-    $poll = $_REQUEST['poll'] ?? [];
+    $poll = $_POST['poll'] ?? [];
 }
 if (!is_array($poll)) {
     $poll = [];
@@ -99,7 +106,14 @@ if (mb_stristr($_SERVER['HTTP_USER_AGENT'], 'Wget') === true) {
 if (!in_array($poll['vote'] ?? '', ['y', 'n'], true) || $bill_id === false) {
     respond(400, ['error' => 'Choose yes or no.']);
 }
-if (!logged_in()) {
+# A vote from somebody with an account has to come with their session's token (see
+# class.Csrf.php), which the bill page gives them, so that another site can't vote as them. (Anybody
+# without one gets a new account, and so can't be voted as.)
+if (logged_in()) {
+    if (!Csrf::valid()) {
+        respond(403, ['error' => 'Your vote could not be counted. Please reload the page and try again.']);
+    }
+} else {
     create_user();
 }
 if (empty($_SESSION['id'])) {

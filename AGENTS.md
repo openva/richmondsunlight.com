@@ -248,7 +248,7 @@ The pipeline runs on:
 - **Integration tests** - Page scanning for errors/warnings (`deploy/tests/page-scan.php`)
 - **Local tests** - Sweeps of every page and record in the local-only sample (`tests/local/`, run with `./docker-tests.sh --local`)
 - **Browser tests** - Playwright tests for user flows (`deploy/browser-tests/*.spec.ts`)
-- **Security tests** - OWASP ZAP baseline scan (full scan on schedule and deploy PRs). Any finding rated Low risk or higher fails the build, unless it's in `deploy/tests/zap-allowed-alerts.txt` (checked by `deploy/tests/check-zap-alerts.sh`)
+- **Security tests** - OWASP ZAP baseline scan (full scan nightly, or in a manual run of the Deploy Process workflow with its full-scan option), run from the automation plans `deploy/tests/zap-baseline.yaml` and `deploy/tests/zap-full.yaml`, which limit how much of the site each scans and mark ZAP's known false positives. ZAP reaches the site as `http://web`, not `http://rs_web`: it won't follow links on a host whose name has an underscore. Any finding rated Low risk or higher fails the build, unless it's in `deploy/tests/zap-allowed-alerts.txt` (checked by `deploy/tests/check-zap-alerts.sh`)
 
 ## Important Patterns
 

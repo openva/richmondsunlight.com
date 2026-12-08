@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { postComment } = require('../comments');
+const { postComment, csrfToken } = require('../comments');
 
 // Subscribing to a bill's comments, from its comment form; the email about each new comment, which
 // Docker's Mailpit receives (deploy/settings-docker.inc.php's SMTP_HOST); and unsubscribing, from
@@ -59,6 +59,7 @@ test.describe.serial('Comment subscriptions', () => {
       bill_id: billId,
       subscribe: 'y',
       comment: `Subscribing, ${Date.now()}.`,
+      csrf_token: await csrfToken(page),
     });
     await page.reload();
     await expect(page.locator('#subscribe')).toHaveCount(0);
@@ -66,12 +67,14 @@ test.describe.serial('Comment subscriptions', () => {
 
     // testuser@example.com comments, and tester@example.com is emailed it.
     await login(page, 'testuser@example.com');
+    await page.goto(billPath);
     const text = `A comment for subscribers, ${Date.now()}.`;
     await postComment(page.request, {
       expiration_date: 'Playwright Tester',
       zip: 'testuser@example.com',
       bill_id: billId,
       comment: text,
+      csrf_token: await csrfToken(page),
     });
     let messages = [];
     await expect.poll(async () => (messages = await mail(page.request, text)).length, { timeout: 10000 }).toBe(1);

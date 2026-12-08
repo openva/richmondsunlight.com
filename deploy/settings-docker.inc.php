@@ -72,6 +72,11 @@ rs_define('MYSQL_DATABASE', 'richmondsunlight');
 # The API URL.
 rs_define('API_URL', 'http://api/');
 
+# How many comments somebody may post in five minutes (process-comments.php), from one address. The
+# site allows 10, but the browser tests all comment from one address, and can post more than that
+# in a run, or in two runs in a row.
+rs_define('COMMENTS_PER_FIVE_MINUTES', 1000);
+
 # Specify how to connect to Memcached.
 rs_define('MEMCACHED_SERVER', 'memcached');
 rs_define('MEMCACHED_PORT', '11211');

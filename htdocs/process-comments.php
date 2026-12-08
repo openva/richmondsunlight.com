@@ -200,6 +200,14 @@ if (!empty($comment['url'])) {
 # (The comment has its own name and email. An account's email is how its owner logs in, so a
 # comment doesn't change it.)
 if (logged_in() === true) {
+    # Their comment has to come with their session's token (see class.Csrf.php), which the bill
+    # page gives them, so that another site can't comment as them. (Anybody without an account gets
+    # a new one, and so can't be commented as.)
+    if (!Csrf::valid()) {
+        http_response_code(403);
+        echo json_encode(['error' => 'Your comment could not be posted. Please reload the page and try again.']);
+        exit();
+    }
     update_user(['name' => $comment['name'], 'url' => $comment['url']]);
 } else {
     create_user(['name' => $comment['name'], 'email' => $comment['email'], 'url' => $comment['url']]);
@@ -238,13 +246,16 @@ if (mysqli_num_rows($result) > 0) {
     exit();
 }
 
-# Make sure that this person hasn't posted too many times recently.
+# Make sure that this person hasn't posted too many times recently: more than ten comments in five
+# minutes, unless the settings allow more (as Docker's do, for the browser tests, which all comment
+# from one address).
+$comments_per_five_minutes = defined('COMMENTS_PER_FIVE_MINUTES') ? (int) COMMENTS_PER_FIVE_MINUTES : 10;
 $sql = 'SELECT id
 		FROM comments
 		WHERE (email = ? OR ip = ?)
 		AND (TIMESTAMPDIFF(MINUTE, date_created, now()) < 5)';
 $result = mysqli_execute_query($GLOBALS['db'], $sql, [$comment['email'], $remote_addr]);
-if (mysqli_num_rows($result) > 10) {
+if (mysqli_num_rows($result) > $comments_per_five_minutes) {
     header('HTTP/1.0 409 Conflict');
     $message = array('error' => 'Slow down, cowboy: You’re posting way too many comments too fast. Relax, think, then write.');
     echo json_encode($message);

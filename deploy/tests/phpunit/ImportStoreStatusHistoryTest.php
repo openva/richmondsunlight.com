@@ -133,8 +133,8 @@ class ImportStoreStatusHistoryTest extends TestCase
     }
 
     /**
-     * LIS's CSV began some entries with a space, and its API adds "Block Vote" to some. The stored
-     * entry takes LIS's current wording.
+     * LIS's CSV began some entries with a space, or with "G " (the governor's actions), and its API
+     * adds "Block Vote" to some. The stored entry takes LIS's current wording.
      */
     public function testTheSameEntryWordedDifferentlyIsNotStoredAgain(): void
     {
@@ -142,15 +142,18 @@ class ImportStoreStatusHistoryTest extends TestCase
         $import->store_status_history(self::BILL_ID, [
             ['status' => 'Passed Senate (40-Y 0-N)', 'date' => '2025-01-28 00:00:00'],
             ['status' => ' Governor\'s Action Deadline 11:59 p.m., May 2, 2025', 'date' => '2025-04-02 00:00:00'],
+            ['status' => 'G Approved by Governor-Chapter 676 (effective 7/1/25)', 'date' => '2025-04-03 00:00:00'],
         ], 1);
 
         $import->store_status_history(self::BILL_ID, [
             ['status' => 'Passed Senate  Block Vote (40-Y 0-N)', 'date' => '2025-01-28 12:01:00'],
             ['status' => 'Governor\'s Action Deadline 11:59 p.m., May 2, 2025', 'date' => '2025-04-02 00:00:00'],
+            ['status' => 'Approved by Governor-Chapter 676 (effective 7/1/25)', 'date' => '2025-04-03 00:00:00'],
         ], 1);
 
         $this->assertSame(
-            ['Passed Senate  Block Vote (40-Y 0-N)', 'Governor\'s Action Deadline 11:59 p.m., May 2, 2025'],
+            ['Passed Senate  Block Vote (40-Y 0-N)', 'Governor\'s Action Deadline 11:59 p.m., May 2, 2025',
+                'Approved by Governor-Chapter 676 (effective 7/1/25)'],
             array_column($this->dbh->query('SELECT status FROM bills_status WHERE bill_id = ' . self::BILL_ID
                 . ' ORDER BY date')->fetchAll(PDO::FETCH_ASSOC), 'status')
         );
