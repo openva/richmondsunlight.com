@@ -33,6 +33,19 @@ class DayBrief
     private const TALLY = '/\b(\d{1,3})\s*(?:–|—|-|to)\s*(\d{1,3})\b/u';
 
     /**
+     * Highlights' reasons that the model isn't told: how long a bill was discussed, and by how
+     * many legislators, which are measured from the video's chyrons, and aren't reliable enough
+     * to publish.
+     */
+    private const UNTOLD = '/minutes? of discussion|legislators spoke/i';
+
+    /** Legislative jargon, which a brief must put in plain words. */
+    private const JARGON = '/\b(?:laid|laying|lay) (?:it )?on the table|\btabled\b|passed by indefinitely|passing by indefinitely|\brerefer|\bengross|\breported (?:out|from|with)|\breporting\b/i';
+
+    /** How long something took, which a brief mustn't say. */
+    private const DURATION = '/\b(?:minutes?|hours?)\b/i';
+
+    /**
      * Run a prepared query, and return all of its rows (none, if it fails, as it does before
      * day_briefs exists).
      */
@@ -87,15 +100,20 @@ class DayBrief
         $highlights = [];
         foreach ($day['highlights'] as $highlight) {
             $vote = $highlight['action']['vote'] ?? null;
+            $chamber = $highlight['chamber'] !== null ? ucfirst($highlight['chamber']) : null;
+            $patron = $highlight['bill']['patron']['name'] ?? null;
             $highlights[] = [
                 'bill' => self::number($highlight['bill']['number']),
                 'title' => $highlight['bill']['catch_line'],
-                'patron' => $highlight['bill']['patron']['name'] ?? null,
-                'chamber' => $highlight['chamber'] !== null ? ucfirst($highlight['chamber']) : null,
+                // "Del. Wendell Walker," without "(R-Lynchburg)."
+                'patron' => $patron !== null ? trim(preg_replace('/\s*\([^)]*\)\s*$/', '', $patron)) : null,
+                'chamber' => $chamber,
                 'action' => $highlight['action']['text'],
+                'plainly' => self::plainly($highlight['action'], $chamber),
                 'where' => $highlight['action']['where'] ?? null,
                 'vote' => $vote === null ? null : ($vote['voice'] ? 'voice vote' : $vote['yes'] . '–' . $vote['no']),
-                'reasons' => $highlight['reasons'],
+                'reasons' => array_values(array_filter($highlight['reasons'],
+                    fn($reason) => !preg_match(self::UNTOLD, $reason))),
             ];
         }
 
@@ -122,6 +140,52 @@ class DayBrief
     }
 
     /**
+     * What was done to a bill, in plain words ("A subcommittee recommended killing it"), for an
+     * action whose official wording ("Subcommittee recommends laying on the table") means little
+     * to most people; or null, for any other.
+     *
+     * @param array $action A highlight's action: its text, type, and outcome
+     * @param string|null $chamber
+     * @return string|null
+     */
+    public static function plainly(array $action, ?string $chamber): ?string
+    {
+        $text = (string) $action['text'];
+        $changed = preg_match('/substitute|amendment/i', $text) ? ' with changes' : '';
+        $sent = preg_match('/\b(?:re)?refer(?:red|ring) to (?:the )?(?:Committee (?:on|for) )?(.+?)(?=\s*\(|\s+by\b|$)/i', $text, $m)
+            ? ' and sending it to ' . $m[1] : '';
+        $house = $chamber ?? 'chamber';
+
+        switch ($action['type'] ?? null) {
+            case 'subcommittee':
+                $what = match ($action['outcome'] ?? null) {
+                    'advanced' => 'approving it' . $changed . $sent,
+                    'incorporated' => 'folding it into another bill',
+                    'stopped' => preg_match('/continu/i', $text)
+                        ? 'putting it off until next year, which ends it for this year'
+                        : (preg_match('/strik/i', $text) ? 'dropping it' : 'killing it'),
+                    default => null,
+                };
+                return $what === null ? null : 'A ' . $house . ' subcommittee recommended ' . $what . '.';
+            case 'committee':
+                $sent = $sent !== '' ? str_replace('sending', 'sent', $sent) : '';
+                $what = match ($action['outcome'] ?? null) {
+                    'advanced' => 'approved it' . $changed . $sent,
+                    'stopped' => preg_match('/^Continued/i', $text)
+                        ? 'put it off until next year, which ends it for this year'
+                        : (preg_match('/^Stricken/i', $text) ? 'dropped it' : 'killed it'),
+                    default => null,
+                };
+                return $what === null ? null : 'A ' . $house . ' committee ' . $what . '.';
+            case 'passed':
+                return 'The ' . $house . ' passed it.';
+            case 'failed':
+                return 'The ' . $house . ' defeated it.';
+        }
+        return null;
+    }
+
+    /**
      * A fingerprint of what the model is told, so that a brief is rewritten only if that changes.
      */
     public static function hash(array $input): string
@@ -139,10 +203,11 @@ class DayBrief
     {
         $lines = [];
         foreach ($input['highlights'] as $i => $h) {
-            $lines[] = ($i + 1) . '. ' . $h['bill'] . ': ' . $h['title']
-                . ($h['patron'] !== null ? ' (patron: ' . $h['patron'] . ')' : '') . "\n"
+            $lines[] = ($i + 1) . '. ' . $h['bill'] . ': ' . $h['title'] . "\n"
+                . ($h['patron'] !== null ? '   Its patron: ' . $h['patron'] . "\n" : '')
                 . '   What happened, ' . ($h['where'] !== null ? 'in the ' . $h['where'] : 'on the ' . ($h['chamber'] ?? 'chamber') . ' floor')
-                . ': ' . $h['action'] . ($h['vote'] !== null ? ', ' . $h['vote'] : '') . "\n"
+                . ', in the official wording: ' . $h['action'] . ($h['vote'] !== null ? ', ' . $h['vote'] : '') . "\n"
+                . ($h['plainly'] !== null ? '   In plain words: ' . $h['plainly'] . "\n" : '')
                 . (count($h['reasons']) > 0 ? '   Why it stands out: ' . implode('; ', $h['reasons']) . "\n" : '');
         }
         $news = [];
@@ -154,8 +219,11 @@ class DayBrief
             . $input['date'] . ', for a general reader. Use only the facts below. Do not add anything from'
             . " outside knowledge: no background, no context, and no predictions.\n\n"
             . "Rules:\n"
-            . "- Lead with the most important events. Mention the bills that matter most, by number, written as they are below (e.g. \"HB 341\").\n"
+            . "- Lead with the most important events. Tell of two to four of the bills that matter most, rather than listing many.\n"
+            . "- Readers won't know a bill by its number, so say what each one is about, in everyday words, from its title below, and who its patron is (e.g. \"Del. Jane Doe's bill to share the plastic bag tax with towns (HB 341)\"). Don't copy the title, and don't say more about the bill than its title does. Write its number as it is below (e.g. \"HB 341\").\n"
+            . "- Say what happened in plain words, as \"In plain words\" puts it, if it's given: a committee \"killed\" a bill, not \"laid it on the table\" or \"passed it by indefinitely.\" Don't use legislative jargon, such as \"reported,\" \"rereferred,\" \"engrossed,\" or \"tabled.\"\n"
             . "- If you give a vote's tally, write it exactly as it's given below (e.g. \"45–52\"). Don't give any other numbers, except ones that appear below.\n"
+            . "- Don't say how long anything was discussed, or how many legislators spoke.\n"
             . "- Describe a vote as close or as along party lines only if the facts below say so.\n"
             . "- Write plainly and neutrally. Don't characterize bills or legislators, or speculate about motives.\n"
             . "- Write one paragraph of plain text: no headings, lists, links, or formatting, and no dates.\n\n"
@@ -188,6 +256,12 @@ class DayBrief
         }
         if (preg_match('/https?:|www\.|[*#_`\[\]]|^\s*[-•]|\n\s*\n/mu', $text)) {
             $problems[] = 'It must be one paragraph of plain text, with no formatting, lists, or links.';
+        }
+        if (preg_match(self::JARGON, $text, $m)) {
+            $problems[] = 'It says "' . $m[0] . '": it must say what happened in plain words instead.';
+        }
+        if (preg_match(self::DURATION, $text)) {
+            $problems[] = 'It must not say how long anything took.';
         }
 
         // Every bill it names must be one of the day's.
