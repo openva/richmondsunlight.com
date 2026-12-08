@@ -75,55 +75,55 @@ rm -f mysql/structure.sql mysql/basic-contents.sql mysql/test-records.sql \
 
 # Export the structural data
 truncate --size 0 mysql/structure.sql
-mysqldump -d --routines --triggers -u "$USERNAME" \
+mariadb-dump -d --routines --triggers -u "$USERNAME" \
     --host "$HOST" "$DATABASE" "${STRUCTURE[@]}" > mysql/structure.sql
 
 # Export the tables for which we want complete contents
 truncate --size 0 mysql/basic-contents.sql
-mysqldump --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
+mariadb-dump --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
     --host "$HOST" "$DATABASE" "${ALL_CONTENTS[@]}" > mysql/basic-contents.sql
 
 # Export selected contents from the other tables
 truncate --size 0 mysql/test-records.sql
 for BILL_ID in "${BILL_IDS[@]}"; do
-    mysqldump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
+    mariadb-dump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
         --host "$HOST" bills --where "id=$BILL_ID" >> mysql/test-records.sql
 done
 
 # Files table
 for FILE_ID in "${FILE_IDS[@]}"; do
-    mysqldump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
+    mariadb-dump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
         --host "$HOST" files --where "id=$FILE_ID" >> mysql/test-records.sql
 done
 
 # Video index
 for FILE_ID in "${FILE_IDS[@]}"; do
-    mysqldump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
+    mariadb-dump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
         --host "$HOST" video_index --where "file_id=$FILE_ID" >> mysql/test-records.sql
 done
 
 # Video clips
 for FILE_ID in "${FILE_IDS[@]}"; do
-    mysqldump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
+    mariadb-dump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
         --host "$HOST" video_clips --where "file_id=$FILE_ID" >> mysql/test-records.sql
 done
 
 # Video transcripts
 for FILE_ID in "${FILE_IDS[@]}"; do
-    mysqldump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
+    mariadb-dump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
         --host "$HOST" video_transcript --where "file_id=$FILE_ID" >> mysql/test-records.sql
 done
 
 # Meetings and dockets from the 2025 session
-mysqldump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
+mariadb-dump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
     --host "$HOST" meetings --where "session_id=31" >> mysql/test-records.sql
-mysqldump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
+mariadb-dump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
     --host "$HOST" dockets --where "date_created > '2025-01-01' AND date_created < '2025-06-01'" >> mysql/test-records.sql
 
 # Every county and independent city in the gazetteer (but not towns), with its boundaries, for the
 # places pages. A county's municipality is NULL, and an independent city's is its name followed by
 # " (city)". --hex-blob writes the boundaries as hex, so that they survive as text.
-mysqldump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables --hex-blob \
+mariadb-dump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables --hex-blob \
     -u "$USERNAME" --host "$HOST" gazetteer \
     --where "municipality IS NULL OR municipality = CONCAT(name, ' (city)')" \
     >> mysql/test-records.sql
@@ -131,7 +131,7 @@ mysqldump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-
 for TABLE in "${SOME_CONTENTS[@]}"; do
     for BILL_ID in "${BILL_IDS[@]}"; do
         # Genericize all IP addresses and email addresses, to maintain privacy.
-        mysqldump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables \
+        mariadb-dump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables \
             -u "$USERNAME" --host "$HOST" "$TABLE" \
             --where "bill_id=$BILL_ID" |perl -pe 's{[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}}{ sprintf "127.%01d.%01d.%01d", int(255*rand()), int(255*rand()), int(255*rand()) }ge' \
             |sed -E "s/\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b/example@example.com/g" \
@@ -141,7 +141,7 @@ done
 
 # Individual legislator vote records (representatives_votes links via votes.id, not bill_id)
 for BILL_ID in "${BILL_IDS[@]}"; do
-    mysqldump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
+    mariadb-dump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables -u "$USERNAME" \
         --host "$HOST" representatives_votes \
         --where "vote_id IN (SELECT id FROM votes WHERE bill_id=$BILL_ID)" >> mysql/test-records.sql
 done
@@ -151,7 +151,7 @@ query() {
     mysql "$DATABASE" --batch --skip-column-names -u "$USERNAME" --host "$HOST" -e "$1"
 }
 dump() {
-    mysqldump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables \
+    mariadb-dump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables \
         -u "$USERNAME" --host "$HOST" "$1" --where "$2"
 }
 # Genericize all IP addresses and email addresses, to maintain privacy.
@@ -331,7 +331,7 @@ dump minutes "(date, chamber) IN (SELECT date, chamber FROM files WHERE id IN ($
 truncate --size 0 mysql/video-records.sql
 for TABLE in video_index video_clips video_transcript; do
     for FILE_ID in "${VIDEO_CONTENTS[@]}"; do
-        mysqldump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables \
+        mariadb-dump "$DATABASE" --no-create-info --complete-insert --insert-ignore --skip-lock-tables \
             -u "$USERNAME" --host "$HOST" "$TABLE" \
             --where "file_id=$FILE_ID" >> mysql/video-records.sql
     done
