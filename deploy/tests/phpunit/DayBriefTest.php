@@ -81,6 +81,16 @@ class DayBriefTest extends TestCase
         $this->assertSame([], DayBrief::check(self::$day['brief']['text'], self::input()));
     }
 
+    public function testCountsSentencesNotAbbreviations(): void
+    {
+        $this->assertSame(2, DayBrief::sentences(
+            'The House passed Del. Charniele Herring’s amendment (HJ 1), 64–34. A Senate committee '
+            . 'approved with changes Sen. Lashrecse D. Aird’s bill (SB 283).'));
+        $this->assertSame(3, DayBrief::sentences(
+            'The U.S. flag flew. Gov. Abigail Spanberger signed it. It said “done.” '));
+        $this->assertSame(4, DayBrief::sentences('One. Two! Three? Four.'));
+    }
+
     public function testRejectsWhatIsntInTheRecord(): void
     {
         $input = self::input();
