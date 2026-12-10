@@ -279,7 +279,7 @@ $page_body .= '
 # Perform the database query.
 $sql = 'SELECT name, meeting_time
 		FROM committees
-		WHERE parent_id=' . $committee->id . '
+		WHERE parent_id=' . $committee->id . ' AND date_ended IS NULL
 		ORDER BY name ASC';
 $result = mysqli_query($GLOBALS['db'], $sql);
 
