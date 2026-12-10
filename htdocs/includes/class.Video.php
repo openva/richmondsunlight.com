@@ -1124,6 +1124,38 @@ class Video
     }
 
     /**
+     * person_clips(), from Memcached when it has them. Finding a long-serving legislator's clips
+     * means reading more than a million chyrons, which takes seconds, so their page shouldn't do it
+     * on every view. They're kept for a day, so the clips from a new recording, or a chyron marked
+     * to be ignored, can take that long to appear on it.
+     *
+     * @param int $person_id The legislator's people.id
+     * @return array As person_clips() returns
+     */
+    public static function cached_person_clips(int $person_id): array
+    {
+        $key = 'person-clips-' . $person_id;
+
+        $mc = null;
+        if (MEMCACHED_SERVER != '') {
+            $mc = new Memcached();
+            $mc->addServer(MEMCACHED_SERVER, MEMCACHED_PORT);
+
+            $clips = $mc->get($key);
+            if ($mc->getResultCode() == Memcached::RES_SUCCESS && is_array($clips)) {
+                return $clips;
+            }
+        }
+
+        $clips = self::person_clips($person_id);
+        if ($mc !== null) {
+            $mc->set($key, $clips, 60 * 60 * 24);
+        }
+
+        return $clips;
+    }
+
+    /**
      * The URL of WebVTT captions for a span of a video file.
      *
      * @param int $file_id The files.id of the video
