@@ -233,6 +233,23 @@ class DayBrief
     }
 
     /**
+     * How many sentences a text has. A period doesn't end one when it ends a title ("Del.,"
+     * "Sen."), an initial ("Lashrecse D. Aird"), or an abbreviation with periods inside it
+     * ("U.S.") that a lowercase word follows.
+     */
+    public static function sentences(string $text): int
+    {
+        $text = preg_replace(
+            '/\b(?:Del|Sen|Gov|Lt|Atty|Gen|Rep|Rev|Dr|Mr|Mrs|Ms|Jr|Sr|St|No|Va)\.(?=\s)'
+                . '|\b\p{Lu}\.(?=\s+\p{Lu})'
+                . '|\b(?:\p{L}\.){2,}(?=\s+\p{Ll})/u',
+            '',
+            $text
+        );
+        return preg_match_all('/[.!?]["”’)]*(?=\s|$)/u', $text);
+    }
+
+    /**
      * What's wrong with a brief, if anything: anything that isn't in the day's record, and
      * anything that isn't a short paragraph of plain text.
      *
@@ -250,7 +267,7 @@ class DayBrief
         if (mb_strlen($text) > self::MAX_LENGTH) {
             $problems[] = 'It is too long: it must be under ' . self::MAX_LENGTH . ' characters.';
         }
-        $sentences = preg_match_all('/[.!?](?=\s|$)/u', $text);
+        $sentences = self::sentences($text);
         if ($sentences < self::MIN_SENTENCES || $sentences > self::MAX_SENTENCES) {
             $problems[] = 'It has ' . $sentences . ' sentences; it must have three to five.';
         }

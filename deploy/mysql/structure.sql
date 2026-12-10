@@ -110,7 +110,7 @@ CREATE TABLE `bills` (
   `summary` text DEFAULT NULL,
   `full_text` mediumtext DEFAULT NULL,
   `impact_statement_id` varchar(16) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci DEFAULT NULL,
-  `last_committee_id` tinyint(3) unsigned DEFAULT NULL,
+  `last_committee_id` smallint(5) unsigned DEFAULT NULL,
   `current_chamber` enum('house','senate') CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL,
   `status` varchar(60) CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL,
   `outcome` enum('passed','failed') CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL,
@@ -504,13 +504,13 @@ DROP TABLE IF EXISTS `committees`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `committees` (
-  `id` tinyint(4) unsigned NOT NULL AUTO_INCREMENT,
+  `id` smallint(5) unsigned NOT NULL AUTO_INCREMENT,
   `lis_id` smallint(32) unsigned DEFAULT NULL,
-  `parent_id` tinyint(3) unsigned DEFAULT NULL,
+  `parent_id` smallint(5) unsigned DEFAULT NULL,
   `name` varchar(120) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   `shortname` varchar(32) CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL,
   `chamber` enum('house','senate') CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
-  `meeting_time` varchar(160) DEFAULT NULL,
+  `meeting_time` varchar(255) DEFAULT NULL,
   `url` varchar(120) CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL,
   `date_started` date DEFAULT NULL,
   `date_ended` date DEFAULT NULL,
@@ -533,7 +533,7 @@ DROP TABLE IF EXISTS `committee_members`;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `committee_members` (
   `id` smallint(5) unsigned NOT NULL AUTO_INCREMENT,
-  `committee_id` tinyint(3) unsigned NOT NULL,
+  `committee_id` smallint(5) unsigned NOT NULL,
   `representative_id` smallint(5) unsigned NOT NULL,
   `position` enum('chair','vice chair') CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL,
   `date_started` date NOT NULL,
@@ -630,7 +630,7 @@ CREATE TABLE `dashboard_watch_lists` (
   `id` mediumint(8) unsigned NOT NULL AUTO_INCREMENT,
   `user_id` int(5) unsigned NOT NULL,
   `patron_id` smallint(6) DEFAULT NULL,
-  `committee_id` tinyint(3) unsigned DEFAULT NULL,
+  `committee_id` smallint(5) unsigned DEFAULT NULL,
   `date_created` datetime NOT NULL,
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
@@ -732,7 +732,7 @@ DROP TABLE IF EXISTS `dockets`;
 CREATE TABLE `dockets` (
   `id` mediumint(8) unsigned NOT NULL AUTO_INCREMENT,
   `date` date NOT NULL,
-  `committee_id` tinyint(3) unsigned NOT NULL,
+  `committee_id` smallint(5) unsigned NOT NULL,
   `bill_id` mediumint(8) unsigned NOT NULL,
   `date_created` datetime NOT NULL,
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp(),

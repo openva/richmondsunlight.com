@@ -9,6 +9,69 @@ class Log
     public $output;
 
     /**
+     * @var callable|null Opens a connection for logging alone (see use_connection()).
+     */
+    private static $connect = null;
+
+    /**
+     * @var PDO|null The connection that $connect opened, once it has.
+     */
+    private static $connection = null;
+
+    /**
+     * @var int When to try $connect again, after it fails.
+     */
+    private static $retry_at = 0;
+
+    /**
+     * Give every log in this process a database connection of its own, which $connect opens
+     * the first time there's something to log.
+     *
+     * Otherwise, messages are stored through $GLOBALS['db_pdo'], which exists only once something
+     * has called Database::connect(). rs-machine's task runner needs this: it reports timeouts
+     * before it connects to anything, and many tasks use its connection rather than that global,
+     * so their messages went to Slack and never to the logs table. A connection of the log's own
+     * also stores a message that a task's transaction would roll back.
+     *
+     * @param callable|null $connect Returns a PDO, or null when it can't connect. Null stops
+     *                               using a connection of the log's own.
+     *
+     * @return void
+     */
+    public static function use_connection(?callable $connect)
+    {
+        self::$connect = $connect;
+        self::$connection = null;
+        self::$retry_at = 0;
+    }
+
+    /**
+     * The connection to store messages through, or null when there's none.
+     *
+     * When $connect fails, as when the database is down, it isn't tried again for a minute, so
+     * that each message doesn't wait on another attempt.
+     *
+     * @return PDO|null
+     */
+    private static function connection()
+    {
+        if (self::$connect === null) {
+            return $GLOBALS['db_pdo'] ?? null;
+        }
+
+        if (self::$connection === null && time() >= self::$retry_at) {
+            $connection = (self::$connect)();
+            if ($connection instanceof PDO) {
+                self::$connection = $connection;
+            } else {
+                self::$retry_at = time() + 60;
+            }
+        }
+
+        return self::$connection;
+    }
+
+    /**
      * Configure logging verbosity and destination.
      */
     public function __construct()
@@ -195,7 +258,8 @@ class Log
      */
     public function database($message, $level = 3)
     {
-        if (!isset($GLOBALS['db_pdo'])) {
+        $connection = self::connection();
+        if ($connection === null) {
             return false;
         }
 
@@ -204,7 +268,7 @@ class Log
                         (message, level, date)
                         VALUES
                         (:message, :level, :date)';
-            $stmt = $GLOBALS['db_pdo']->prepare($sql);
+            $stmt = $connection->prepare($sql);
             $result = $stmt->execute([
                 ':message' => $message,
                 ':level' => $level,
@@ -213,7 +277,11 @@ class Log
 
             return $result;
         } catch (PDOException $e) {
-            // Don't let logging failures crash the application
+            // Don't let logging failures crash the application. A connection of the log's own may
+            // have been closed (as MySQL does after wait_timeout), so the next message opens another.
+            if (self::$connect !== null) {
+                self::$connection = null;
+            }
             return false;
         }
     }
