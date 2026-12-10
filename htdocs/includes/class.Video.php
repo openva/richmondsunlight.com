@@ -18,6 +18,16 @@ class Video
     private const MIN_FUZZ_FOR_SAME_TIME = 15;
     private const CLIP_PADDING_SECONDS = 10;
     private const CLIP_BOUNDARY_THRESHOLD = 30;
+
+    /*
+     * A legislator's clip is about the bill whose chyron was shown last between BILL_LOOKBACK
+     * seconds before they were identified and BILL_LOOKAHEAD seconds after (see person_clips()).
+     * BILL_RUN_GAP, the most that a run of a bill's chyrons may go without one, must be less than
+     * that window, or a run could overlap it without having a chyron in it.
+     */
+    private const BILL_LOOKBACK = 300;
+    private const BILL_LOOKAHEAD = 30;
+    private const BILL_RUN_GAP = 300;
     private const SPEAKER_MATCH_START_THRESHOLD = 20;
     private const SPEAKER_MATCH_END_THRESHOLD = 10;
     private const MAX_PHRASE_LENGTH_FOR_SPEAKER_ID = 400;
@@ -995,22 +1005,49 @@ class Video
             $files[(int) $file['id']] = $file;
         }
 
-        // When other people were identified as speaking, and when bills were taken up, in these
-        // recordings.
+        // When other people were identified as speaking in these recordings.
         $others = [];
-        $bill_times = [];
-        $result = mysqli_query($GLOBALS['db'], 'SELECT file_id, time, type, linked_id
+        $result = mysqli_query($GLOBALS['db'], 'SELECT file_id, TIME_TO_SEC(time) AS seconds
             FROM video_index
             WHERE file_id IN (' . $file_ids . ') AND ignored != "y"
-                AND ((type = "legislator" AND (linked_id IS NULL OR linked_id != ' . $person_id . '))
-                    OR (type = "bill" AND linked_id IS NOT NULL))
+                AND type = "legislator" AND (linked_id IS NULL OR linked_id != ' . $person_id . ')
             ORDER BY file_id ASC, time ASC');
         while ($result && $row = mysqli_fetch_assoc($result)) {
-            if ($row['type'] === 'legislator') {
-                $others[(int) $row['file_id']][] = time_to_seconds($row['time']);
-            } else {
-                $bill_times[(int) $row['file_id']][] = [time_to_seconds($row['time']), (int) $row['linked_id']];
+            $others[(int) $row['file_id']][] = (int) $row['seconds'];
+        }
+
+        // When bills were taken up in these recordings, as runs of each bill's chyron: its first
+        // and last appearance, in order. A bill's chyron is recorded every few seconds for as long
+        // as it's up, which for a legislator who's been in hundreds of recordings is more than a
+        // million rows (Sen. Deeds's, in December 2026), far too many for PHP's memory limit. So
+        // they're read one at a time (MYSQLI_USE_RESULT, rather than all at once), and each run is
+        // kept as it ends. A run ends where another bill's chyron appears, or where this one's is
+        // missing for more than BILL_RUN_GAP seconds. (The database could collapse them, with
+        // window functions, but that took 40 seconds for Sen. Deeds, against 6 for this.)
+        $bill_runs = [];
+        $result = mysqli_query($GLOBALS['db'], 'SELECT file_id, TIME_TO_SEC(time), linked_id
+            FROM video_index
+            WHERE file_id IN (' . $file_ids . ') AND ignored != "y"
+                AND type = "bill" AND linked_id IS NOT NULL
+            ORDER BY file_id ASC, time ASC, linked_id ASC', MYSQLI_USE_RESULT);
+        $run = null;
+        while ($result && $row = mysqli_fetch_row($result)) {
+            [$file_id, $seconds, $bill] = array_map('intval', $row);
+            if ($run !== null && $run['file_id'] === $file_id && $run['bill'] === $bill
+                && $seconds - $run['last'] <= self::BILL_RUN_GAP) {
+                $run['last'] = $seconds;
+                continue;
             }
+            if ($run !== null) {
+                $bill_runs[$run['file_id']][] = [$run['first'], $run['last'], $run['bill']];
+            }
+            $run = ['file_id' => $file_id, 'first' => $seconds, 'last' => $seconds, 'bill' => $bill];
+        }
+        if ($run !== null) {
+            $bill_runs[$run['file_id']][] = [$run['first'], $run['last'], $run['bill']];
+        }
+        if ($result) {
+            mysqli_free_result($result);
         }
 
         $clips = [];
@@ -1029,13 +1066,17 @@ class Video
             }
             $start = max(0, $segment['first'] - 5);
 
-            // Older clips record the bill; otherwise, find it from the chyrons.
+            // Older clips record the bill; otherwise, it's the bill whose chyron was shown last
+            // between BILL_LOOKBACK seconds before the legislator was identified and
+            // BILL_LOOKAHEAD seconds after: that of the last run that overlaps that window. (A
+            // run that overlaps it has a chyron within it, since no run has a gap as wide as the
+            // window.)
             $bill_id = $segment['bill_id'];
-            foreach ($bill_id === null ? ($bill_times[$segment['file_id']] ?? []) : [] as [$time, $id]) {
-                if ($time > $segment['first'] + 30) {
+            foreach ($bill_id === null ? ($bill_runs[$segment['file_id']] ?? []) : [] as [$first, $last, $id]) {
+                if ($first > $segment['first'] + self::BILL_LOOKAHEAD) {
                     break;
                 }
-                if ($time >= $segment['first'] - 300) {
+                if ($last >= $segment['first'] - self::BILL_LOOKBACK) {
                     $bill_id = $id;
                 }
             }
@@ -1078,6 +1119,38 @@ class Video
         }
 
         usort($clips, fn($a, $b) => [$a['date'], $a['file_id'], $a['start']] <=> [$b['date'], $b['file_id'], $b['start']]);
+
+        return $clips;
+    }
+
+    /**
+     * person_clips(), from Memcached when it has them. Finding a long-serving legislator's clips
+     * means reading more than a million chyrons, which takes seconds, so their page shouldn't do it
+     * on every view. They're kept for a day, so the clips from a new recording, or a chyron marked
+     * to be ignored, can take that long to appear on it.
+     *
+     * @param int $person_id The legislator's people.id
+     * @return array As person_clips() returns
+     */
+    public static function cached_person_clips(int $person_id): array
+    {
+        $key = 'person-clips-' . $person_id;
+
+        $mc = null;
+        if (MEMCACHED_SERVER != '') {
+            $mc = new Memcached();
+            $mc->addServer(MEMCACHED_SERVER, MEMCACHED_PORT);
+
+            $clips = $mc->get($key);
+            if ($mc->getResultCode() == Memcached::RES_SUCCESS && is_array($clips)) {
+                return $clips;
+            }
+        }
+
+        $clips = self::person_clips($person_id);
+        if ($mc !== null) {
+            $mc->set($key, $clips, 60 * 60 * 24);
+        }
 
         return $clips;
     }

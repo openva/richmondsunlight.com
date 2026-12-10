@@ -244,7 +244,8 @@ class Legislator
         $legislator['website_name'] = parse_url($legislator['website'], PHP_URL_HOST);
         $legislator['website_name'] = str_replace('www.', '', $legislator['website_name']);
 
-        # Then get the legislator's committee membership.
+        # Then get the legislator's committee membership: committees, not subcommittees, which
+        # committee_members also holds.
         $sql = 'SELECT
                     committees.shortname,
                     committees.name,
@@ -253,6 +254,7 @@ class Legislator
 				LEFT JOIN committee_members
 					ON committees.id = committee_members.committee_id
 				WHERE
+                    committees.parent_id IS NULL AND
                     committees.date_ended IS NULL AND
                     committee_members.representative_id = ' . $legislator['id'] . ' AND
                     (committee_members.date_ended IS NULL

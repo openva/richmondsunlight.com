@@ -47,7 +47,7 @@ $legislator = (array) $legislator;
 $legislator['id'] = $legislator['rs_id'];
 
 // Get every video clip of this legislator speaking.
-$video_clips = Video::person_clips((int) $legislator['id']);
+$video_clips = Video::cached_person_clips((int) $legislator['id']);
 
 // Gin up a meta description for search engines.
 $html_head = '<meta name="description" content="Information about ' . $legislator['name_formatted']

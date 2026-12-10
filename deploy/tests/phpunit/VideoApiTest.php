@@ -182,4 +182,29 @@ class VideoApiTest extends TestCase
         // Nobody speaks after her, so three minutes after she's last identified.
         $this->assertSame(185 + 180, $clips[0]['end']);
     }
+
+    /**
+     * A legislator's page gets their clips from Memcached, where they're kept as person_clips()
+     * found them.
+     */
+    public function testALegislatorsClipsAreCached(): void
+    {
+        if (MEMCACHED_SERVER == '') {
+            $this->markTestSkipped('Memcached is not configured');
+        }
+        $mc = new Memcached();
+        $mc->addServer(MEMCACHED_SERVER, MEMCACHED_PORT);
+        $key = 'person-clips-' . self::COLE;
+        $mc->delete($key);
+
+        try {
+            $clips = Video::cached_person_clips(self::COLE);
+            $this->assertSame(Video::person_clips(self::COLE), $clips);
+            $this->assertNotSame([], $clips);
+            $this->assertSame($clips, $mc->get($key));
+            $this->assertSame($clips, Video::cached_person_clips(self::COLE));
+        } finally {
+            $mc->delete($key);
+        }
+    }
 }
