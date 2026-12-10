@@ -1029,7 +1029,7 @@ class Video
             FROM video_index
             WHERE file_id IN (' . $file_ids . ') AND ignored != "y"
                 AND type = "bill" AND linked_id IS NOT NULL
-            ORDER BY file_id ASC, time ASC, id ASC', MYSQLI_USE_RESULT);
+            ORDER BY file_id ASC, time ASC, linked_id ASC', MYSQLI_USE_RESULT);
         $run = null;
         while ($result && $row = mysqli_fetch_row($result)) {
             [$file_id, $seconds, $bill] = array_map('intval', $row);
