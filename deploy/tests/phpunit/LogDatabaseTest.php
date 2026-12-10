@@ -40,6 +40,7 @@ class LogDatabaseTest extends TestCase
 
     protected function tearDown(): void
     {
+        Log::use_connection(null);
         if (self::$dbAvailable) {
             self::$pdo->exec("DELETE FROM logs WHERE message LIKE 'TEST_LOG_%'");
         }
@@ -110,5 +111,61 @@ class LogDatabaseTest extends TestCase
             $GLOBALS['db_pdo'] = $saved;
         }
         $this->assertFalse($result);
+    }
+
+    /**
+     * Run $test without $GLOBALS['db_pdo'], as rs-machine's task runner does.
+     */
+    private function withoutGlobalConnection(callable $test): void
+    {
+        $saved = $GLOBALS['db_pdo'];
+        unset($GLOBALS['db_pdo']);
+        try {
+            $test();
+        } finally {
+            $GLOBALS['db_pdo'] = $saved;
+        }
+    }
+
+    public function testOwnConnectionStoresMessagesWithoutGlobalConnection(): void
+    {
+        Log::use_connection(fn () => self::$pdo);
+        $this->withoutGlobalConnection(function () {
+            $this->assertTrue((new Log())->database('TEST_LOG_own', 7));
+        });
+
+        $stmt = self::$pdo->prepare("SELECT level FROM logs WHERE message = :msg");
+        $stmt->execute([':msg' => 'TEST_LOG_own']);
+        $this->assertSame(7, (int) $stmt->fetchColumn());
+    }
+
+    public function testOwnConnectionIsOpenedOnceAndOnlyWhenLogging(): void
+    {
+        $opened = 0;
+        Log::use_connection(function () use (&$opened) {
+            $opened++;
+            return self::$pdo;
+        });
+        $this->assertSame(0, $opened, 'Nothing has been logged, so nothing should connect');
+
+        // Each task makes its own Log, so every Log in the process shares the connection.
+        (new Log())->database('TEST_LOG_once_1', 2);
+        (new Log())->database('TEST_LOG_once_2', 2);
+        $this->assertSame(1, $opened);
+    }
+
+    public function testFailedOwnConnectionIsNotRetriedForEachMessage(): void
+    {
+        $attempts = 0;
+        Log::use_connection(function () use (&$attempts) {
+            $attempts++;
+            return null;
+        });
+        $this->withoutGlobalConnection(function () {
+            $log = new Log();
+            $this->assertFalse($log->database('TEST_LOG_down_1', 8));
+            $this->assertFalse($log->database('TEST_LOG_down_2', 8));
+        });
+        $this->assertSame(1, $attempts);
     }
 }
