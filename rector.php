@@ -8,10 +8,10 @@ declare(strict_types=1);
  * named here, not read from composer.json, because the pre-commit hook runs Rector on copies of
  * the staged files, outside the repository.
  *
- * The pre-commit hook (.git/hooks/pre-commit) runs it, in dry-run mode, on the PHP files a commit
- * changes, and stops the commit if it would change any, showing what. To apply its changes:
- *
- *     htdocs/includes/vendor/bin/rector process path/to/file.php
+ * The pre-commit hook (.git/hooks/pre-commit) runs it on the PHP files a commit changes, and stages
+ * its changes, so the commit has them. It never stops a commit. A file that's only partly staged is
+ * left alone (applying Rector to it would commit the unstaged changes too); the hook shows what
+ * Rector would change in it instead.
  */
 
 use Rector\Config\RectorConfig;
