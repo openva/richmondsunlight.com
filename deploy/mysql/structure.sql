@@ -190,8 +190,7 @@ CREATE TABLE `bills_full_text` (
   KEY `monitor_attempts` (`failed_retrievals`,`text`(1)),
   KEY `text_nullness` (`text`(1)),
   KEY `pdf_url` (`pdf_url`),
-  KEY `session_bill` (`session_id`,`number`),
-  FULLTEXT KEY `text` (`text`)
+  KEY `session_bill` (`session_id`,`number`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1246610 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -305,8 +304,7 @@ CREATE TABLE `bills_status` (
   KEY `bill_id` (`bill_id`),
   KEY `date` (`date`) USING BTREE,
   KEY `date_created` (`date_created`),
-  KEY `chamber` (`id`),
-  FULLTEXT KEY `status` (`status`)
+  KEY `chamber` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=128340368 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -350,7 +348,7 @@ CREATE TABLE `bills_views` (
   KEY `user_id` (`user_id`),
   KEY `date` (`date`),
   KEY `ip` (`ip`)
-) ENGINE=MyISAM AUTO_INCREMENT=22310444 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
+) ENGINE=InnoDB AUTO_INCREMENT=22310444 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -564,8 +562,7 @@ CREATE TABLE `dashboard_bills` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `bill_portfolio` (`bill_id`,`portfolio_id`),
   KEY `user_id` (`user_id`,`bill_id`),
-  KEY `portfoilo_id` (`portfolio_id`),
-  FULLTEXT KEY `notes` (`notes`)
+  KEY `portfoilo_id` (`portfolio_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=53969 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -593,8 +590,7 @@ CREATE TABLE `dashboard_portfolios` (
   KEY `user_id` (`user_id`),
   KEY `notify` (`notify`),
   KEY `watch_list_id` (`watch_list_id`),
-  KEY `public` (`public`),
-  FULLTEXT KEY `notes` (`notes`)
+  KEY `public` (`public`)
 ) ENGINE=InnoDB AUTO_INCREMENT=5162 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -802,8 +798,7 @@ CREATE TABLE `files` (
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `slug` (`slug`),
-  KEY `chamber` (`chamber`),
-  FULLTEXT KEY `description` (`description`)
+  KEY `chamber` (`chamber`)
 ) ENGINE=InnoDB AUTO_INCREMENT=15715 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -998,8 +993,7 @@ CREATE TABLE `representatives` (
   KEY `lis_shortname` (`lis_shortname`),
   KEY `lis_id` (`lis_id`),
   KEY `place` (`place`),
-  KEY `partisanship` (`partisanship`),
-  FULLTEXT KEY `name_2` (`name_formal`,`bio`,`notes`)
+  KEY `partisanship` (`partisanship`)
 ) ENGINE=InnoDB AUTO_INCREMENT=562 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -1045,8 +1039,7 @@ CREATE TABLE `sessions` (
   `date_created` datetime NOT NULL,
   PRIMARY KEY (`id`),
   KEY `year` (`year`,`suffix`),
-  KEY `lis_id` (`lis_id`),
-  FULLTEXT KEY `notes` (`notes`)
+  KEY `lis_id` (`lis_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=33 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
