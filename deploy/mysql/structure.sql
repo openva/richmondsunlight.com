@@ -821,10 +821,11 @@ CREATE TABLE `fiscal_impact_statements` (
   `pdf_url` varchar(128) DEFAULT NULL,
   `summary` text DEFAULT NULL,
   `date_created` datetime NOT NULL,
-  `date_modified` timestamp NOT NULL DEFAULT current_timestamp(),
+  `date_modified` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `bill_id_2` (`bill_id`,`lis_id`),
-  KEY `bill_id` (`bill_id`) USING BTREE
+  KEY `bill_id` (`bill_id`) USING BTREE,
+  KEY `date_modified` (`date_modified`)
 ) ENGINE=InnoDB AUTO_INCREMENT=2926859 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

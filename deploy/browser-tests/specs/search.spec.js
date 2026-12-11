@@ -6,8 +6,8 @@ const { test, expect } = require('@playwright/test');
 // the database holds. With no `year`, search.php searches SESSION_YEAR (2025 locally).
 //
 // Ranking: each result's weight is, roughly, the sum of the weights of the fields the query
-// matches (catch_line and tags 50, summary 30, full_text 20, other fields 1), with BM25 deciding
-// order only within that. The ranking tests pin those tiers, and leave the order within a tier
+// matches (catch_line and tags 50, summary 30, full_text 20, fiscal_summaries 10, other fields 1),
+// with BM25 deciding order only within that. The ranking tests pin those tiers, and leave the order within a tier
 // unchecked.
 
 async function search(page, params) {
@@ -219,6 +219,40 @@ test.describe('Search', () => {
     await expect(page.locator('.results h2')).toHaveCount(0);
     await expect(page.locator('p.error')).toHaveCount(0);
     await expectNoPhpError(page);
+  });
+
+  // A bill's document includes the summaries of its fiscal impact statements, as text (see
+  // deploy/manticore.conf). "brumblefee" is in HB9950's summary of one of its statements, and in
+  // HB9951's full text.
+  test.describe('fiscal impact summaries', () => {
+    test('a word in a fiscal impact summary finds the bill, below a match in the full text', async ({ page }) => {
+      await search(page, { q: 'brumblefee' });
+
+      expect(await numbers(page)).toEqual(['HB9951', 'HB9950']);
+      expect(await totalFound(page)).toBe(2);
+    });
+
+    test('a summary’s HTML, entities, and disclaimer are not searched', async ({ page }) => {
+      // "quorblink" is only in the URL of a summary's link, and "rsquo" in its "&rsquo;". The
+      // disclaimers that end the summaries name OpenAI, one ("automatically summarized") as
+      // rs-machine words it now, and the other ("generated automatically") as it once did. Each
+      // word is paired with "brumblefee", so that only HB9950 could match, whatever else the
+      // database holds.
+      const words = ['quorblink', 'rsquo', 'openai', 'automatically', 'summarized', 'generated'];
+      for (const q of ['quorblink', ...words.map((word) => `${word} brumblefee`)]) {
+        await search(page, { q });
+        expect(await totalFound(page), q).toBe(0);
+      }
+    });
+
+    test('the excerpt is still from the bill’s own summary', async ({ page }) => {
+      // "dinglewort" is in both HB9950's summary and its fiscal impact summary.
+      await search(page, { q: 'dinglewort' });
+
+      const [hb9950] = await results(page);
+      expect(hb9950.number).toBe('HB9950');
+      expect(hb9950.excerpt).toMatch(/^Requires signs at each wombat crossing, paid for from the <strong>dinglewort<\/strong> account\.$/);
+    });
   });
 
   // Legislators and committees are listed above the bills (see docs/search.md), from their own

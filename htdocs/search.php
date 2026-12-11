@@ -66,6 +66,8 @@ function search_bills_settings(SphinxClient $sphinx, int $offset, int $limit, $y
             'tags' => 50,
             'summary' => 30,
             'full_text' => 20,
+            # The summaries of its fiscal impact statements (see deploy/manticore.conf).
+            'fiscal_summaries' => 10,
         )
     );
 
