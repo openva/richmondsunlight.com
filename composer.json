@@ -3,7 +3,8 @@
         "vendor-dir": "htdocs/includes/vendor"
     },
     "require-dev": {
-        "phpunit/phpunit": "^13.4"
+        "phpunit/phpunit": "^13.4",
+        "rector/rector": "^2"
     },
     "require": {
         "php": "^8.4",
@@ -16,6 +17,9 @@
     "autoload": {
         "classmap": [
             "htdocs/includes/vendor/"
+        ],
+        "exclude-from-classmap": [
+            "htdocs/includes/vendor/rector/"
         ],
         "files": ["htdocs/includes/functions.inc.php"]
     },
