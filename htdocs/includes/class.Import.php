@@ -2720,20 +2720,19 @@ class Import
             $url .= '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
         }
 
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_FAILONERROR, false);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 15);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            'WebAPIKey: ' . LIS_KEY,
-            'Accept: application/json'
-        ]);
-
-        $body = curl_exec($ch);
-        $error = curl_error($ch);
-        $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        /*
+         * LIS's API sometimes stops responding for a minute or two (it normally answers in a tenth
+         * of a second), so a request that times out, can't connect, or gets a server error is
+         * tried once more before it's reported. A 4xx won't change, so it isn't retried.
+         */
+        $response = $this->lis_api_fetch($url);
+        if ($response['body'] === false || $response['status'] >= 500) {
+            $this->log->put('LIS API request failed for ' . $url . ' with status ' . $response['status']
+                . ' error ' . $response['error'] . '; trying again.', 2);
+            $this->lis_api_pause(5);
+            $response = $this->lis_api_fetch($url);
+        }
+        ['body' => $body, 'status' => $status, 'error' => $error] = $response;
 
         if ($body === false || $status >= 400) {
             $this->log->put('LIS API request failed for ' . $url . ' with status ' . $status . ' error ' . $error, 5);
@@ -2765,6 +2764,42 @@ class Import
         }
 
         return $decoded;
+    }
+
+    /**
+     * Make one request to the LIS API, for lis_api_request().
+     *
+     * @param string $url The request's full URL.
+     *
+     * @return array{body:string|false,status:int,error:string} The response's body (false when the
+     *               request failed, as on a timeout), its HTTP status, and curl's error message.
+     */
+    protected function lis_api_fetch(string $url): array
+    {
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_FAILONERROR, false);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 15);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'WebAPIKey: ' . LIS_KEY,
+            'Accept: application/json'
+        ]);
+
+        $body = curl_exec($ch);
+        $error = curl_error($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        return ['body' => $body, 'status' => $status, 'error' => $error];
+    }
+
+    /**
+     * Wait before retrying a request to the LIS API.
+     */
+    protected function lis_api_pause(int $seconds): void
+    {
+        sleep($seconds);
     }
 
     /**

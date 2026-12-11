@@ -821,10 +821,11 @@ CREATE TABLE `fiscal_impact_statements` (
   `pdf_url` varchar(128) DEFAULT NULL,
   `summary` text DEFAULT NULL,
   `date_created` datetime NOT NULL,
-  `date_modified` timestamp NOT NULL DEFAULT current_timestamp(),
+  `date_modified` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `bill_id_2` (`bill_id`,`lis_id`),
-  KEY `bill_id` (`bill_id`) USING BTREE
+  KEY `bill_id` (`bill_id`) USING BTREE,
+  KEY `date_modified` (`date_modified`)
 ) ENGINE=InnoDB AUTO_INCREMENT=2926859 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -1199,6 +1200,7 @@ CREATE TABLE `video_index` (
   KEY `ignore` (`ignored`),
   KEY `raw_text` (`raw_text`,`type`,`linked_id`),
   KEY `clips` (`file_id`,`type`,`time`,`linked_id`,`ignored`),
+  KEY `date_modified` (`date_modified`),
   CONSTRAINT `video_index_ibfk_1` FOREIGN KEY (`file_id`) REFERENCES `files` (`id`) ON DELETE CASCADE ON UPDATE NO ACTION,
   CONSTRAINT `video_index_ibfk_2` FOREIGN KEY (`file_id`) REFERENCES `files` (`id`) ON DELETE CASCADE ON UPDATE NO ACTION
 ) ENGINE=InnoDB AUTO_INCREMENT=1255366 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
@@ -1289,7 +1291,8 @@ CREATE TABLE `video_transcript` (
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `file_id` (`file_id`,`time_start`,`time_end`),
-  KEY `speaker` (`legislator_id`)
+  KEY `speaker` (`legislator_id`),
+  KEY `date_modified` (`date_modified`)
 ) ENGINE=InnoDB AUTO_INCREMENT=701581 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

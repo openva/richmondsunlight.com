@@ -1,12 +1,14 @@
 #!/bin/bash
 #
 # Rebuilds the search indexes: bills, every bill, nightly, and bills_delta, the bills changed since
-# bills was built, every five minutes (see deploy/manticore.conf). Run by the systemd units in
-# deploy/systemd/, as the user searchd runs as; postdeploy.sh installs it as
+# bills was built, every five minutes (see deploy/manticore.conf). With Manticore, videos and
+# videos_delta are rebuilt in the same way, and people and committees nightly. Run by the systemd
+# units in deploy/systemd/, as the user searchd runs as; postdeploy.sh installs it as
 # /usr/local/sbin/rs-search-reindex.
 #
-#   rs-search-reindex manticore|sphinx nightly   both
-#   rs-search-reindex manticore|sphinx delta     bills_delta, or both if bills is missing or overdue
+#   rs-search-reindex manticore|sphinx nightly   all of them
+#   rs-search-reindex manticore|sphinx delta     bills_delta and videos_delta, or all if bills is
+#                                                missing or overdue
 #
 # The delta is rebuilt only while the legislature is busy: in legislative season (November through
 # April) or in session (as settings.inc.php's LEGISLATIVE_SEASON and IN_SESSION say). Otherwise, the
@@ -97,22 +99,50 @@ if [[ "$MODE" == delta ]]; then
     # bills_delta is growing), rebuild both.
     if [[ -f "$DATA/bills.sph" && -n "$(find "$DATA/bills.sph" -mmin -2160)" ]]; then
         busy || exit 0
-        SINCE=$(( $(stat -c %Y "$DATA/bills.sph") - OVERLAP ))
         MEM_LIMIT=32M
+        SINCE=$(( $(stat -c %Y "$DATA/bills.sph") - OVERLAP ))
         index bills_delta
-        exit
+        status=$?
+        # And the videos changed since videos was built, if it has been (if not, the nightly
+        # rebuild, or postdeploy.sh, builds it).
+        if [[ "$ENGINE" == manticore && -f "$DATA/videos.sph" ]]; then
+            SINCE=$(( $(stat -c %Y "$DATA/videos.sph") - OVERLAP ))
+            index videos_delta || status=1
+        fi
+        exit $status
     fi
     echo "bills is missing or more than 36 hours old, so rebuilding it too"
 else
     flock 9
 fi
 
-# Build both, and swap them in together, so that bills_delta is emptied only as bills is replaced.
-# (Were bills_delta to lose a bill first, bills's copy would stay hidden; see manticore.conf.)
+# Build an index and its delta, and swap them in together, so that the delta is emptied only as
+# the index is replaced. (Were bills_delta to lose a bill first, bills's copy would stay hidden; see
+# manticore.conf.)
+# If either is new (not yet served), each is built on its own: one already served is swapped in, and
+# a new one is served once searchd restarts.
+pair() {
+    if served "$1" && served "$2"; then
+        index "$1" "$2"
+    else
+        index "$1" && index "$2"
+    fi
+}
+
 SINCE=$(( $(date +%s) - OVERLAP ))
-if served bills && ! served bills_delta; then
-    # bills_delta is new: bills is swapped in, and bills_delta served once searchd restarts.
-    index bills && index bills_delta
-else
-    index bills bills_delta
+pair bills bills_delta
+status=$?
+
+# Videos (Manticore's alone), the same way.
+if [[ "$ENGINE" == manticore ]]; then
+    pair videos videos_delta || status=1
 fi
+
+# The indexes of legislators and committees (Manticore's alone), each on its own, so that a new one
+# is built in place (and served once searchd restarts) while the other is swapped in.
+if [[ "$ENGINE" == manticore ]]; then
+    for name in people committees; do
+        index "$name" || status=1
+    done
+fi
+exit $status

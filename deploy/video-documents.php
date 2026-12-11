@@ -1,0 +1,260 @@
+<?php
+
+/*
+ * The documents of search's index of videos (see docs/search.md, Phase 3), as xmlpipe2, for the
+ * indexer (the videos and videos_delta sources in deploy/manticore.conf):
+ *
+ * - each video: its title, description, and committee, and the bills and legislators named in
+ *   its chyrons (video_index), whether or not it has a transcript;
+ * - each passage of each transcript (htdocs/includes/class.VideoPassages.php).
+ *
+ * A document's ID is its video's files.id times ID_SPAN, plus 0 for the video, or the passage's
+ * number (1, 2, ...). So all of a video's documents are in one range, which a delta's kill-list
+ * names, to hide the main index's copies when a video changes, however many passages it had.
+ *
+ * Attributes: kind (1 a video, 2 a passage), file_id, date (the video's, a Unix time at midnight
+ * UTC), chamber (1 the House, 2 the Senate, 0 neither), committee_id (0 for none), start and end
+ * (seconds; a passage's, or 0), and speaker (a passage's first legislator, as a people.id, or 0).
+ *
+ *     php video-documents.php [--config=/etc/manticoresearch/manticore.conf] [--since=UNIX_TIME]
+ *
+ * --since gives only the videos whose transcripts or chyrons have changed since then (or that were
+ * added since), for a delta, with a kill-list of their ranges.
+ *
+ * The indexer runs this as the user searchd runs as, which can't read settings.inc.php (it's
+ * readable only by the web server), so it's given manticore.conf, and connects to the database as
+ * the bills source does. Run by hand, it uses settings.inc.php. postdeploy.sh installs it, and
+ * class.VideoPassages.php, in /usr/local/lib/rs-search/, since staging and production share one
+ * searchd.
+ */
+
+const ID_SPAN = 10000;
+
+/**
+ * Passages after this many in one video aren't indexed: their IDs would leave its range. (The
+ * longest floor session has about 1,300.)
+ */
+const MAX_PASSAGES = ID_SPAN - 1;
+
+$config = null;
+$since = null;
+foreach (array_slice($argv, 1) as $arg) {
+    if (preg_match('/^--since=(\d+)$/', $arg, $match)) {
+        $since = (int) $match[1];
+    } elseif (preg_match('/^--config=(.+)$/', $arg, $match)) {
+        $config = $match[1];
+    } else {
+        fwrite(STDERR, "Usage: php video-documents.php [--config=FILE] [--since=UNIX_TIME]\n");
+        exit(2);
+    }
+}
+
+# Installed, the class is beside this; in the repository, it's in htdocs/includes.
+require_once file_exists(__DIR__ . '/class.VideoPassages.php')
+    ? __DIR__ . '/class.VideoPassages.php'
+    : __DIR__ . '/../htdocs/includes/class.VideoPassages.php';
+
+/**
+ * The bills source's database settings, from a Manticore config.
+ *
+ * @return array{host: string, user: string, pass: string, db: string, port: int}
+ */
+function database_settings(string $file): array
+{
+    $text = @file_get_contents($file);
+    if ($text === false || !preg_match('/^source\s+bills\s*\{(.*?)^\}/ms', $text, $block)) {
+        fwrite(STDERR, "Can't read the bills source from " . $file . "\n");
+        exit(1);
+    }
+    $settings = array();
+    foreach (array('host', 'user', 'pass', 'db', 'port') as $name) {
+        if (!preg_match('/^\s*sql_' . $name . '\s*=\s*(.*?)\s*$/m', $block[1], $match)) {
+            fwrite(STDERR, "No sql_" . $name . " in " . $file . "\n");
+            exit(1);
+        }
+        $settings[$name] = $match[1];
+    }
+    $settings['port'] = (int) $settings['port'];
+    return $settings;
+}
+
+if ($config !== null) {
+    $settings = database_settings($config);
+    $db = mysqli_connect($settings['host'], $settings['user'], $settings['pass'], $settings['db'], $settings['port']);
+} else {
+    set_include_path(__DIR__ . '/../htdocs/includes' . PATH_SEPARATOR . get_include_path());
+    require_once __DIR__ . '/../htdocs/includes/settings.inc.php';
+    require_once __DIR__ . '/../htdocs/includes/vendor/autoload.php';
+    $database = new Database();
+    $db = $database->connect_mysqli();
+}
+if (!$db) {
+    fwrite(STDERR, "Can't connect to the database\n");
+    exit(1);
+}
+mysqli_set_charset($db, 'utf8mb4');
+
+function query(mysqli $db, string $sql, int $mode = MYSQLI_STORE_RESULT): mysqli_result
+{
+    $result = mysqli_query($db, $sql, $mode);
+    if ($result === false) {
+        fwrite(STDERR, mysqli_error($db) . "\n");
+        exit(1);
+    }
+    return $result;
+}
+
+/** Text as XML, without what XML can't hold (control characters, invalid UTF-8). */
+function xml(?string $text): string
+{
+    $text = (string) $text;
+    if (!mb_check_encoding($text, 'UTF-8')) {
+        $text = mb_convert_encoding($text, 'UTF-8', 'UTF-8');
+    }
+    $text = preg_replace('/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', ' ', $text);
+    return htmlspecialchars($text, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+}
+
+function document(int $id, array $fields, array $attributes): void
+{
+    $xml = '<sphinx:document id="' . $id . '">';
+    foreach ($fields as $name => $value) {
+        $xml .= '<' . $name . '>' . xml($value) . '</' . $name . '>';
+    }
+    foreach ($attributes as $name => $value) {
+        $xml .= '<' . $name . '>' . (int) $value . '</' . $name . '>';
+    }
+    echo $xml, "</sphinx:document>\n";
+}
+
+$fields = array('title', 'description', 'committee', 'bills', 'legislators', 'text');
+$attributes = array('kind', 'file_id', 'date', 'chamber', 'committee_id', 'start', 'end', 'speaker');
+echo '<?xml version="1.0" encoding="utf-8"?>', "\n", '<sphinx:docset><sphinx:schema>';
+foreach ($fields as $name) {
+    echo '<sphinx:field name="', $name, '"/>';
+}
+foreach ($attributes as $name) {
+    echo '<sphinx:attr name="', $name, '" type="int" bits="32"/>';
+}
+echo "</sphinx:schema>\n";
+
+# The videos to include: all, or those changed since --since.
+$where = "files.type = 'video'";
+if ($since !== null) {
+    $since_sql = 'FROM_UNIXTIME(' . $since . ')';
+    $where .= ' AND files.id IN (
+            SELECT file_id FROM video_transcript WHERE date_modified >= ' . $since_sql . '
+            UNION SELECT file_id FROM video_index WHERE date_modified >= ' . $since_sql . '
+            UNION SELECT id FROM files WHERE date_created >= ' . $since_sql . ')';
+}
+
+# Each video, with what it's about, from its chyrons. Kept, by ID, for its passages' attributes.
+$videos = array();
+$result = query($db, '
+    SELECT files.id, files.title, files.description, files.chamber, files.committee_id,
+        UNIX_TIMESTAMP(CONVERT_TZ(files.date, @@session.time_zone, "+00:00")) AS date,
+        committees.name AS committee,
+        (SELECT GROUP_CONCAT(DISTINCT CONCAT(bills.number, " ", bills.catch_line) SEPARATOR " ")
+            FROM video_index
+            JOIN bills ON bills.id = video_index.linked_id
+            WHERE video_index.file_id = files.id AND video_index.type = "bill"
+                AND video_index.ignored = "n") AS bills,
+        (SELECT GROUP_CONCAT(DISTINCT people.name SEPARATOR " ")
+            FROM video_index
+            JOIN people ON people.id = video_index.linked_id
+            WHERE video_index.file_id = files.id AND video_index.type = "legislator"
+                AND video_index.ignored = "n") AS legislators
+    FROM files
+    LEFT JOIN committees ON committees.id = files.committee_id
+    WHERE ' . $where);
+while ($video = mysqli_fetch_assoc($result)) {
+    $attributes = array(
+        'kind'         => 1,
+        'file_id'      => $video['id'],
+        'date'         => $video['date'],
+        'chamber'      => array('house' => 1, 'senate' => 2)[$video['chamber']] ?? 0,
+        'committee_id' => $video['committee_id'],
+        'start'        => 0,
+        'end'          => 0,
+        'speaker'      => 0,
+    );
+    $videos[$video['id']] = $attributes;
+    document($video['id'] * ID_SPAN, array(
+        'title'       => $video['title'],
+        'description' => $video['description'],
+        'committee'   => $video['committee'],
+        'bills'       => $video['bills'],
+        'legislators' => $video['legislators'],
+        'text'        => '',
+    ), $attributes);
+}
+mysqli_free_result($result);
+
+/** A video's passages, as documents. */
+function passages(array $lines, array $video): void
+{
+    foreach (VideoPassages::build($lines) as $number => $passage) {
+        if ($number >= MAX_PASSAGES) {
+            fwrite(STDERR, 'Video ' . $video['file_id'] . ' has more than ' . MAX_PASSAGES
+                . " passages; the rest aren't indexed.\n");
+            break;
+        }
+        document($video['file_id'] * ID_SPAN + $number + 1, array('text' => $passage['text']), array(
+            'kind'    => 2,
+            'start'   => (int) $passage['start'],
+            'end'     => (int) ceil($passage['end']),
+            'speaker' => (int) $passage['speaker'],
+        ) + $video);
+    }
+}
+
+# Each passage of each of those videos' transcripts, a video at a time. The lines are read as
+# they're sent (MYSQLI_USE_RESULT), not all at once, since there are millions. A line's
+# legislator_id is a terms.id (see CLAUDE.md), so it's turned into the person's people.id.
+if (count($videos) > 0) {
+    $result = query($db, '
+        SELECT video_transcript.id, video_transcript.file_id,
+            TIME_TO_SEC(video_transcript.time_start) AS start,
+            video_transcript.new_speaker = "y" AS new_speaker,
+            terms.person_id AS speaker, video_transcript.text
+        FROM video_transcript
+        LEFT JOIN terms ON terms.id = video_transcript.legislator_id
+        WHERE video_transcript.file_id IN (' . implode(',', array_keys($videos)) . ')
+        ORDER BY video_transcript.file_id, video_transcript.time_start, video_transcript.id',
+        MYSQLI_USE_RESULT);
+    $file_id = null;
+    $lines = array();
+    while ($line = mysqli_fetch_assoc($result)) {
+        if ($line['file_id'] !== $file_id) {
+            if ($file_id !== null) {
+                passages($lines, $videos[$file_id]);
+            }
+            $file_id = $line['file_id'];
+            $lines = array();
+        }
+        $lines[] = array(
+            'id'          => (int) $line['id'],
+            'start'       => (float) $line['start'],
+            'new_speaker' => (bool) $line['new_speaker'],
+            'speaker'     => $line['speaker'] === null ? null : (int) $line['speaker'],
+            'text'        => $line['text'],
+        );
+    }
+    if ($file_id !== null) {
+        passages($lines, $videos[$file_id]);
+    }
+    mysqli_free_result($result);
+}
+
+# For a delta, hide the main index's copies of every document of these videos.
+if ($since !== null && count($videos) > 0) {
+    echo '<sphinx:killlist>';
+    foreach (array_keys($videos) as $file_id) {
+        for ($number = 0; $number <= MAX_PASSAGES; $number++) {
+            echo '<id>', $file_id * ID_SPAN + $number, '</id>';
+        }
+    }
+    echo "</sphinx:killlist>\n";
+}
+
+echo "</sphinx:docset>\n";

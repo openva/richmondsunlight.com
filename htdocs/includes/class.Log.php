@@ -191,6 +191,13 @@ class Log
         curl_setopt($ch, CURLOPT_POSTFIELDS, $data);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_HEADER, true);
+        /*
+         * Slack normally answers in well under a second. Without a limit, a slow Slack holds up
+         * whatever is loggingl; or hangs it, if Slack stops responding. A message that times out
+         * is still in the filesystem log and the logs table.
+         */
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 10);
         $response = curl_exec($ch);
         $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 

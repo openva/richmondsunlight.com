@@ -14,6 +14,24 @@
 --              apart, and HB 9909 only "vexil".
 -- glimmerwick  HB 9910 in 2025, HB 9911 in 2024, and HB 9912 in 2026: the year filter.
 -- plonkary     HB 9920 to 9942 (2025), 23 bills: three pages of results.
+-- brumblefee   HB 9950 and 9951 (2025): fiscal impact summaries. HB 9950 has it only in the
+--              summaries of two of its three statements (the third has none), which rank below
+--              HB 9951's full text. The summaries are HTML, as rs-machine writes them: one's link's
+--              URL has "quorblink", and each ends with a disclaimer about OpenAI (as rs-machine
+--              words it now, and as it once did), none of which should be found. The words "wombat"
+--              and "dinglewort" are in HB 9950's own summary, but "dinglewort" in its fiscal impact
+--              summary too.
+--
+-- Videos (files 9901 to 9903; their slugs come from zz-video-slugs.sql):
+--
+-- flibbertine  Video 9901 (a House floor session, 2025-02-10), in two passages by Charniele
+--              Herring (terms.id 327), at 10:00 and 20:03, which search lists as one result, and
+--              video 9902 (the Senate Courts of Justice Committee, 2026-01-20), at 5:40.
+-- gromwell     Video 9902, in rolling captions ("We now take up the", "We now take up the
+--              gromwell", "the gromwell tariff", "tariff act of 2026."), so that the phrase
+--              "gromwell tariff act" is found only once the repeats are removed.
+-- wombat       Video 9903 (House, 2025-03-01), which has no transcript, but whose chyrons name
+--              HB 9950 ("Wombat crossings; signage.") and Charniele Herring.
 --
 -- Sessions: 30 is 2024, 31 is 2025, 32 is 2026. The patron is Kannan Srinivasan (people.id 523).
 --
@@ -89,3 +107,60 @@ VALUES
 (995101,'zorblat','2025-01-08 00:00:00'),
 (995102,'zorblat','2025-01-08 00:00:00'),
 (995103,'zorblat','2025-01-08 00:00:00');
+
+-- HB 9950 and 9951: fiscal impact summaries.
+INSERT IGNORE INTO `bills`
+    (`id`, `number`, `session_id`, `chamber`, `catch_line`, `summary`, `full_text`, `chief_patron_id`,
+     `current_chamber`, `status`, `date_introduced`, `date_created`)
+VALUES
+(995150,'hb9950',31,'house','Wombat crossings; signage.',
+    'Requires signs at each wombat crossing, paid for from the dinglewort account.',
+    'Be it enacted by the General Assembly of Virginia: That each wombat crossing shall be marked.',
+    523,'house','introduced','2025-01-08','2025-01-08 00:00:00'),
+(995151,'hb9951',31,'house','Fund for roadside signs; established.',
+    'Establishes a fund for roadside signs.',
+    'Be it enacted by the General Assembly of Virginia: That the brumblefee fund is established.',
+    523,'house','introduced','2025-01-08','2025-01-08 00:00:00');
+
+INSERT IGNORE INTO `fiscal_impact_statements` (`id`, `bill_id`, `lis_id`, `pdf_url`, `summary`, `date_created`)
+VALUES
+(995150,995150,'HB9950F122','https://lis.blob.core.windows.net/files/quorblink.PDF',
+    '<p>According to the <a href="https://lis.blob.core.windows.net/files/quorblink.PDF">fiscal impact statement</a>, the signs would cost the brumblefee fund $40,000 a year, from the dinglewort account&rsquo;s balance.</p>\n        <p class="openai">Fiscal impact statement automatically summarized by OpenAI.</p>',
+    '2025-02-01 00:00:00'),
+(995151,995150,'HB9950F160','https://lis.blob.core.windows.net/files/1000001.PDF',NULL,
+    '2025-02-01 00:00:00'),
+(995152,995150,'HB9950H1F122','https://lis.blob.core.windows.net/files/1000002.PDF',
+    '<p>The brumblefee fund could pay for the signs.</p><p>Summary generated automatically by OpenAI.</p>',
+    '2025-02-15 00:00:00');
+
+-- Videos 9901 to 9903.
+INSERT IGNORE INTO `files`
+    (`id`, `chamber`, `committee_id`, `title`, `path`, `description`, `license`, `type`, `length`,
+     `date`, `date_created`)
+VALUES
+(9901,'house',NULL,'House Session','https://archive.org/download/search-fixture-9901/9901.mp4','',
+    'public domain','video','01:00:00','2025-02-10','2025-02-10 00:00:00'),
+(9902,'senate',168,'Senate Courts of Justice','https://archive.org/download/search-fixture-9902/9902.mp4','',
+    'public domain','video','01:00:00','2026-01-20','2026-01-20 00:00:00'),
+(9903,'house',NULL,'House Agriculture Subcommittee','https://archive.org/download/search-fixture-9903/9903.mp4','',
+    'public domain','video','01:00:00','2025-03-01','2025-03-01 00:00:00');
+
+INSERT IGNORE INTO `video_transcript`
+    (`id`, `file_id`, `text`, `time_start`, `time_end`, `new_speaker`, `legislator_id`, `date_created`)
+VALUES
+(990001,9901,'Thank you, Madam Speaker.','00:10:00.00','00:10:02.00','y',327,'2025-02-10 00:00:00'),
+(990002,9901,'The flibbertine program has served','00:10:02.00','00:10:05.00','n',327,'2025-02-10 00:00:00'),
+(990003,9901,'our schools well.','00:10:05.00','00:10:07.00','n',327,'2025-02-10 00:00:00'),
+(990004,9901,'The gentlewoman from Alexandria.','00:20:00.00','00:20:03.00','y',NULL,'2025-02-10 00:00:00'),
+(990005,9901,'I rise again on the flibbertine program.','00:20:03.00','00:20:06.00','y',327,'2025-02-10 00:00:00'),
+(990011,9902,'We now take up the','00:05:00.00','00:05:01.00','n',NULL,'2026-01-20 00:00:00'),
+(990012,9902,'We now take up the gromwell','00:05:01.00','00:05:02.00','n',NULL,'2026-01-20 00:00:00'),
+(990013,9902,'the gromwell tariff','00:05:02.00','00:05:03.00','n',NULL,'2026-01-20 00:00:00'),
+(990014,9902,'tariff act of 2026.','00:05:03.00','00:05:05.00','n',NULL,'2026-01-20 00:00:00'),
+(990015,9902,'&gt;&gt; The flibbertine question is next.','00:05:40.00','00:05:43.00','n',NULL,'2026-01-20 00:00:00');
+
+INSERT IGNORE INTO `video_index`
+    (`id`, `file_id`, `time`, `screenshot`, `raw_text`, `type`, `linked_id`, `ignored`, `date_created`)
+VALUES
+(990001,9903,'00:01:00','00000060.jpg','HB 9950','bill',995150,'n','2025-03-01 00:00:00'),
+(990002,9903,'00:02:00','00000120.jpg','Del. Herring','legislator',327,'n','2025-03-01 00:00:00');

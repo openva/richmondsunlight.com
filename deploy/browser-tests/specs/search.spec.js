@@ -6,8 +6,8 @@ const { test, expect } = require('@playwright/test');
 // the database holds. With no `year`, search.php searches SESSION_YEAR (2025 locally).
 //
 // Ranking: each result's weight is, roughly, the sum of the weights of the fields the query
-// matches (catch_line and tags 50, summary 30, full_text 20, other fields 1), with BM25 deciding
-// order only within that. The ranking tests pin those tiers, and leave the order within a tier
+// matches (catch_line and tags 50, summary 30, full_text 20, fiscal_summaries 10, other fields 1),
+// with BM25 deciding order only within that. The ranking tests pin those tiers, and leave the order within a tier
 // unchecked.
 
 async function search(page, params) {
@@ -219,6 +219,243 @@ test.describe('Search', () => {
     await expect(page.locator('.results h2')).toHaveCount(0);
     await expect(page.locator('p.error')).toHaveCount(0);
     await expectNoPhpError(page);
+  });
+
+  // A bill's document includes the summaries of its fiscal impact statements, as text (see
+  // deploy/manticore.conf). "brumblefee" is in HB9950's summary of one of its statements, and in
+  // HB9951's full text.
+  test.describe('fiscal impact summaries', () => {
+    test('a word in a fiscal impact summary finds the bill, below a match in the full text', async ({ page }) => {
+      await search(page, { q: 'brumblefee' });
+
+      expect(await numbers(page)).toEqual(['HB9951', 'HB9950']);
+      expect(await totalFound(page)).toBe(2);
+    });
+
+    test('a summary’s HTML, entities, and disclaimer are not searched', async ({ page }) => {
+      // "quorblink" is only in the URL of a summary's link, and "rsquo" in its "&rsquo;". The
+      // disclaimers that end the summaries name OpenAI, one ("automatically summarized") as
+      // rs-machine words it now, and the other ("generated automatically") as it once did. Each
+      // word is paired with "brumblefee", so that only HB9950 could match, whatever else the
+      // database holds.
+      const words = ['quorblink', 'rsquo', 'openai', 'automatically', 'summarized', 'generated'];
+      for (const q of ['quorblink', ...words.map((word) => `${word} brumblefee`)]) {
+        await search(page, { q });
+        expect(await totalFound(page), q).toBe(0);
+      }
+    });
+
+    test('the excerpt is still from the bill’s own summary', async ({ page }) => {
+      // "dinglewort" is in both HB9950's summary and its fiscal impact summary.
+      await search(page, { q: 'dinglewort' });
+
+      const [hb9950] = await results(page);
+      expect(hb9950.number).toBe('HB9950');
+      expect(hb9950.excerpt).toMatch(/^Requires signs at each wombat crossing, paid for from the <strong>dinglewort<\/strong> account\.$/);
+    });
+  });
+
+  // Legislators and committees are listed above the bills (see docs/search.md), from their own
+  // indexes. These tests use real legislators and committees, from deploy/mysql/basic-contents.sql,
+  // which CI and local databases share (unlike bills), so they check only those lists, not bills,
+  // whose real matches differ between the two. They choose people and committees whose status
+  // won't change: a former legislator stays former, and an ended committee stays ended. Only
+  // Charniele Herring, the one current legislator, could, by leaving office.
+  test.describe('legislators and committees', () => {
+    // The links in a section ("legislators" or "committees"), in order.
+    async function listed(page, section) {
+      return page.locator(`#search-${section} li`).evaluateAll((items) => items.map((li) => ({
+        name: li.querySelector('a').textContent,
+        url: li.querySelector('a').getAttribute('href'),
+        note: li.querySelector('.note') ? li.querySelector('.note').textContent : null,
+      })));
+    }
+
+    test('matching legislators are listed above the bills, current ones first', async ({ page }) => {
+      // The two Herrings match equally, so without current legislators first, Mark Herring (the
+      // lower ID) would be.
+      await search(page, { q: 'herring' });
+
+      const legislators = await listed(page, 'legislators');
+      expect(legislators.map((l) => l.url)).toEqual(['/legislator/clherring/', '/legislator/mrherring/']);
+      expect(legislators[0].note).toBeNull();
+      expect(legislators[1].note).toBe('Served until 2014');
+
+      // The legislators come before the bills.
+      await expect(page.locator('#search-legislators + h2')).toHaveText('Bills');
+      await expect(page.locator('#search-legislators ~ .results')).toHaveCount(1);
+      await expectNoPhpError(page);
+    });
+
+    test('a link lists all of the matching legislators', async ({ page }) => {
+      // Four former legislators named Bell, of whom three are listed above the bills.
+      await search(page, { q: 'bell' });
+      expect(await listed(page, 'legislators')).toHaveLength(3);
+      const more = page.locator('#search-legislators .more a');
+      await expect(more).toHaveText('All 4 legislators');
+
+      await more.click();
+      await expect(page).toHaveURL(/[?&]type=legislators/);
+      expect((await listed(page, 'legislators')).map((l) => l.url).sort()).toEqual([
+        '/legislator/jbbell/',
+        '/legislator/jjbell/',
+        '/legislator/rbbell/',
+        '/legislator/rpbell/',
+      ]);
+      await expect(page.locator('#search-legislators .found')).toHaveText('4 found.');
+      // Only legislators: no bills, and no committees.
+      await expect(page.locator('.results')).toHaveCount(0);
+      await expect(page.locator('#search-committees')).toHaveCount(0);
+      await expectNoPhpError(page);
+    });
+
+    test('the start of a name finds the legislator', async ({ page }) => {
+      await search(page, { q: 'Surov' });
+
+      expect((await listed(page, 'legislators')).map((l) => l.url)).toEqual(['/legislator/sasurovell/']);
+    });
+
+    test('"senator" and "delegate" find legislators of that chamber', async ({ page }) => {
+      // Mark Herring was a senator; Charniele Herring is a delegate.
+      await search(page, { q: 'senator herring' });
+      expect((await listed(page, 'legislators')).map((l) => l.url)).toEqual(['/legislator/mrherring/']);
+
+      await search(page, { q: 'delegate herring' });
+      expect((await listed(page, 'legislators')).map((l) => l.url)).toEqual(['/legislator/clherring/']);
+    });
+
+    test('committees come before their subcommittees, which link to their pages', async ({ page }) => {
+      await search(page, { q: 'Courts of Justice' });
+
+      const committees = await listed(page, 'committees');
+      expect(committees).toHaveLength(3);
+      expect(committees.slice(0, 2).map((c) => c.name).sort()).toEqual([
+        'House Courts of Justice Committee',
+        'Senate Courts of Justice Committee',
+      ]);
+      expect(committees.slice(0, 2).map((c) => c.url).sort()).toEqual([
+        '/committee/house/courts/',
+        '/committee/senate/courts/',
+      ]);
+
+      // Then a subcommittee, which has no page of its own, and so links to its committee's.
+      const [, , subcommittee] = committees;
+      expect(subcommittee.name).toMatch(/ Subcommittee$/);
+      expect(subcommittee.note).toMatch(/^Of the (House|Senate) Courts of Justice Committee$/);
+      expect(subcommittee.url).toBe(subcommittee.note.includes('House')
+        ? '/committee/house/courts/'
+        : '/committee/senate/courts/');
+
+      await expect(page.locator('#search-committees .more a')).toHaveText(/^All \d+ committees$/);
+      await expectNoPhpError(page);
+    });
+
+    test('a committee that has ended is not found', async ({ page }) => {
+      // Only the Senate's Commending, Memorial and Memorializing Resolution Review Subcommittee,
+      // which ended in 2026, has this word.
+      await search(page, { q: 'memorializing' });
+
+      await expect(page.locator('#search-committees')).toHaveCount(0);
+      await expectNoPhpError(page);
+    });
+
+    test('a search that finds only bills lists no legislators or committees', async ({ page }) => {
+      await search(page, { q: 'zorblat' });
+
+      await expect(page.locator('.search-section')).toHaveCount(0);
+      await expect(page.locator('h2', { hasText: /^Bills$/ })).toHaveCount(0);
+    });
+  });
+
+  // Videos, and the passages of their transcripts, are listed below the bills (see VideoSearch),
+  // one result for each video. "flibbertine", "gromwell", and "wombat" are in
+  // deploy/mysql/search-fixtures.sql's videos 9901 to 9903 (slugs bsv2 to bsv4).
+  test.describe('video', () => {
+    async function videos(page) {
+      return page.locator('#search-video li').evaluateAll((items) => items.map((li) => ({
+        url: li.querySelector('a').getAttribute('href'),
+        title: li.querySelector('a').textContent,
+        note: li.querySelector('.note').textContent,
+        excerpt: li.querySelector('.excerpt') ? li.querySelector('.excerpt').innerHTML : null,
+      })));
+    }
+
+    test('a moment in a transcript is listed below the bills, linked to when it starts', async ({ page }) => {
+      await search(page, { q: 'flibbertine' });
+
+      // One result for each video, though video 9901 has the word twice. The newer comes first,
+      // since they match equally.
+      expect(await videos(page)).toEqual([
+        {
+          url: '/video/bsv3/?t=340',
+          title: 'Senate Courts of Justice',
+          note: 'January 20, 2026, at 5:40',
+          excerpt: 'The <strong>flibbertine</strong> question is next.',
+        },
+        {
+          url: expect.stringMatching(/^\/video\/bsv2\/\?t=(600|1203)$/),
+          title: 'House floor session',
+          note: expect.stringMatching(/^February 10, 2025, at (10:00|20:03), Del\. Charniele Herring \(D-Alexandria\)$/),
+          excerpt: expect.stringContaining('<strong>flibbertine</strong> program'),
+        },
+      ]);
+
+      // Below the bills, with a word about transcripts' errors.
+      await expect(page.locator('.results ~ #search-video')).toHaveCount(1);
+      await expect(page.locator('#search-video .disclaimer')).toHaveText(/may contain errors/);
+      await expectNoPhpError(page);
+    });
+
+    test('rolling captions are searched without their repeats', async ({ page }) => {
+      // Video 9902's captions repeat themselves, so the phrase is found only once they don't.
+      await search(page, { q: '"gromwell tariff act"' });
+
+      const [result] = await videos(page);
+      expect(result.url).toBe('/video/bsv3/?t=300');
+      expect(result.excerpt).toBe('We now take up the <strong>gromwell tariff act</strong> of 2026.');
+    });
+
+    test('a video without a transcript is found by what its chyrons name', async ({ page }) => {
+      // Video 9903's chyrons name HB9950 ("Wombat crossings; signage."), which is also found.
+      await search(page, { q: 'wombat' });
+
+      expect(await videos(page)).toEqual([{
+        url: '/video/bsv4/',
+        title: 'House Agriculture Subcommittee',
+        note: 'March 1, 2025',
+        excerpt: null,
+      }]);
+      expect(await numbers(page)).toEqual(['HB9950']);
+    });
+
+    test('all of the videos can be narrowed by chamber, dates, committee, and speaker', async ({ page }) => {
+      const urls = async (params) => {
+        await search(page, { q: 'flibbertine', type: 'video', ...params });
+        await expectNoPhpError(page);
+        return (await videos(page)).map((v) => v.url.replace(/\?.*/, ''));
+      };
+
+      expect(await urls({})).toEqual(['/video/bsv3/', '/video/bsv2/']);
+      await expect(page.locator('#search-video .found')).toHaveText('2 found.');
+      await expect(page.locator('.results')).toHaveCount(0);
+
+      expect(await urls({ chamber: 'senate' })).toEqual(['/video/bsv3/']);
+      expect(await urls({ chamber: 'house' })).toEqual(['/video/bsv2/']);
+      expect(await urls({ from: '2026-01-01' })).toEqual(['/video/bsv3/']);
+      expect(await urls({ to: '2025-02-10' })).toEqual(['/video/bsv2/']);
+      expect(await urls({ from: '2025-02-11', to: '2026-01-19' })).toEqual([]);
+      expect(await urls({ committee: '168' })).toEqual(['/video/bsv3/']);
+      expect(await urls({ speaker: 'clherring' })).toEqual(['/video/bsv2/']);
+
+      // The form keeps what was chosen.
+      await expect(page.locator('select[name="speaker"]')).toHaveValue('clherring');
+    });
+
+    test('a search that finds no video lists none', async ({ page }) => {
+      await search(page, { q: 'zorblat' });
+
+      await expect(page.locator('#search-video')).toHaveCount(0);
+    });
   });
 
   test.describe('odd input', () => {
