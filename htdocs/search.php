@@ -4,9 +4,10 @@
 # Search
 #
 # PURPOSE
-# Searches bills, legislators, and committees (see docs/search.md). Each has its own index, and they're
-# searched together, in one batch. Matching legislators and committees are listed first, a few of
-# each, above the bills; each list links to all of its results (?type=legislators or committees).
+# Searches bills, legislators, committees, and video (see docs/search.md). Each has its own index,
+# and they're searched together, in one batch. Matching legislators and committees are listed first,
+# a few of each, above the bills, and videos below them; each list links to all of its results
+# (?type=legislators, committees, or video).
 #
 ###
 
@@ -30,8 +31,8 @@ resume_session();
 $page_title = 'Search';
 $site_section = 'search';
 
-# The kinds of things searched besides bills: their indexes, how their results are ranked, and how
-# many are listed above the bills.
+# The kinds of things searched besides bills: their indexes, how their results are ranked, how many
+# are listed with the bills, and whether above them or below.
 $sections = array(
     'legislators' => array(
         'title'   => 'Legislators',
@@ -50,6 +51,20 @@ $sections = array(
         'sort'    => 'subcommittee ASC, @weight DESC',
         'preview' => 3,
     ),
+    # Videos and their transcripts' passages (see VideoSearch), one result for each video: its best
+    # match, which may be the video itself (its title, committee, or chyrons) or a moment in it.
+    'video' => array(
+        'title'   => 'Video',
+        'index'   => 'videos videos_delta',
+        'weights' => array(
+            'title' => 5, 'committee' => 5, 'bills' => 3, 'legislators' => 3, 'description' => 2,
+            'text' => 3,
+        ),
+        'sort'    => '@weight DESC, date DESC',
+        'group'   => 'file_id',
+        'preview' => 3,
+        'below'   => true,
+    ),
 );
 
 /**
@@ -58,6 +73,7 @@ $sections = array(
 function search_bills_settings(SphinxClient $sphinx, int $offset, int $limit, $year): void
 {
     $sphinx->ResetFilters();
+    $sphinx->ResetGroupBy();
     $sphinx->SetLimits($offset, $limit);
     $sphinx->SetSortMode(SPH_SORT_RELEVANCE);
     $sphinx->SetFieldWeights(
@@ -78,14 +94,20 @@ function search_bills_settings(SphinxClient $sphinx, int $offset, int $limit, $y
 }
 
 /**
- * Set up the search client for a search of one of $sections.
+ * Set up the search client for a search of one of $sections, narrowed by any video filters
+ * (VideoSearch::filters()).
  */
-function search_section_settings(SphinxClient $sphinx, array $section, int $offset, int $limit): void
+function search_section_settings(SphinxClient $sphinx, array $section, int $offset, int $limit, array $filters = array()): void
 {
     $sphinx->ResetFilters();
+    $sphinx->ResetGroupBy();
     $sphinx->SetLimits($offset, $limit);
     $sphinx->SetSortMode(SPH_SORT_EXTENDED, $section['sort']);
     $sphinx->SetFieldWeights($section['weights']);
+    if (isset($section['group'])) {
+        $sphinx->SetGroupBy($section['group'], SPH_GROUPBY_ATTR, $section['sort']);
+    }
+    VideoSearch::apply($sphinx, $filters);
 }
 
 /**
@@ -207,12 +229,15 @@ if (isset($_REQUEST['p'])) {
     $p = $_REQUEST['p'];
 }
 
-# Only one kind of result (legislators or committees), or, if none is given, bills, with a few of
-# each of the others above them.
+# Only one kind of result (legislators, committees, or video), or, if none is given, bills, with a
+# few of each of the others.
 $type = '';
 if (isset($_REQUEST['type']) && isset($sections[$_REQUEST['type']])) {
     $type = $_REQUEST['type'];
 }
+
+# Video's filters, which apply only to all of the video results.
+$video_filters = $type === 'video' ? VideoSearch::filters($_REQUEST) : array();
 
 # Clean up the variables.
 $per_page = 10;
@@ -266,9 +291,9 @@ if (!empty($q)) {
     # Display the search form again.
     $page_body = @search_form(stripslashes($q));
 
-    # Connect to Sphinx, and build up the batch of searches: bills (unless only legislators or
-    # committees are wanted), and the legislators and committees to list above them (only on the
-    # first page of bills), or all of the one kind wanted, a page at a time.
+    # Connect to Sphinx, and build up the batch of searches: bills (unless only one other kind is
+    # wanted), and the legislators, committees, and videos to list with them (only on the first page
+    # of bills), or all of the one kind wanted, a page at a time.
     $sphinx = new SphinxClient();
     $sphinx->SetServer('localhost', 9312);
 
@@ -282,8 +307,8 @@ if (!empty($q)) {
     }
     foreach ($sections as $name => $section) {
         if ($type === $name) {
-            $searches[$name] = array(function () use ($sphinx, $section, $p, $per_page) {
-                search_section_settings($sphinx, $section, (($p - 1) * $per_page), $per_page);
+            $searches[$name] = array(function () use ($sphinx, $section, $p, $per_page, $video_filters) {
+                search_section_settings($sphinx, $section, (($p - 1) * $per_page), $per_page, $video_filters);
             }, $section['index']);
         } elseif ($type === '' && $p == 1) {
             $searches[$name] = array(function () use ($sphinx, $section) {
@@ -304,9 +329,9 @@ if (!empty($q)) {
         $results[$name] = is_array($batch) ? $batch[$i] : $failed;
     }
 
-    # If any index is missing (bills_delta, people, or committees, before they're first built and
-    # served), searchd fails every search in the batch. So run them one at a time, and search bills
-    # without bills_delta if need be.
+    # If any index is missing (a delta, people, committees, or videos, before they're first built and
+    # served), searchd fails every search in the batch. So run them one at a time, and search without
+    # a delta if need be.
     $missing = false;
     foreach ($results as $found) {
         if (strpos($found['error'], 'unknown local table') !== false) {
@@ -317,9 +342,9 @@ if (!empty($q)) {
         foreach ($searches as $name => list($settings, $indexes)) {
             $settings();
             $found = $sphinx->Query($q, $indexes);
-            if ($found === false && $name === 'bills' && strpos($sphinx->GetLastError(), 'bills_delta') !== false) {
+            if ($found === false && strpos($sphinx->GetLastError(), '_delta') !== false) {
                 $settings();
-                $found = $sphinx->Query($q, 'bills');
+                $found = $sphinx->Query($q, trim(preg_replace('/\s*\w+_delta\b/', '', $indexes)));
             }
             $results[$name] = is_array($found)
                 ? $found
@@ -341,9 +366,45 @@ if (!empty($q)) {
         $result = false;
     }
 
+    # Define the options that we'll use for our excerption query.
+    $options = array(
+        'before_match'      => '<strong>',
+        'after_match'       => '</strong>',
+        'chunk_separator'   => ' .&thinsp;.&thinsp;. ',
+        'limit'             => 250,
+        'around'            => 25,
+        'single_passage'    => true,
+    );
+
+    # Ask Sphinx to provide us with excerpts for each of these results, which it gives in the same
+    # order, and put each with its bill. It's given the query's words, any of which may match
+    # ("local | government"), rather than the query itself: Sphinx 2.2 treats the query as a bag
+    # of words anyway, but Manticore reads it as a search, and so highlights nothing in a summary
+    # that lacks any of the words. (The words are lowercased because Manticore reads some
+    # capitalized words, such as NEAR, as operators.)
+    $excerpt_query = implode(' | ', preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($q), -1, PREG_SPLIT_NO_EMPTY));
+    if ($excerpt_query === '') {
+        $excerpt_query = $q;
+    }
+
     # If there's an error, return a warning and bail.
     if ($result === false) {
         $page_body .= '<p>An error occurred, so no results could be found.</p>';
+    }
+
+    # All of the videos.
+    elseif ($type === 'video') {
+        $page_body .= '
+		<section class="search-section" id="search-video">
+			<h2>Video</h2>
+			' . VideoSearch::form_html($q, $video_filters) . '
+			<p class="found">' . number_format($result['total_found']) . ' found.</p>
+			' . VideoSearch::list_html(VideoSearch::results($result['matches'] ?? [], $sphinx, $excerpt_query, $options)) . '
+			<p class="disclaimer">' . VideoSearch::DISCLAIMER . '</p>
+			' . search_paging($result['total_found'], $per_page, $p, '/search/?q=' . urlencode($q)
+                . '&amp;type=video' . VideoSearch::query_string($video_filters)) . '
+			<p><a href="/search/?q=' . urlencode($q) . '">All results</a></p>
+		</section>';
     }
 
     # All of one kind of result (legislators or committees).
@@ -363,32 +424,47 @@ if (!empty($q)) {
 
     # If everything is A-OK, then list the results.
     else {
-        # First, any legislators and committees that match.
-        $listed = false;
+        # The legislators, committees, and videos that match, each as a section of the page.
+        $above = $below = '';
         foreach ($sections as $name => $section) {
             if (!isset($results[$name]) || $results[$name]['status'] == SEARCHD_ERROR) {
                 continue;
             }
             $found = $results[$name];
-            $ids = array_keys($found['matches'] ?? []);
-            $items = $name === 'legislators' ? search_legislators($ids) : search_committees($ids);
+            if ($name === 'video') {
+                $items = VideoSearch::results($found['matches'] ?? [], $sphinx, $excerpt_query, $options);
+                $list = VideoSearch::list_html($items);
+            } else {
+                $ids = array_keys($found['matches'] ?? []);
+                $items = $name === 'legislators' ? search_legislators($ids) : search_committees($ids);
+                $list = search_list($items);
+            }
             if (count($items) == 0) {
                 continue;
             }
-            $listed = true;
-            $page_body .= '
+            $html = '
 		<section class="search-section" id="search-' . $name . '">
 			<h2>' . $section['title'] . '</h2>
-			' . search_list($items);
+			' . $list;
             if ($found['total_found'] > count($items)) {
-                $page_body .= '
+                $html .= '
 			<p class="more"><a href="/search/?q=' . urlencode($q) . '&amp;type=' . $name . '">All '
-                    . number_format($found['total_found']) . ' ' . mb_strtolower($section['title']) . '</a></p>';
+                    . number_format($found['total_found']) . ' ' . ($name === 'video' ? 'videos' : mb_strtolower($section['title'])) . '</a></p>';
             }
-            $page_body .= '
+            if ($name === 'video') {
+                $html .= '
+			<p class="disclaimer">' . VideoSearch::DISCLAIMER . '</p>';
+            }
+            $html .= '
 		</section>';
+            if (!empty($section['below'])) {
+                $below .= $html;
+            } else {
+                $above .= $html;
+            }
         }
-        if ($listed) {
+        $page_body .= $above;
+        if ($above !== '' || $below !== '') {
             $page_body .= '<h2>Bills</h2>';
         }
 
@@ -417,26 +493,7 @@ if (!empty($q)) {
             $i++;
         }
 
-        # Define the options that we'll use for our excerption query.
-        $options = array(
-            'before_match'      => '<strong>',
-            'after_match'       => '</strong>',
-            'chunk_separator'   => ' .&thinsp;.&thinsp;. ',
-            'limit'             => 250,
-            'around'            => 25,
-            'single_passage'    => true,
-        );
-
-        # Ask Sphinx to provide us with excerpts for each of these results, which it gives in the same
-        # order, and put each with its bill. It's given the query's words, any of which may match
-        # ("local | government"), rather than the query itself: Sphinx 2.2 treats the query as a bag
-        # of words anyway, but Manticore reads it as a search, and so highlights nothing in a summary
-        # that lacks any of the words. (The words are lowercased because Manticore reads some
-        # capitalized words, such as NEAR, as operators.)
-        $excerpt_query = implode(' | ', preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($q), -1, PREG_SPLIT_NO_EMPTY));
-        if ($excerpt_query === '') {
-            $excerpt_query = $q;
-        }
+        # Excerpts of the bills' summaries.
         $excerpts = array();
         if (count($documents) > 0) {
             $built = $sphinx->BuildExcerpts(array_values($documents), 'bills', $excerpt_query, $options);
@@ -464,6 +521,9 @@ if (!empty($q)) {
 
         # Close the results DIV.
         $page_body .= '</div>';
+
+        # Then any videos.
+        $page_body .= $below;
     }
 }
 

@@ -97,10 +97,12 @@ repo's `htdocs/includes/class.Day.php`. See `docs/minutes-replacement.md`.
 ## Search
 
 `/search/` (`htdocs/search.php`) queries Manticore directly, not through the API (an open search
-endpoint would invite bots). Its indexes, `bills`, `bills_delta`, `people`, and `committees`, are
-in `deploy/manticore.conf`, rebuilt by `deploy/search-reindex.sh` on the timers in
-`deploy/systemd/`. `search.php` runs its queries in one batch, and searchd fails the whole batch if
-any index is missing. The tests of bills search for invented words in
+endpoint would invite bots). Its indexes, `bills`, `bills_delta`, `people`, `committees`, `videos`,
+and `videos_delta`, are in `deploy/manticore.conf`, rebuilt by `deploy/search-reindex.sh` on the
+timers in `deploy/systemd/`. The video indexes' documents come from `deploy/video-documents.php`
+(passages of transcripts, by `class.VideoPassages.php`), installed in `/usr/local/lib/rs-search/`.
+`search.php` runs its queries in one batch, and searchd fails the whole batch if any index is
+missing. The tests of bills and videos search for invented words in
 `deploy/mysql/search-fixtures.sql`; those of legislators and committees use real ones, from
-`deploy/mysql/basic-contents.sql`, which CI and local databases share.
-See `docs/search.md` and `docs/manticore.md`.
+`deploy/mysql/basic-contents.sql`, which CI and local databases share. See `docs/search.md` and
+`docs/manticore.md`.

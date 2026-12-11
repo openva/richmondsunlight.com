@@ -107,6 +107,12 @@ then
     # rebuilds people and committees nightly.
     sudo install -m 755 "$SITE_PATH"/deploy/search-reindex.sh /usr/local/sbin/rs-search-reindex
 
+    # What the indexer runs to get the video index's documents (see deploy/manticore.conf), in one
+    # place for staging and production, which share searchd.
+    sudo install -d -m 755 /usr/local/lib/rs-search
+    sudo install -m 644 "$SITE_PATH"/deploy/video-documents.php \
+        "$SITE_PATH"/htdocs/includes/class.VideoPassages.php /usr/local/lib/rs-search/
+
     # The five-minute rebuilds run only in legislative season or in session. The script works out
     # the season itself, but can't read settings.inc.php, so give it the session's start and end,
     # as PHP reads them. If this fails, the script assumes the legislature is busy.
@@ -141,7 +147,8 @@ then
         # minute and a half), and wait for it: searchd serves a new index only once it restarts.
         # (Not with the delta service, which does nothing out of legislative season.)
         if [[ ! -f /var/lib/manticore/bills.sph || ! -f /var/lib/manticore/bills_delta.sph \
-            || ! -f /var/lib/manticore/people.sph || ! -f /var/lib/manticore/committees.sph ]]; then
+            || ! -f /var/lib/manticore/people.sph || ! -f /var/lib/manticore/committees.sph \
+            || ! -f /var/lib/manticore/videos.sph || ! -f /var/lib/manticore/videos_delta.sph ]]; then
             sudo systemctl start manticore-reindex.service
         fi
         sudo systemctl restart manticore

@@ -20,7 +20,18 @@
 --              URL has "quorblink", and each ends with a disclaimer about OpenAI (as rs-machine
 --              words it now, and as it once did), none of which should be found. The words "wombat"
 --              and "dinglewort" are in HB 9950's own summary, but "dinglewort" in its fiscal impact
--- summary too.
+--              summary too.
+--
+-- Videos (files 9901 to 9903; their slugs come from zz-video-slugs.sql):
+--
+-- flibbertine  Video 9901 (a House floor session, 2025-02-10), in two passages by Charniele
+--              Herring (terms.id 327), at 10:00 and 20:03, which search lists as one result, and
+--              video 9902 (the Senate Courts of Justice Committee, 2026-01-20), at 5:40.
+-- gromwell     Video 9902, in rolling captions ("We now take up the", "We now take up the
+--              gromwell", "the gromwell tariff", "tariff act of 2026."), so that the phrase
+--              "gromwell tariff act" is found only once the repeats are removed.
+-- wombat       Video 9903 (House, 2025-03-01), which has no transcript, but whose chyrons name
+--              HB 9950 ("Wombat crossings; signage.") and Charniele Herring.
 --
 -- Sessions: 30 is 2024, 31 is 2025, 32 is 2026. The patron is Kannan Srinivasan (people.id 523).
 --
@@ -121,3 +132,35 @@ VALUES
 (995152,995150,'HB9950H1F122','https://lis.blob.core.windows.net/files/1000002.PDF',
     '<p>The brumblefee fund could pay for the signs.</p><p>Summary generated automatically by OpenAI.</p>',
     '2025-02-15 00:00:00');
+
+-- Videos 9901 to 9903.
+INSERT IGNORE INTO `files`
+    (`id`, `chamber`, `committee_id`, `title`, `path`, `description`, `license`, `type`, `length`,
+     `date`, `date_created`)
+VALUES
+(9901,'house',NULL,'House Session','https://archive.org/download/search-fixture-9901/9901.mp4','',
+    'public domain','video','01:00:00','2025-02-10','2025-02-10 00:00:00'),
+(9902,'senate',168,'Senate Courts of Justice','https://archive.org/download/search-fixture-9902/9902.mp4','',
+    'public domain','video','01:00:00','2026-01-20','2026-01-20 00:00:00'),
+(9903,'house',NULL,'House Agriculture Subcommittee','https://archive.org/download/search-fixture-9903/9903.mp4','',
+    'public domain','video','01:00:00','2025-03-01','2025-03-01 00:00:00');
+
+INSERT IGNORE INTO `video_transcript`
+    (`id`, `file_id`, `text`, `time_start`, `time_end`, `new_speaker`, `legislator_id`, `date_created`)
+VALUES
+(990001,9901,'Thank you, Madam Speaker.','00:10:00.00','00:10:02.00','y',327,'2025-02-10 00:00:00'),
+(990002,9901,'The flibbertine program has served','00:10:02.00','00:10:05.00','n',327,'2025-02-10 00:00:00'),
+(990003,9901,'our schools well.','00:10:05.00','00:10:07.00','n',327,'2025-02-10 00:00:00'),
+(990004,9901,'The gentlewoman from Alexandria.','00:20:00.00','00:20:03.00','y',NULL,'2025-02-10 00:00:00'),
+(990005,9901,'I rise again on the flibbertine program.','00:20:03.00','00:20:06.00','y',327,'2025-02-10 00:00:00'),
+(990011,9902,'We now take up the','00:05:00.00','00:05:01.00','n',NULL,'2026-01-20 00:00:00'),
+(990012,9902,'We now take up the gromwell','00:05:01.00','00:05:02.00','n',NULL,'2026-01-20 00:00:00'),
+(990013,9902,'the gromwell tariff','00:05:02.00','00:05:03.00','n',NULL,'2026-01-20 00:00:00'),
+(990014,9902,'tariff act of 2026.','00:05:03.00','00:05:05.00','n',NULL,'2026-01-20 00:00:00'),
+(990015,9902,'&gt;&gt; The flibbertine question is next.','00:05:40.00','00:05:43.00','n',NULL,'2026-01-20 00:00:00');
+
+INSERT IGNORE INTO `video_index`
+    (`id`, `file_id`, `time`, `screenshot`, `raw_text`, `type`, `linked_id`, `ignored`, `date_created`)
+VALUES
+(990001,9903,'00:01:00','00000060.jpg','HB 9950','bill',995150,'n','2025-03-01 00:00:00'),
+(990002,9903,'00:02:00','00000120.jpg','Del. Herring','legislator',327,'n','2025-03-01 00:00:00');

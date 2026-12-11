@@ -367,6 +367,97 @@ test.describe('Search', () => {
     });
   });
 
+  // Videos, and the passages of their transcripts, are listed below the bills (see VideoSearch),
+  // one result for each video. "flibbertine", "gromwell", and "wombat" are in
+  // deploy/mysql/search-fixtures.sql's videos 9901 to 9903 (slugs bsv2 to bsv4).
+  test.describe('video', () => {
+    async function videos(page) {
+      return page.locator('#search-video li').evaluateAll((items) => items.map((li) => ({
+        url: li.querySelector('a').getAttribute('href'),
+        title: li.querySelector('a').textContent,
+        note: li.querySelector('.note').textContent,
+        excerpt: li.querySelector('.excerpt') ? li.querySelector('.excerpt').innerHTML : null,
+      })));
+    }
+
+    test('a moment in a transcript is listed below the bills, linked to when it starts', async ({ page }) => {
+      await search(page, { q: 'flibbertine' });
+
+      // One result for each video, though video 9901 has the word twice. The newer comes first,
+      // since they match equally.
+      expect(await videos(page)).toEqual([
+        {
+          url: '/video/bsv3/?t=340',
+          title: 'Senate Courts of Justice',
+          note: 'January 20, 2026, at 5:40',
+          excerpt: 'The <strong>flibbertine</strong> question is next.',
+        },
+        {
+          url: expect.stringMatching(/^\/video\/bsv2\/\?t=(600|1203)$/),
+          title: 'House floor session',
+          note: expect.stringMatching(/^February 10, 2025, at (10:00|20:03), Del\. Charniele Herring \(D-Alexandria\)$/),
+          excerpt: expect.stringContaining('<strong>flibbertine</strong> program'),
+        },
+      ]);
+
+      // Below the bills, with a word about transcripts' errors.
+      await expect(page.locator('.results ~ #search-video')).toHaveCount(1);
+      await expect(page.locator('#search-video .disclaimer')).toHaveText(/may contain errors/);
+      await expectNoPhpError(page);
+    });
+
+    test('rolling captions are searched without their repeats', async ({ page }) => {
+      // Video 9902's captions repeat themselves, so the phrase is found only once they don't.
+      await search(page, { q: '"gromwell tariff act"' });
+
+      const [result] = await videos(page);
+      expect(result.url).toBe('/video/bsv3/?t=300');
+      expect(result.excerpt).toBe('We now take up the <strong>gromwell tariff act</strong> of 2026.');
+    });
+
+    test('a video without a transcript is found by what its chyrons name', async ({ page }) => {
+      // Video 9903's chyrons name HB9950 ("Wombat crossings; signage."), which is also found.
+      await search(page, { q: 'wombat' });
+
+      expect(await videos(page)).toEqual([{
+        url: '/video/bsv4/',
+        title: 'House Agriculture Subcommittee',
+        note: 'March 1, 2025',
+        excerpt: null,
+      }]);
+      expect(await numbers(page)).toEqual(['HB9950']);
+    });
+
+    test('all of the videos can be narrowed by chamber, dates, committee, and speaker', async ({ page }) => {
+      const urls = async (params) => {
+        await search(page, { q: 'flibbertine', type: 'video', ...params });
+        await expectNoPhpError(page);
+        return (await videos(page)).map((v) => v.url.replace(/\?.*/, ''));
+      };
+
+      expect(await urls({})).toEqual(['/video/bsv3/', '/video/bsv2/']);
+      await expect(page.locator('#search-video .found')).toHaveText('2 found.');
+      await expect(page.locator('.results')).toHaveCount(0);
+
+      expect(await urls({ chamber: 'senate' })).toEqual(['/video/bsv3/']);
+      expect(await urls({ chamber: 'house' })).toEqual(['/video/bsv2/']);
+      expect(await urls({ from: '2026-01-01' })).toEqual(['/video/bsv3/']);
+      expect(await urls({ to: '2025-02-10' })).toEqual(['/video/bsv2/']);
+      expect(await urls({ from: '2025-02-11', to: '2026-01-19' })).toEqual([]);
+      expect(await urls({ committee: '168' })).toEqual(['/video/bsv3/']);
+      expect(await urls({ speaker: 'clherring' })).toEqual(['/video/bsv2/']);
+
+      // The form keeps what was chosen.
+      await expect(page.locator('select[name="speaker"]')).toHaveValue('clherring');
+    });
+
+    test('a search that finds no video lists none', async ({ page }) => {
+      await search(page, { q: 'zorblat' });
+
+      await expect(page.locator('#search-video')).toHaveCount(0);
+    });
+  });
+
   test.describe('odd input', () => {
     // Sphinx and Manticore reject these as syntax errors, and search.php shows the error. That's
     // recorded here as current behavior, not as what should happen.
