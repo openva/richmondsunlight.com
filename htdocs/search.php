@@ -15,7 +15,7 @@
 # Include any files or libraries that are necessary for this specific
 # page to function.
 include_once 'settings.inc.php';
-include_once 'includes/vendor/sphinxapi.php';
+include_once 'includes/vendor/sphinxapi.php'; # Manticore's client, which keeps Sphinx's name
 include_once 'vendor/autoload.php';
 
 # DECLARATIVE FUNCTIONS
@@ -70,13 +70,13 @@ $sections = [
 /**
  * Set up the search client for a search of bills, as /search/ has always searched them.
  */
-function search_bills_settings(SphinxClient $sphinx, int $offset, int $limit, $year): void
+function search_bills_settings(SphinxClient $manticore, int $offset, int $limit, $year): void
 {
-    $sphinx->ResetFilters();
-    $sphinx->ResetGroupBy();
-    $sphinx->SetLimits($offset, $limit);
-    $sphinx->SetSortMode(SPH_SORT_RELEVANCE);
-    $sphinx->SetFieldWeights(
+    $manticore->ResetFilters();
+    $manticore->ResetGroupBy();
+    $manticore->SetLimits($offset, $limit);
+    $manticore->SetSortMode(SPH_SORT_RELEVANCE);
+    $manticore->SetFieldWeights(
         [
             'catch_line' => 50,
             'tags' => 50,
@@ -89,7 +89,7 @@ function search_bills_settings(SphinxClient $sphinx, int $offset, int $limit, $y
 
     # If a year has been specified in which to search, filter against that.
     if (!empty($year)) {
-        $sphinx->SetFilter('year', [$year]);
+        $manticore->SetFilter('year', [$year]);
     }
 }
 
@@ -97,17 +97,17 @@ function search_bills_settings(SphinxClient $sphinx, int $offset, int $limit, $y
  * Set up the search client for a search of one of $sections, narrowed by any video filters
  * (VideoSearch::filters()).
  */
-function search_section_settings(SphinxClient $sphinx, array $section, int $offset, int $limit, array $filters = []): void
+function search_section_settings(SphinxClient $manticore, array $section, int $offset, int $limit, array $filters = []): void
 {
-    $sphinx->ResetFilters();
-    $sphinx->ResetGroupBy();
-    $sphinx->SetLimits($offset, $limit);
-    $sphinx->SetSortMode(SPH_SORT_EXTENDED, $section['sort']);
-    $sphinx->SetFieldWeights($section['weights']);
+    $manticore->ResetFilters();
+    $manticore->ResetGroupBy();
+    $manticore->SetLimits($offset, $limit);
+    $manticore->SetSortMode(SPH_SORT_EXTENDED, $section['sort']);
+    $manticore->SetFieldWeights($section['weights']);
     if (isset($section['group'])) {
-        $sphinx->SetGroupBy($section['group'], SPH_GROUPBY_ATTR, $section['sort']);
+        $manticore->SetGroupBy($section['group'], SPH_GROUPBY_ATTR, $section['sort']);
     }
-    VideoSearch::apply($sphinx, $filters);
+    VideoSearch::apply($manticore, $filters);
 }
 
 /**
@@ -327,28 +327,28 @@ if (!empty($q)) {
     # Display the search form again.
     $page_body = @search_form(stripslashes($q));
 
-    # Connect to Sphinx, and build up the batch of searches: bills (unless only one other kind is
+    # Connect to Manticore, and build up the batch of searches: bills (unless only one other kind is
     # wanted), and the legislators, committees, and videos to list with them (only on the first page
     # of bills), or all of the one kind wanted, a page at a time.
-    $sphinx = new SphinxClient();
-    $sphinx->SetServer('localhost', 9312);
+    $manticore = new SphinxClient();
+    $manticore->SetServer('localhost', 9312);
 
     # Each search: a function that sets it up, and the indexes it searches.
     $searches = [];
     if ($type === '') {
         # Search the nightly index of bills and the recent changes (see deploy/manticore.conf).
-        $searches['bills'] = [function () use ($sphinx, $p, $per_page, $year) {
-            search_bills_settings($sphinx, (($p - 1) * $per_page), $per_page, $year);
+        $searches['bills'] = [function () use ($manticore, $p, $per_page, $year) {
+            search_bills_settings($manticore, (($p - 1) * $per_page), $per_page, $year);
         }, 'bills bills_delta'];
     }
     foreach ($sections as $name => $section) {
         if ($type === $name) {
-            $searches[$name] = [function () use ($sphinx, $section, $p, $per_page, $video_filters) {
-                search_section_settings($sphinx, $section, (($p - 1) * $per_page), $per_page, $video_filters);
+            $searches[$name] = [function () use ($manticore, $section, $p, $per_page, $video_filters) {
+                search_section_settings($manticore, $section, (($p - 1) * $per_page), $per_page, $video_filters);
             }, $section['index']];
         } elseif ($type === '' && $p == 1) {
-            $searches[$name] = [function () use ($sphinx, $section) {
-                search_section_settings($sphinx, $section, 0, $section['preview']);
+            $searches[$name] = [function () use ($manticore, $section) {
+                search_section_settings($manticore, $section, 0, $section['preview']);
             }, $section['index']];
         }
     }
@@ -357,10 +357,10 @@ if (!empty($q)) {
     $results = [];
     foreach ($searches as $name => [$settings, $indexes]) {
         $settings();
-        $sphinx->AddQuery($q, $indexes);
+        $manticore->AddQuery($q, $indexes);
     }
-    $batch = $sphinx->RunQueries();
-    $failed = ['status' => SEARCHD_ERROR, 'error' => $sphinx->GetLastError()];
+    $batch = $manticore->RunQueries();
+    $failed = ['status' => SEARCHD_ERROR, 'error' => $manticore->GetLastError()];
     foreach (array_keys($searches) as $i => $name) {
         $results[$name] = is_array($batch) ? $batch[$i] : $failed;
     }
@@ -377,14 +377,14 @@ if (!empty($q)) {
     if ($missing) {
         foreach ($searches as $name => [$settings, $indexes]) {
             $settings();
-            $found = $sphinx->Query($q, $indexes);
-            if ($found === false && str_contains($sphinx->GetLastError(), '_delta')) {
+            $found = $manticore->Query($q, $indexes);
+            if ($found === false && str_contains($manticore->GetLastError(), '_delta')) {
                 $settings();
-                $found = $sphinx->Query($q, trim(preg_replace('/\s*\w+_delta\b/', '', $indexes)));
+                $found = $manticore->Query($q, trim(preg_replace('/\s*\w+_delta\b/', '', $indexes)));
             }
             $results[$name] = is_array($found)
                 ? $found
-                : ['status' => SEARCHD_ERROR, 'error' => $sphinx->GetLastError()];
+                : ['status' => SEARCHD_ERROR, 'error' => $manticore->GetLastError()];
         }
     }
 
@@ -396,9 +396,9 @@ if (!empty($q)) {
         $result = false;
     }
 
-    # If there was an error getting Sphinx results, show Sphinx's error message.
+    # If the search failed, show the search engine's error message.
     if ($error) {
-        $page_body .= '<p class="error">Sphinx error: ' . htmlspecialchars($error) . '</p>';
+        $page_body .= '<p class="error">Search error: ' . htmlspecialchars($error) . '</p>';
         $result = false;
     }
 
@@ -412,12 +412,11 @@ if (!empty($q)) {
         'single_passage'    => true,
     ];
 
-    # Ask Sphinx to provide us with excerpts for each of these results, which it gives in the same
-    # order, and put each with its bill. It's given the query's words, any of which may match
-    # ("local | government"), rather than the query itself: Sphinx 2.2 treats the query as a bag
-    # of words anyway, but Manticore reads it as a search, and so highlights nothing in a summary
-    # that lacks any of the words. (The words are lowercased because Manticore reads some
-    # capitalized words, such as NEAR, as operators.)
+    # Ask Manticore to provide us with excerpts for each of these results, which it gives in the
+    # same order, and put each with its bill. It's given the query's words, any of which may match
+    # ("local | government"), rather than the query itself: Manticore reads the query as a search,
+    # and so would highlight nothing in a summary that lacks any of the words. (The words are
+    # lowercased because Manticore reads some capitalized words, such as NEAR, as operators.)
     $excerpt_query = implode(' | ', preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($q), -1, PREG_SPLIT_NO_EMPTY));
     if ($excerpt_query === '') {
         $excerpt_query = $q;
@@ -435,7 +434,7 @@ if (!empty($q)) {
 			<h2>Video</h2>
 			' . VideoSearch::form_html($q, $video_filters) . '
 			<p class="found">' . number_format($result['total_found']) . ' found.</p>
-			' . VideoSearch::list_html(VideoSearch::results($result['matches'] ?? [], $sphinx, $q, $excerpt_query, $options)) . '
+			' . VideoSearch::list_html(VideoSearch::results($result['matches'] ?? [], $manticore, $q, $excerpt_query, $options)) . '
 			<p class="disclaimer">' . VideoSearch::DISCLAIMER . '</p>
 			' . search_paging($result['total_found'], $per_page, $p, '/search/?q=' . urlencode($q)
                 . '&amp;type=video' . VideoSearch::query_string($video_filters)) . '
@@ -470,7 +469,7 @@ if (!empty($q)) {
             }
             $found = $results[$name];
             if ($name === 'video') {
-                $items = VideoSearch::results($found['matches'] ?? [], $sphinx, $q, $excerpt_query, $options);
+                $items = VideoSearch::results($found['matches'] ?? [], $manticore, $q, $excerpt_query, $options);
                 $list = VideoSearch::list_html($items);
             } else {
                 $ids = array_keys($found['matches'] ?? []);
@@ -514,8 +513,8 @@ if (!empty($q)) {
         $page_body .= '<p>' . number_format($result['total_found']) . ' results found.</p>
 		<div class="results">';
 
-        # Iterate through the results and build up a list of IDs. (With none, Sphinx gives no
-        # matches.)
+        # Iterate through the results and build up a list of IDs. (With none, Manticore gives
+        # no matches.)
         $ids = array_keys($result['matches'] ?? []);
 
         # Feed the resulting list of IDs to the function that will retrieve them.
@@ -524,8 +523,8 @@ if (!empty($q)) {
         $i = 0;
         $documents = [];
 
-        # (Only a bill with a summary gets an excerpt: an empty document crashes Sphinx's searchd, and
-        # with it, until it restarts, everybody's searches.)
+        # (Only a bill with a summary gets an excerpt: an empty document once crashed searchd, and with
+        # it, until it restarted, everybody's searches.)
         foreach ($ids as $bills->id) {
             $tmp = $bills->info();
             $bill_list->$i = $tmp;
@@ -539,7 +538,7 @@ if (!empty($q)) {
         # Excerpts of the bills' summaries.
         $excerpts = [];
         if (count($documents) > 0) {
-            $built = $sphinx->BuildExcerpts(array_values($documents), 'bills', $excerpt_query, $options);
+            $built = $manticore->BuildExcerpts(array_values($documents), 'bills', $excerpt_query, $options);
             if (is_array($built)) {
                 $excerpts = array_combine(array_keys($documents), $built);
             }

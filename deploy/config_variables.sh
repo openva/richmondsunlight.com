@@ -86,8 +86,8 @@ done
 cp -f htdocs/includes/settings-default.inc.php htdocs/includes/settings.inc.php
 printf '%s' "$php_script" | sed -i -f - htdocs/includes/settings.inc.php
 
-# Perform the same for Sphinx, Manticore, the MySQL export script, and Postfix/SES auth
-for file in deploy/sphinx.conf deploy/manticore.conf deploy/database_export.sh deploy/postfix/sasl_passwd
+# Perform the same for Manticore, the MySQL export script, and Postfix/SES auth
+for file in deploy/manticore.conf deploy/database_export.sh deploy/postfix/sasl_passwd
 do
 	printf '%s' "$conf_script" | sed -i -f - "$file"
 done

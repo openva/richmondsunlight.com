@@ -1,14 +1,13 @@
 #!/bin/bash
 #
-# Rebuilds the search indexes: bills, every bill, nightly, and bills_delta, the bills changed since
-# bills was built, every five minutes (see deploy/manticore.conf). With Manticore, videos and
+# Rebuilds Manticore's search indexes: bills, every bill, nightly, and bills_delta, the bills
+# changed since bills was built, every five minutes (see deploy/manticore.conf). videos and
 # videos_delta are rebuilt in the same way, and people and committees nightly. Run by the systemd
 # units in deploy/systemd/, as the user searchd runs as; postdeploy.sh installs it as
 # /usr/local/sbin/rs-search-reindex.
 #
-#   rs-search-reindex manticore|sphinx nightly   all of them
-#   rs-search-reindex manticore|sphinx delta     bills_delta and videos_delta, or all if bills is
-#                                                missing or overdue
+#   rs-search-reindex nightly   all of them
+#   rs-search-reindex delta     bills_delta and videos_delta, or all if bills is missing or overdue
 #
 # The delta is rebuilt only while the legislature is busy: in legislative season (November through
 # April) or in session (as settings.inc.php's LEGISLATIVE_SEASON and IN_SESSION say). Otherwise, the
@@ -19,23 +18,14 @@
 
 set -u
 
-ENGINE="${1:-}"
-MODE="${2:-}"
+MODE="${1:-}"
 
-case "$ENGINE" in
-    manticore)
-        CONF=/etc/manticoresearch/manticore.conf
-        DATA=/var/lib/manticore
-        PIDFILE=/run/manticore/searchd.pid
-        ;;
-    sphinx)
-        CONF=/etc/sphinxsearch/sphinx.conf
-        DATA=/var/lib/sphinxsearch/data
-        PIDFILE=/var/run/sphinxsearch/searchd.pid
-        ;;
-esac
-if [[ -z "${CONF:-}" || ( "$MODE" != nightly && "$MODE" != delta ) ]]; then
-    echo "Usage: $0 manticore|sphinx nightly|delta" >&2
+CONF=/etc/manticoresearch/manticore.conf
+DATA=/var/lib/manticore
+PIDFILE=/run/manticore/searchd.pid
+
+if [[ "$MODE" != nightly && "$MODE" != delta ]]; then
+    echo "Usage: $0 nightly|delta" >&2
     exit 2
 fi
 
@@ -105,7 +95,7 @@ if [[ "$MODE" == delta ]]; then
         status=$?
         # And the videos changed since videos was built, if it has been (if not, the nightly
         # rebuild, or postdeploy.sh, builds it).
-        if [[ "$ENGINE" == manticore && -f "$DATA/videos.sph" ]]; then
+        if [[ -f "$DATA/videos.sph" ]]; then
             SINCE=$(( $(stat -c %Y "$DATA/videos.sph") - OVERLAP ))
             index videos_delta || status=1
         fi
@@ -133,16 +123,12 @@ SINCE=$(( $(date +%s) - OVERLAP ))
 pair bills bills_delta
 status=$?
 
-# Videos (Manticore's alone), the same way.
-if [[ "$ENGINE" == manticore ]]; then
-    pair videos videos_delta || status=1
-fi
+# Videos, the same way.
+pair videos videos_delta || status=1
 
-# The indexes of legislators and committees (Manticore's alone), each on its own, so that a new one
-# is built in place (and served once searchd restarts) while the other is swapped in.
-if [[ "$ENGINE" == manticore ]]; then
-    for name in people committees; do
-        index "$name" || status=1
-    done
-fi
+# The indexes of legislators and committees, each on its own, so that a new one is built in place
+# (and served once searchd restarts) while the other is swapped in.
+for name in people committees; do
+    index "$name" || status=1
+done
 exit $status

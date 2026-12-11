@@ -65,23 +65,23 @@ class VideoSearch
      * Narrow a search to the filters. (A speaker is a passage's, so filtering by one leaves out
      * the videos' own documents.)
      */
-    public static function apply(SphinxClient $sphinx, array $filters): void
+    public static function apply(SphinxClient $manticore, array $filters): void
     {
         if (isset($filters['chamber'])) {
-            $sphinx->SetFilter('chamber', [self::CHAMBERS[$filters['chamber']]]);
+            $manticore->SetFilter('chamber', [self::CHAMBERS[$filters['chamber']]]);
         }
         if (isset($filters['from']) || isset($filters['to'])) {
-            $sphinx->SetFilterRange(
+            $manticore->SetFilterRange(
                 'date',
                 isset($filters['from']) ? strtotime($filters['from'] . ' 00:00:00 UTC') : 0,
                 isset($filters['to']) ? strtotime($filters['to'] . ' 00:00:00 UTC') : 4294967295
             );
         }
         if (isset($filters['committee'])) {
-            $sphinx->SetFilter('committee_id', [$filters['committee']]);
+            $manticore->SetFilter('committee_id', [$filters['committee']]);
         }
         if (isset($filters['speaker_id'])) {
-            $sphinx->SetFilter('speaker', [$filters['speaker_id']]);
+            $manticore->SetFilter('speaker', [$filters['speaker_id']]);
         }
     }
 
@@ -149,7 +149,7 @@ class VideoSearch
      *
      * @return list<array{url: string, title: string, date: string, at: ?string, speaker: ?string, image: ?string, excerpt: string}>
      */
-    public static function results(array $matches, SphinxClient $sphinx, string $q, string $excerpt_query, array $options): array
+    public static function results(array $matches, SphinxClient $manticore, string $q, string $excerpt_query, array $options): array
     {
         if (count($matches) == 0) {
             return [];
@@ -221,7 +221,7 @@ class VideoSearch
         }
 
         if (count($documents) > 0) {
-            $built = $sphinx->BuildExcerpts(array_values($documents), 'videos', $excerpt_query, $options);
+            $built = $manticore->BuildExcerpts(array_values($documents), 'videos', $excerpt_query, $options);
             if (is_array($built)) {
                 foreach (array_combine(array_keys($documents), $built) as $i => $excerpt) {
                     $results[$i]['excerpt'] = $excerpt;

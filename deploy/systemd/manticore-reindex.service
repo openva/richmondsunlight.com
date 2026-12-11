@@ -1,7 +1,6 @@
 # Rebuilds the Manticore search indexes, bills and then bills_delta (see deploy/search-reindex.sh).
 # Run nightly by manticore-reindex.timer, or by hand with `sudo systemctl start manticore-reindex`.
-# It takes about a minute and a half. Installed by deploy/postdeploy.sh, once Manticore is
-# installed (see docs/manticore.md).
+# It takes about a minute and a half. Installed by deploy/postdeploy.sh.
 
 [Unit]
 Description=Rebuild the Manticore search index
@@ -12,7 +11,7 @@ Type=oneshot
 # As searchd runs, so that it can read the files, and indexer can signal it.
 User=manticore
 Group=manticore
-ExecStart=/usr/local/sbin/rs-search-reindex manticore nightly
+ExecStart=/usr/local/sbin/rs-search-reindex nightly
 # Give the web server priority over the indexer.
 Nice=10
 IOSchedulingClass=idle

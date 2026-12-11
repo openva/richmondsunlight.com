@@ -75,7 +75,7 @@ test.describe('Search', () => {
     await page.goto('/search/');
 
     await expect(page.locator('input[name="q"].search')).toBeVisible({ timeout: 10000 });
-    // No Sphinx error or PHP error should appear
+    // No search engine error or PHP error should appear
     await expect(page.locator('text=error')).not.toBeVisible();
   });
 
@@ -502,7 +502,7 @@ test.describe('Search', () => {
   });
 
   test.describe('odd input', () => {
-    // Sphinx and Manticore reject these as syntax errors, and search.php shows the error. That's
+    // Manticore rejects these as syntax errors, and search.php shows the error. That's
     // recorded here as current behavior, not as what should happen.
     for (const q of ['"zorblat', '!!!', '-zorblat']) {
       test(`${q} shows the search engine's error`, async ({ page }) => {

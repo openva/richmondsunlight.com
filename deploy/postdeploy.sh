@@ -28,8 +28,8 @@ sudo chmod -R g+w "$SITE_PATH"/htdocs/
 # Files populated with secrets at deploy time must not be world-readable (the
 # appspec sets everything to 755)
 sudo chmod 640 "$SITE_PATH"/htdocs/includes/settings.inc.php
-sudo chmod o-rwx "$SITE_PATH"/deploy/sphinx.conf "$SITE_PATH"/deploy/manticore.conf \
-    "$SITE_PATH"/deploy/database_export.sh "$SITE_PATH"/deploy/postfix/sasl_passwd
+sudo chmod o-rwx "$SITE_PATH"/deploy/manticore.conf "$SITE_PATH"/deploy/database_export.sh \
+    "$SITE_PATH"/deploy/postfix/sasl_passwd
 
 # Make sure the cache directories exist and are world-writeable
 mkdir -p "$SITE_PATH"/htdocs/cache/
@@ -93,18 +93,15 @@ fi
 # If this is for production, then reindex the data and start Memcached
 if [ "$DEPLOYMENT_GROUP_NAME" == "RS-Web-Fleet" ]
 then
-    # Set up the search engine: Manticore, if it's installed, or else Sphinx, which it's replacing
-    # (see docs/manticore.md). The two can't be installed together, and switching from one to the
-    # other is done by hand, not by deployment, so this sets up whichever it finds.
+    # Set up the search engine, Manticore (see docs/search.md).
     #
-    # Each engine and its indexer are started through systemd, not directly from this script.
-    # Anything this script starts belongs to codedeploy-agent, as far as systemd is concerned, so
-    # when the OOM killer killed Sphinx or the indexer, systemd stopped codedeploy-agent too, and
+    # searchd and its indexer are started through systemd, not directly from this script. Anything
+    # this script starts belongs to codedeploy-agent, as far as systemd is concerned, so when the
+    # OOM killer killed the search engine or the indexer, systemd stopped codedeploy-agent too, and
     # every deployment after that failed.
     #
-    # Both rebuild two indexes: bills, nightly, and bills_delta, the last two days' changes, every
-    # five minutes (see deploy/manticore.conf), with deploy/search-reindex.sh. Manticore also
-    # rebuilds people and committees nightly.
+    # deploy/search-reindex.sh rebuilds bills and videos nightly, with their deltas (what's changed
+    # since) every five minutes, and people and committees nightly (see deploy/manticore.conf).
     sudo install -m 755 "$SITE_PATH"/deploy/search-reindex.sh /usr/local/sbin/rs-search-reindex
 
     # What the indexer runs to get the video index's documents (see deploy/manticore.conf), in one
@@ -123,70 +120,29 @@ then
         echo "$SESSION_TIMES" | sudo tee /etc/rs-search-reindex.session > /dev/null
     fi
 
-    if [[ "$(dpkg-query -W -f='${db:Status-Status}' manticore 2>/dev/null)" == "installed" ]]; then
+    # Copy over the configuration, readable by searchd and the indexer, which run as manticore.
+    sudo cp "$SITE_PATH"/deploy/manticore.conf /etc/manticoresearch/manticore.conf
+    sudo chown root:manticore /etc/manticoresearch/manticore.conf
+    sudo chmod 640 /etc/manticoresearch/manticore.conf
 
-        # Copy over the configuration, readable by searchd and the indexer, which run as manticore.
-        sudo cp "$SITE_PATH"/deploy/manticore.conf /etc/manticoresearch/manticore.conf
-        sudo chown root:manticore /etc/manticoresearch/manticore.conf
-        sudo chmod 640 /etc/manticoresearch/manticore.conf
+    # Reindex on timers, rather than on every deployment.
+    sudo cp "$SITE_PATH"/deploy/systemd/manticore-reindex.service \
+        "$SITE_PATH"/deploy/systemd/manticore-reindex.timer \
+        "$SITE_PATH"/deploy/systemd/manticore-delta.service \
+        "$SITE_PATH"/deploy/systemd/manticore-delta.timer /etc/systemd/system/
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now manticore-reindex.timer manticore-delta.timer
+    sudo systemctl enable manticore
 
-        # Reindex on timers, rather than on every deployment, and not with Sphinx's, if they're
-        # still there.
-        sudo cp "$SITE_PATH"/deploy/systemd/manticore-reindex.service \
-            "$SITE_PATH"/deploy/systemd/manticore-reindex.timer \
-            "$SITE_PATH"/deploy/systemd/manticore-delta.service \
-            "$SITE_PATH"/deploy/systemd/manticore-delta.timer /etc/systemd/system/
-        sudo systemctl daemon-reload
-        for timer in sphinx-reindex.timer sphinx-delta.timer; do
-            sudo systemctl disable --now "$timer" 2> /dev/null || true
-        done
-        sudo systemctl enable --now manticore-reindex.timer manticore-delta.timer
-        sudo systemctl enable manticore
-
-        # If an index is missing (on a new server, there are none), build them all now (in about a
-        # minute and a half), and wait for it: searchd serves a new index only once it restarts.
-        # (Not with the delta service, which does nothing out of legislative season.)
-        if [[ ! -f /var/lib/manticore/bills.sph || ! -f /var/lib/manticore/bills_delta.sph \
-            || ! -f /var/lib/manticore/people.sph || ! -f /var/lib/manticore/committees.sph \
-            || ! -f /var/lib/manticore/videos.sph || ! -f /var/lib/manticore/videos_delta.sph ]]; then
-            sudo systemctl start manticore-reindex.service
-        fi
-        sudo systemctl restart manticore
-
-    else
-
-        # Copy over the Sphinx configuration
-        sudo cp "$SITE_PATH"/deploy/sphinx.conf /etc/sphinxsearch/sphinx.conf
-        if getent group sphinxsearch > /dev/null; then
-            sudo chown root:sphinxsearch /etc/sphinxsearch/sphinx.conf
-            sudo chmod 640 /etc/sphinxsearch/sphinx.conf
-        fi
-
-        # Reindex on timers, rather than on every deployment, and not with Manticore's, if they're
-        # there (after going back to Sphinx).
-        sudo cp "$SITE_PATH"/deploy/systemd/sphinx-reindex.service "$SITE_PATH"/deploy/systemd/sphinx-reindex.timer \
-            "$SITE_PATH"/deploy/systemd/sphinx-delta.service "$SITE_PATH"/deploy/systemd/sphinx-delta.timer \
-            /etc/systemd/system/
-        sudo systemctl daemon-reload
-        for timer in manticore-reindex.timer manticore-delta.timer; do
-            sudo systemctl disable --now "$timer" 2> /dev/null || true
-        done
-
-        # If there's an index of bills but not yet of recent changes, rebuild both (in about 70
-        # seconds), before restarting Sphinx, which serves a new index only once it restarts. (Not
-        # with the delta service, which does nothing out of legislative season.)
-        if [[ -f /var/lib/sphinxsearch/data/bills.sph && ! -f /var/lib/sphinxsearch/data/bills_delta.sph ]]; then
-            sudo systemctl start sphinx-reindex.service
-        fi
-        sudo systemctl restart sphinxsearch
-        sudo systemctl enable --now sphinx-reindex.timer sphinx-delta.timer
-
-        # But if there's no index at all (a new server), build one now, without waiting for it.
-        if [[ ! -f /var/lib/sphinxsearch/data/bills.sph ]]; then
-            sudo systemctl start --no-block sphinx-reindex.service
-        fi
-
+    # If an index is missing (on a new server, there are none), build them all now (in about a
+    # minute and a half), and wait for it: searchd serves a new index only once it restarts.
+    # (Not with the delta service, which does nothing out of legislative season.)
+    if [[ ! -f /var/lib/manticore/bills.sph || ! -f /var/lib/manticore/bills_delta.sph \
+        || ! -f /var/lib/manticore/people.sph || ! -f /var/lib/manticore/committees.sph \
+        || ! -f /var/lib/manticore/videos.sph || ! -f /var/lib/manticore/videos_delta.sph ]]; then
+        sudo systemctl start manticore-reindex.service
     fi
+    sudo systemctl restart manticore
 
     if ! systemctl is-active --quiet memcached; then
         sudo systemctl start memcached
