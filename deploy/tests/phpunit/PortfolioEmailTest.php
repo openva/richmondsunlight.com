@@ -13,12 +13,12 @@ use PHPUnit\Framework\TestCase;
  */
 class PortfolioEmailTest extends TestCase
 {
-    private const USER = 90001;
-    private const EMAIL = 'testuser@example.com';
-    private const UNSUB_HASH = 'pwtest01';
-    private const LAST_NOTIFIED = '2030-01-01 07:00:00';
-    private const NOW = '2030-01-02 07:00:00';
-    private const MAILPIT = 'http://mailpit:8025';
+    private const int USER = 90001;
+    private const string EMAIL = 'testuser@example.com';
+    private const string UNSUB_HASH = 'pwtest01';
+    private const string LAST_NOTIFIED = '2030-01-01 07:00:00';
+    private const string NOW = '2030-01-02 07:00:00';
+    private const string MAILPIT = 'http://mailpit:8025';
 
     private int $hb41;
     private array $portfolio;
@@ -128,6 +128,23 @@ class PortfolioEmailTest extends TestCase
         // It's recorded, and the next message starts where this one stopped.
         $this->assertSame([['bills' => 1, 'actions' => 2, 'success' => 'y']], $this->log());
         $this->assertSame('2030-01-02 06:59:00', $this->last_notified());
+    }
+
+    public function testTheCatchLineIsntSentAsHtml(): void
+    {
+        // Catch lines are stored purified, so an ampersand is stored as "&amp;".
+        $saved = mysqli_fetch_row(mysqli_execute_query($GLOBALS['db'], 'SELECT catch_line FROM bills WHERE id = ?', [$this->hb41]))[0];
+        mysqli_execute_query($GLOBALS['db'], 'UPDATE bills SET catch_line = ? WHERE id = ?', ['Enforcement &amp; regulation', $this->hb41]);
+        try {
+            $mailer = new RecordingMailer();
+            $this->run_email($mailer);
+        } finally {
+            mysqli_execute_query($GLOBALS['db'], 'UPDATE bills SET catch_line = ? WHERE id = ?', [$saved, $this->hb41]);
+        }
+        $message = $mailer->messages[0];
+        $this->assertStringContainsString('Enforcement & regulation', $message['text']);
+        $this->assertStringContainsString('Enforcement &amp; regulation', $message['html']);
+        $this->assertStringNotContainsString('&amp;amp;', $message['html']);
     }
 
     public function testASecondRunSendsNothing(): void
