@@ -9,7 +9,7 @@
 class VideoSearch
 {
     /** As the indexes' chamber attribute has them. */
-    public const CHAMBERS = array('house' => 1, 'senate' => 2);
+    public const CHAMBERS = ['house' => 1, 'senate' => 2];
 
     /** As the indexes' kind attribute has them. */
     public const KIND_VIDEO = 1;
@@ -17,6 +17,12 @@ class VideoSearch
 
     /** Said with transcripts' excerpts, as bill pages say it. */
     public const DISCLAIMER = 'Transcripts are generated automatically from closed captions, and may contain errors.';
+
+    /**
+     * How many seconds before a moment (a word's being said, or a chyron's appearing) a result
+     * starts playing, as DayHighlights' clips start before the bill's first chyron.
+     */
+    public const LEAD = 3;
 
     /**
      * The filters given in a request, validated: chamber ("house" or "senate"), from and to
@@ -27,11 +33,11 @@ class VideoSearch
      */
     public static function filters(array $request): array
     {
-        $filters = array();
+        $filters = [];
         if (isset($request['chamber']) && isset(self::CHAMBERS[$request['chamber']])) {
             $filters['chamber'] = $request['chamber'];
         }
-        foreach (array('from', 'to') as $name) {
+        foreach (['from', 'to'] as $name) {
             if (isset($request[$name]) && is_string($request[$name]) && self::is_date($request[$name])) {
                 $filters[$name] = $request[$name];
             }
@@ -62,7 +68,7 @@ class VideoSearch
     public static function apply(SphinxClient $sphinx, array $filters): void
     {
         if (isset($filters['chamber'])) {
-            $sphinx->SetFilter('chamber', array(self::CHAMBERS[$filters['chamber']]));
+            $sphinx->SetFilter('chamber', [self::CHAMBERS[$filters['chamber']]]);
         }
         if (isset($filters['from']) || isset($filters['to'])) {
             $sphinx->SetFilterRange(
@@ -72,10 +78,10 @@ class VideoSearch
             );
         }
         if (isset($filters['committee'])) {
-            $sphinx->SetFilter('committee_id', array($filters['committee']));
+            $sphinx->SetFilter('committee_id', [$filters['committee']]);
         }
         if (isset($filters['speaker_id'])) {
-            $sphinx->SetFilter('speaker', array($filters['speaker_id']));
+            $sphinx->SetFilter('speaker', [$filters['speaker_id']]);
         }
     }
 
@@ -89,55 +95,128 @@ class VideoSearch
     }
 
     /**
+     * The words of a query that a result can be found by, lowercased: not those it excludes
+     * ("-word"), nor those shorter than the video indexes' min_word_len (3).
+     *
+     * @return list<string>
+     */
+    public static function query_words(string $q): array
+    {
+        $words = [];
+        preg_match_all('/(-?)("[^"]*"?|[^\s"]+)/u', $q, $terms, PREG_SET_ORDER);
+        foreach ($terms as $term) {
+            if ($term[1] === '-') {
+                continue;
+            }
+            foreach (preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($term[2]), -1, PREG_SPLIT_NO_EMPTY) as $word) {
+                if (mb_strlen($word) >= 3) {
+                    $words[$word] = true;
+                }
+            }
+        }
+        return array_keys($words);
+    }
+
+    /**
+     * How many of the words are in the text, each at the start of a word (since the indexes'
+     * expand_keywords finds "Surov" in "Surovell").
+     */
+    public static function words_in(string $text, array $words): int
+    {
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $found = 0;
+        foreach ($words as $word) {
+            if (preg_match('/(?<![\p{L}\p{N}])' . preg_quote($word, '/') . '/iu', $text)) {
+                $found++;
+            }
+        }
+        return $found;
+    }
+
+    /**
      * The results, from a search's matches (one for each video, grouped by file_id), in order, each
-     * with its link, title, date, when it starts, its speaker, and an excerpt (only for a passage).
+     * with its link, title, date, the moment it links to, its speaker, a picture of that moment, and
+     * an excerpt.
+     *
+     * A passage links to the line in which one of the query's words is first said, or to the
+     * passage's start. A video found by a bill or legislator that its chyrons name links to that
+     * chyron's first appearance, with the chyron as its excerpt. Either starts LEAD seconds early.
+     * A video found only by its title, committee, or description links to its start.
      *
      * @param array $matches The search's matches (its "matches"), keyed by document ID
+     * @param string $q The query
      * @param array $options BuildExcerpts's options
      *
-     * @return list<array{url: string, title: string, date: string, at: ?string, speaker: ?string, excerpt: string}>
+     * @return list<array{url: string, title: string, date: string, at: ?string, speaker: ?string, image: ?string, excerpt: string}>
      */
-    public static function results(array $matches, SphinxClient $sphinx, string $excerpt_query, array $options): array
+    public static function results(array $matches, SphinxClient $sphinx, string $q, string $excerpt_query, array $options): array
     {
         if (count($matches) == 0) {
-            return array();
+            return [];
         }
+        $words = self::query_words($q);
 
-        $file_ids = array();
+        $file_ids = [];
         foreach ($matches as $match) {
             $file_ids[] = (int) $match['attrs']['file_id'];
         }
-        $videos = array();
-        $result = mysqli_query($GLOBALS['db'], 'SELECT id, slug, title, chamber, date
+        $videos = [];
+        $result = mysqli_query($GLOBALS['db'], 'SELECT id, slug, title, chamber, date, capture_directory
             FROM files WHERE id IN (' . implode(',', $file_ids) . ')');
         while ($result && $row = mysqli_fetch_assoc($result)) {
             $videos[$row['id']] = $row;
         }
 
-        $results = array();
-        $documents = array();
+        $results = [];
+        $documents = [];
         foreach ($matches as $match) {
             $attrs = $match['attrs'];
-            $video = $videos[$attrs['file_id']] ?? null;
+            $file_id = (int) $attrs['file_id'];
+            $video = $videos[$file_id] ?? null;
             # A video without a slug has no page yet.
             if ($video === null || empty($video['slug'])) {
                 continue;
             }
-            $passage = $attrs['kind'] == self::KIND_PASSAGE;
-            $results[] = array(
-                'url'     => Video::page_path($video['slug'], $passage ? (float) $attrs['start'] : null),
+
+            $moment = null;
+            $image = null;
+            $text = '';
+            if ($attrs['kind'] == self::KIND_PASSAGE) {
+                $start = (int) $attrs['start'];
+                $lines = self::passage_lines($file_id, $start, (int) $attrs['end']);
+                $text = implode(' ', array_column(VideoPassages::build($lines), 'text'));
+                $moment = $start;
+                foreach ($lines as $line) {
+                    if (self::words_in($line['text'], $words) > 0) {
+                        $moment = max($start, $line['start'] - self::LEAD);
+                        break;
+                    }
+                }
+                $image = self::frame_near($file_id, $video['capture_directory'], $moment);
+            } else {
+                $chyron = self::chyron($file_id, $words, $video['date']);
+                if ($chyron !== null) {
+                    $moment = max(0, $chyron['time'] - self::LEAD);
+                    $image = Video::frame_url($video['capture_directory'], $chyron['screenshot']);
+                    $text = $chyron['label'];
+                } else {
+                    $image = self::frame_near($file_id, $video['capture_directory'], 0);
+                }
+            }
+
+            $results[] = [
+                'url'     => Video::page_path($video['slug'], $moment),
                 'title'   => Video::meeting_label($video['title'], $video['chamber']),
                 'date'    => date('F j, Y', strtotime($video['date'])),
-                'at'      => $passage ? Video::clock($attrs['start']) : null,
-                'speaker' => $passage && $attrs['speaker'] > 0 ? self::speaker((int) $attrs['speaker'], $video['date']) : null,
+                'at'      => $moment !== null ? Video::clock($moment) : null,
+                'speaker' => $attrs['kind'] == self::KIND_PASSAGE && $attrs['speaker'] > 0
+                    ? self::speaker((int) $attrs['speaker'], $video['date']) : null,
+                'image'   => $image,
                 'excerpt' => '',
-            );
-            if ($passage) {
-                $text = self::passage_text((int) $attrs['file_id'], (int) $attrs['start'], (int) $attrs['end']);
-                # (An empty document would crash searchd; see search.php.)
-                if ($text !== '') {
-                    $documents[count($results) - 1] = $text;
-                }
+            ];
+            # (An empty document would crash searchd; see search.php.)
+            if ($text !== '') {
+                $documents[count($results) - 1] = $text;
             }
         }
 
@@ -153,10 +232,12 @@ class VideoSearch
     }
 
     /**
-     * A passage's text: its transcript's lines, from its start to its end (or, for a video's last
-     * passage, which has none, a minute), joined again.
+     * A passage's lines of transcript, from its start to its end (or, for a video's last passage,
+     * which has none, a minute), as VideoPassages::build() takes them.
+     *
+     * @return list<array{id: int, start: float, new_speaker: bool, speaker: null, text: string}>
      */
-    public static function passage_text(int $file_id, int $start, int $end): string
+    public static function passage_lines(int $file_id, int $start, int $end): array
     {
         if ($end <= $start) {
             $end = $start + VideoPassages::MAX_SECONDS;
@@ -171,17 +252,123 @@ class VideoSearch
                 AND video_transcript.time_start >= SEC_TO_TIME(' . $start . ')
                 AND video_transcript.time_start < SEC_TO_TIME(' . $end . ')
             ORDER BY video_transcript.time_start, video_transcript.id');
-        $lines = array();
+        $lines = [];
         while ($result && $row = mysqli_fetch_assoc($result)) {
-            $lines[] = array(
+            $lines[] = [
                 'id'          => (int) $row['id'],
                 'start'       => (float) $row['start'],
                 'new_speaker' => false,
                 'speaker'     => null,
                 'text'        => $row['text'],
-            );
+            ];
         }
-        return implode(' ', array_column(VideoPassages::build($lines), 'text'));
+        return $lines;
+    }
+
+    /**
+     * Of the bills and legislators that a video's chyrons name, the one that the most of the words
+     * are in (the earliest, of those equally good), with the time of its first chyron, that
+     * chyron's screenshot, and a label: the bill's number and catch line, or the legislator's name
+     * as of the video's date. Null if the words are in none of them.
+     *
+     * @return array{time: int, screenshot: string, label: string}|null
+     */
+    private static function chyron(int $file_id, array $words, string $date): ?array
+    {
+        if (count($words) == 0) {
+            return null;
+        }
+        $result = mysqli_query($GLOBALS['db'], 'SELECT type, linked_id, MIN(time) AS time
+            FROM video_index
+            WHERE file_id = ' . $file_id . ' AND ignored = "n" AND linked_id IS NOT NULL
+                AND type IN ("bill", "legislator")
+            GROUP BY type, linked_id
+            ORDER BY MIN(time)');
+        $named = ['bill' => [], 'legislator' => []];
+        while ($result && $row = mysqli_fetch_assoc($result)) {
+            $named[$row['type']][(int) $row['linked_id']] = $row['time'];
+        }
+
+        # Each bill's and legislator's text, as the index has it (see deploy/video-documents.php),
+        # and its label.
+        $candidates = [];
+        if (count($named['bill']) > 0) {
+            $result = mysqli_query($GLOBALS['db'], 'SELECT id, number, catch_line FROM bills
+                WHERE id IN (' . implode(',', array_keys($named['bill'])) . ')');
+            while ($result && $row = mysqli_fetch_assoc($result)) {
+                $candidates[] = [
+                    'type'  => 'bill',
+                    'id'    => (int) $row['id'],
+                    'time'  => $named['bill'][$row['id']],
+                    'text'  => $row['number'] . ' ' . $row['catch_line'],
+                    'label' => mb_strtoupper($row['number']) . ': ' . $row['catch_line'],
+                ];
+            }
+        }
+        if (count($named['legislator']) > 0) {
+            $result = mysqli_query($GLOBALS['db'], 'SELECT people.id, people.name, terms.name_formatted
+                FROM people'
+                . Legislator::termJoin('people.id', '"' . mysqli_real_escape_string($GLOBALS['db'], $date) . '"') . '
+                WHERE people.id IN (' . implode(',', array_keys($named['legislator'])) . ')');
+            while ($result && $row = mysqli_fetch_assoc($result)) {
+                $candidates[] = [
+                    'type'  => 'legislator',
+                    'id'    => (int) $row['id'],
+                    'time'  => $named['legislator'][$row['id']],
+                    'text'  => $row['name'],
+                    'label' => $row['name_formatted'] ?? $row['name'],
+                ];
+            }
+        }
+
+        $best = null;
+        foreach ($candidates as $candidate) {
+            $candidate['found'] = self::words_in($candidate['text'], $words);
+            if ($candidate['found'] > 0 && ($best === null || $candidate['found'] > $best['found']
+                || ($candidate['found'] == $best['found'] && $candidate['time'] < $best['time']))) {
+                $best = $candidate;
+            }
+        }
+        if ($best === null) {
+            return null;
+        }
+
+        $result = mysqli_query($GLOBALS['db'], 'SELECT screenshot FROM video_index
+            WHERE file_id = ' . $file_id . ' AND type = "' . $best['type'] . '"
+                AND linked_id = ' . $best['id'] . ' AND time = "' . $best['time'] . '"
+                AND ignored = "n" AND screenshot != ""
+            LIMIT 1');
+        $row = $result ? mysqli_fetch_assoc($result) : null;
+        return [
+            'time'       => time_to_seconds($best['time']),
+            'screenshot' => $row['screenshot'] ?? '',
+            'label'      => $best['label'],
+        ];
+    }
+
+    /**
+     * A picture of a moment in a video: the screenshot that the video processor indexed nearest to
+     * it (the indexed ones are known to exist, unlike others; see Video::summary()), or null if
+     * there is none.
+     */
+    private static function frame_near(int $file_id, ?string $capture_directory, int $seconds): ?string
+    {
+        if (empty($capture_directory)) {
+            return null;
+        }
+        $nearest = null;
+        foreach (['<= SEC_TO_TIME(%d) ORDER BY time DESC', '> SEC_TO_TIME(%d) ORDER BY time ASC'] as $condition) {
+            $result = mysqli_query($GLOBALS['db'], 'SELECT TIME_TO_SEC(time) AS seconds, screenshot
+                FROM video_index
+                WHERE file_id = ' . $file_id . ' AND ignored = "n" AND screenshot != ""
+                    AND time ' . sprintf($condition, $seconds) . '
+                LIMIT 1');
+            $row = $result ? mysqli_fetch_assoc($result) : null;
+            if ($row && ($nearest === null || abs($row['seconds'] - $seconds) < abs($nearest['seconds'] - $seconds))) {
+                $nearest = $row;
+            }
+        }
+        return $nearest !== null ? Video::frame_url($capture_directory, $nearest['screenshot']) : null;
     }
 
     /**
@@ -204,19 +391,33 @@ class VideoSearch
     {
         $html = '<ul class="video-results">';
         foreach ($results as $result) {
-            $note = array($result['date']);
+            $note = [$result['date']];
             if ($result['at'] !== null) {
                 $note[] = 'at ' . $result['at'];
             }
             if ($result['speaker'] !== null) {
                 $note[] = $result['speaker'];
             }
-            $html .= '<li><a href="' . htmlspecialchars($result['url']) . '">' . htmlspecialchars($result['title'])
-                . '</a> <span class="note">' . htmlspecialchars(implode(', ', $note)) . '</span>'
-                . ($result['excerpt'] !== '' ? '<p class="excerpt">' . $result['excerpt'] . '</p>' : '')
-                . '</li>';
+            $url = htmlspecialchars($result['url']);
+            # The picture is a second link to the same place, so it's hidden from screen readers and
+            # skipped by the keyboard. A picture that won't load (some videos' indexed frames are
+            # missing) is removed, leaving the dark box and its play button.
+            $picture = $result['image'] !== null
+                ? '<img src="' . htmlspecialchars($result['image']) . '" alt="" width="160" height="90" loading="lazy" onerror="this.remove()">'
+                : '';
+            $html .= '
+				<li>
+					<a class="video-result-picture" href="' . $url . '" tabindex="-1" aria-hidden="true">' . $picture . '</a>
+					<div class="video-result-text">
+						<a class="video-result-title" href="' . $url . '">' . htmlspecialchars($result['title']) . '</a>
+						<span class="note">' . htmlspecialchars(implode(', ', $note)) . '</span>'
+                . ($result['excerpt'] !== '' ? '
+						<p class="excerpt">' . $result['excerpt'] . '</p>' : '') . '
+					</div>
+				</li>';
         }
-        return $html . '</ul>';
+        return $html . '
+			</ul>';
     }
 
     /**
@@ -228,7 +429,7 @@ class VideoSearch
         $selected = fn($value, $current) => (string) $value === (string) ($current ?? '') ? ' selected="selected"' : '';
 
         $chambers = '<option value="">Either</option>';
-        foreach (array('house' => 'House', 'senate' => 'Senate') as $value => $label) {
+        foreach (['house' => 'House', 'senate' => 'Senate'] as $value => $label) {
             $chambers .= '<option value="' . $value . '"' . $selected($value, $filters['chamber'] ?? null) . '>' . $label . '</option>';
         }
 

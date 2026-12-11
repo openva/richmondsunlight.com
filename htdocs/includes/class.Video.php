@@ -14,10 +14,10 @@
 class Video
 {
     # Constants for time-based operations
-    private const DEFAULT_FUZZ_SECONDS = 5;
-    private const MIN_FUZZ_FOR_SAME_TIME = 15;
-    private const CLIP_PADDING_SECONDS = 10;
-    private const CLIP_BOUNDARY_THRESHOLD = 30;
+    private const int DEFAULT_FUZZ_SECONDS = 5;
+    private const int MIN_FUZZ_FOR_SAME_TIME = 15;
+    private const int CLIP_PADDING_SECONDS = 10;
+    private const int CLIP_BOUNDARY_THRESHOLD = 30;
 
     /*
      * A legislator's clip is about the bill whose chyron was shown last between BILL_LOOKBACK
@@ -25,12 +25,12 @@ class Video
      * BILL_RUN_GAP, the most that a run of a bill's chyrons may go without one, must be less than
      * that window, or a run could overlap it without having a chyron in it.
      */
-    private const BILL_LOOKBACK = 300;
-    private const BILL_LOOKAHEAD = 30;
-    private const BILL_RUN_GAP = 300;
-    private const SPEAKER_MATCH_START_THRESHOLD = 20;
-    private const SPEAKER_MATCH_END_THRESHOLD = 10;
-    private const MAX_PHRASE_LENGTH_FOR_SPEAKER_ID = 400;
+    private const int BILL_LOOKBACK = 300;
+    private const int BILL_LOOKAHEAD = 30;
+    private const int BILL_RUN_GAP = 300;
+    private const int SPEAKER_MATCH_START_THRESHOLD = 20;
+    private const int SPEAKER_MATCH_END_THRESHOLD = 10;
+    private const int MAX_PHRASE_LENGTH_FOR_SPEAKER_ID = 400;
 
     /**
      * Normalize a capture_directory path to a full https:// URL.
@@ -52,7 +52,7 @@ class Video
         }
 
         // Already a full URL
-        if (strpos($path, 'https://') === 0) {
+        if (str_starts_with($path, 'https://')) {
             return $path;
         }
 
@@ -64,6 +64,23 @@ class Video
 
         // Build full URL
         return 'https://video.richmondsunlight.com/' . $path;
+    }
+
+    /**
+     * The address of one of a video's screenshots (video_index.screenshot, a frame's number), or
+     * null if the video has no capture directory or the frame has no number.
+     *
+     * @param string|null $capture_directory The video's files.capture_directory
+     * @param string|null $screenshot The frame's video_index.screenshot
+     * @return string|null
+     */
+    public static function frame_url(?string $capture_directory, ?string $screenshot): ?string
+    {
+        if (empty($capture_directory) || $screenshot === null || $screenshot === '') {
+            return null;
+        }
+        return new self()->normalize_screenshot_url($capture_directory)
+            . str_pad($screenshot, 8, '0', STR_PAD_LEFT) . '.jpg';
     }
 
     /**
@@ -139,12 +156,12 @@ class Video
     /**
      * The video processing stages whose results visitors see, as named in video_jobs.stage.
      */
-    private const VISIBLE_STAGES = ['transcript', 'bills', 'speakers'];
+    private const array VISIBLE_STAGES = ['transcript', 'bills', 'speakers'];
 
     /**
      * Hosts whose video a page may play (they're in the site's Content-Security-Policy media-src).
      */
-    private const PLAYABLE_HOSTS = '/^(video\.richmondsunlight\.com|archive\.org|[a-z0-9-]+\.archive\.org|[a-z0-9-]+\.sliq\.net|archive-video\.granicus\.com)$/';
+    private const string PLAYABLE_HOSTS = '/^(video\.richmondsunlight\.com|archive\.org|[a-z0-9-]+\.archive\.org|[a-z0-9-]+\.sliq\.net|archive-video\.granicus\.com)$/';
 
     /**
      * Make a new, random video slug. Every slug has at least one letter, so that it can't be
@@ -197,7 +214,7 @@ class Video
             $path
         );
         $host = parse_url($path, PHP_URL_HOST);
-        if (strpos($path, 'https://') !== 0 || !is_string($host) || !preg_match(self::PLAYABLE_HOSTS, $host)) {
+        if (!str_starts_with($path, 'https://') || !is_string($host) || !preg_match(self::PLAYABLE_HOSTS, $host)) {
             return null;
         }
 
@@ -294,13 +311,11 @@ class Video
     private static function meeting(array $row): array
     {
         $chamber = ucfirst((string) $row['chamber']);
-        $committee = function (?string $name, ?string $shortname, $has_page) use ($row) {
-            return [
-                'name' => html_entity_decode((string) $name, ENT_QUOTES),
-                'shortname' => $shortname,
-                'url' => $has_page ? 'https://www.richmondsunlight.com/committee/' . $row['chamber'] . '/' . $shortname . '/' : null,
-            ];
-        };
+        $committee = (fn(?string $name, ?string $shortname, $has_page) => [
+            'name' => html_entity_decode((string) $name, ENT_QUOTES),
+            'shortname' => $shortname,
+            'url' => $has_page ? 'https://www.richmondsunlight.com/committee/' . $row['chamber'] . '/' . $shortname . '/' : null,
+        ]);
 
         if (!empty($row['committee_id']) && $row['committee_name'] !== null) {
             if (!empty($row['parent_id']) && $row['parent_name'] !== null) {
@@ -370,7 +385,7 @@ class Video
         // picture of the video, and is known to exist.
         $poster = null;
         if (!empty($row['capture_directory']) && !empty($row['first_frame'])) {
-            $poster = (new self())->normalize_screenshot_url($row['capture_directory'])
+            $poster = new self()->normalize_screenshot_url($row['capture_directory'])
                 . str_pad($row['first_frame'], 8, '0', STR_PAD_LEFT) . '.jpg';
         }
 
@@ -739,7 +754,7 @@ class Video
         if ($sponsor === '') {
             return '';
         }
-        if (strpos($sponsor, '<') === false) {
+        if (!str_contains($sponsor, '<')) {
             return htmlspecialchars($sponsor);
         }
 
@@ -1032,7 +1047,7 @@ class Video
             ORDER BY file_id ASC, time ASC, linked_id ASC', MYSQLI_USE_RESULT);
         $run = null;
         while ($result && $row = mysqli_fetch_row($result)) {
-            [$file_id, $seconds, $bill] = array_map('intval', $row);
+            [$file_id, $seconds, $bill] = array_map(intval(...), $row);
             if ($run !== null && $run['file_id'] === $file_id && $run['bill'] === $bill
                 && $seconds - $run['last'] <= self::BILL_RUN_GAP) {
                 $run['last'] = $seconds;
@@ -1401,10 +1416,8 @@ class Video
         $database->connect_mysqli();
 
         # Clean up the data.
-        $this->video = array_map('stripslashes_nullsafe', $this->video);
-        $this->video = array_map(function ($field) {
-            return mysqli_real_escape_string($GLOBALS['db'], $field);
-        }, $this->video);
+        $this->video = array_map(stripslashes_nullsafe(...), $this->video);
+        $this->video = array_map(fn($field) => mysqli_real_escape_string($GLOBALS['db'], $field), $this->video);
 
         # When in doubt, the video is public domain.
         if (empty($this->video['license'])) {
@@ -1513,9 +1526,9 @@ class Video
         exec('/usr/bin/mplayer -ao null -vo null -identify -frames 0 ' . CLI_ROOT
             . $this->path, $mplayer);
 
-        $newoptions = array();
+        $newoptions = [];
         foreach ($mplayer as $option) {
-            if (mb_strpos($option, '=') !== false) {
+            if (str_contains($option, '=')) {
                 $tmp = explode('=', $option);
                 $tmp[0] = mb_strtolower($tmp[0]);
                 $newoptions[$tmp[0]] = $tmp[1];
@@ -1592,7 +1605,7 @@ class Video
 				ORDER BY files.date ASC, files.chamber ASC, video_index.time ASC';
         $result = mysqli_query($GLOBALS['db'], $sql);
         if (!$result || mysqli_num_rows($result) == 0) {
-            return array();
+            return [];
         } else {
             while ($moment = mysqli_fetch_array($result, MYSQLI_ASSOC)) {
                 $index[] = $moment;
@@ -1605,7 +1618,7 @@ class Video
 
             # Iteratively reduce the array to just the beginning and end of each segment. We start
             # at position 1, rather than 0, since this is a comparative operation.
-            $index2 = array();
+            $index2 = [];
             $index2[] = $index[0];
             for ($i = 1; $i < count($index); $i++) {
                 # If this isn't the same chamber and date as the prior position, or the timestamp
@@ -1631,7 +1644,7 @@ class Video
 
             # In the unlikely event that we have nothing left.
             if (count($index2) == 0) {
-                return array();
+                return [];
             }
 
             # If we've saved an odd number of frames, then drop the last one. We really shouldn't
@@ -1643,11 +1656,11 @@ class Video
             # At this point we have a listing of points in time that bracket each segment about
             # this bill, one for the beginning of each segment and one for the end. Now we need to
             # combine every pair into a single array element.
-            $clips = array();
+            $clips = [];
             for ($i = 0; $i < count($index2); $i++) {
                 # If this is an odd number.
                 if (($i != 0) && ((($i + 1) % 2) == 0)) {
-                    $clips[] = array(
+                    $clips[] = [
                         'file_id' => $index2[$i]['id'],
                         'path' => $index2[$i]['path'],
                         'date' => $index2[$i]['date'],
@@ -1657,7 +1670,7 @@ class Video
                         'start' => time_to_seconds($index2[$i - 1]['time']) - self::CLIP_PADDING_SECONDS,
                         'end' => time_to_seconds($index2[$i]['time']) + self::CLIP_PADDING_SECONDS,
                         'duration' => time_to_seconds($index2[$i]['time']) - time_to_seconds($index2[$i - 1]['time']) + (self::CLIP_PADDING_SECONDS * 2)
-                    );
+                    ];
                 }
             }
 
@@ -1687,14 +1700,14 @@ class Video
                     )';
         $result = mysqli_query($GLOBALS['db'], $sql);
         if (!$result) {
-            return array();
+            return [];
         }
 
-        $clips = array();
+        $clips = [];
         while ($row = mysqli_fetch_assoc($result)) {
             $start = max(0, time_to_seconds($row['time_start']) - self::CLIP_PADDING_SECONDS);
             $end = time_to_seconds($row['time_end']) + self::CLIP_PADDING_SECONDS;
-            $clips[] = array(
+            $clips[] = [
                 'file_id' => $row['id'],
                 'path' => $row['path'],
                 'date' => $row['date'],
@@ -1703,7 +1716,7 @@ class Video
                 'start' => $start,
                 'end' => $end,
                 'duration' => $end - $start,
-            );
+            ];
         }
 
         return $clips;
@@ -1716,10 +1729,10 @@ class Video
     private function archived_screenshot_url(?string $screenshot): string
     {
         $screenshot = trim((string) $screenshot);
-        if (strpos($screenshot, '//') === 0) {
+        if (str_starts_with($screenshot, '//')) {
             return 'https:' . $screenshot;
         }
-        if (strpos($screenshot, 'http://') === 0) {
+        if (str_starts_with($screenshot, 'http://')) {
             return 'https://' . substr($screenshot, 7);
         }
 
@@ -1753,21 +1766,15 @@ class Video
         }
 
         # Are we seeking clips based on bills or legislators?
-        if (!isset($this->clip_type)) {
-            $this->clip_type = 'bills';
-        }
+        $this->clip_type ??= 'bills';
 
         # By how many seconds should exerpts be fuzzed? "10" would provide 10 seconds of padding
         # both before and after a clip -- a total of 20 extra seconds of video bookending the
         # identified clip.
-        if (!isset($this->fuzz)) {
-            $this->fuzz = 0;
-        }
+        $this->fuzz ??= 0;
 
         # Always set the default fuzz level
-        if (!isset($this->fuzz_default)) {
-            $this->fuzz_default = $this->fuzz;
-        }
+        $this->fuzz_default ??= $this->fuzz;
 
         $database = new Database();
         $database->connect_mysqli();
@@ -1814,7 +1821,7 @@ class Video
         # Reduce the moments to the first and last of each segment: a run of moments with the same
         # linked ID. (A segment of one moment begins and ends with it.) $index is each segment's
         # first moment, then its last.
-        $index = array();
+        $index = [];
         foreach ($moments as $moment) {
             $count = count($index);
             if ($count > 0 && $index[$count - 1]['linked_id'] == $moment['linked_id']) {
@@ -1849,7 +1856,7 @@ class Video
                     $current_fuzz = $this->fuzz_default;
                 }
 
-                $clip = array(
+                $clip = [
                     'path' => $index[$i]['path'],
                     'date' => $index[$i]['date'],
                     'chamber' => $index[$i]['chamber'],
@@ -1858,7 +1865,7 @@ class Video
                     'end' => time_to_seconds($index[$i]['time']) + $current_fuzz,
                     'duration' => $time_diff + ($current_fuzz * 2),
                     'linked_id' => $index[$i]['linked_id']
-                );
+                ];
 
                 # Add bill_number or legislator_name depending on clip type
                 if ($this->clip_type == 'bills' && isset($index[$i]['bill_number'])) {
@@ -1934,9 +1941,7 @@ class Video
         /*
          * Require an offset time, in seconds.
          */
-        if (!isset($this->offset)) {
-            $this->offset = 10;
-        }
+        $this->offset ??= 10;
 
         /*
          * Step through each of the captions.
@@ -1945,7 +1950,7 @@ class Video
             /*
              * Step through the two timestamps.
              */
-            $times = array('time_start', 'time_end');
+            $times = ['time_start', 'time_end'];
             foreach ($times as &$time) {
                 /*
                  * Convert the time to seconds (dropping microseconds).
@@ -2007,12 +2012,12 @@ class Video
         /*
          * Build up an array of all captions for this video.
          */
-        $captions = array();
+        $captions = [];
         $i = 0;
         while ($caption = mysqli_fetch_assoc($result)) {
             if ($caption['new_speaker'] == 'y') {
                 $i++;
-                $captions[$i] = array();
+                $captions[$i] = [];
             }
 
             $caption['timestamp_start'] = time_to_seconds($caption['time_start']);
@@ -2025,13 +2030,13 @@ class Video
         /*
          * Build up an array of video clips for this video.
          */
-        $clips = array();
+        $clips = [];
         $sql = 'SELECT legislator_id, bill_id, time_start, time_end
 				FROM video_clips
 				WHERE file_id=' . $this->file_id;
         $result = mysqli_query($GLOBALS['db'], $sql);
         if (mysqli_num_rows($result) > 0) {
-            $clips = array();
+            $clips = [];
             while ($clip = mysqli_fetch_assoc($result)) {
                 $clip['timestamp_start'] = time_to_seconds($clip['time_start']);
                 $clip['timestamp_end'] = time_to_seconds($clip['time_end']);
@@ -2042,12 +2047,12 @@ class Video
         /*
          * Define some phrases that tip us off as to who is speaking.
          */
-        $phrases = array();
-        $phrases['legislator'] = array(
+        $phrases = [];
+        $phrases['legislator'] = [
             'mr. speaker',
             'mr. president'
-        );
-        $phrases['clerk'] = array(
+        ];
+        $phrases['clerk'] = [
             'house is now in session',
             'senate is now in session',
             'a quorum is present',
@@ -2059,8 +2064,8 @@ class Video
             'meeting has been cancelled',
             'meets one half hour',
             'meets half an hour'
-        );
-        $phrases['speaker'] = array(
+        ];
+        $phrases['speaker'] = [
             'clerk will call the roll',
             'clerk will close the roll',
             'house will come to order',
@@ -2080,8 +2085,8 @@ class Video
             'shall the bill be engrossed',
             'speaker: ',
             'the question is on'
-        );
-        $phrases['president'] = array(
+        ];
+        $phrases['president'] = [
             'clerk will call the roll',
             'clerk will close the roll',
             'senate will come to order',
@@ -2094,7 +2099,7 @@ class Video
             'journal will so reflect',
             'all those in favor',
             'clerk: '
-        );
+        ];
 
         /*
          * Identify all captions that occurred within a given clip.

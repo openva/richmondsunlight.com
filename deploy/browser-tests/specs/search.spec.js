@@ -281,6 +281,13 @@ test.describe('Search', () => {
       expect(legislators[0].note).toBeNull();
       expect(legislators[1].note).toBe('Served until 2014');
 
+      // Each is a card, as on the Places page, with their photo, and their chamber and district.
+      const mark = page.locator('#search-legislators li').nth(1);
+      await expect(mark).toHaveClass('senate');
+      await expect(mark.locator('img')).toHaveAttribute('src', '/images/legislators/thumbnails/mrherring.jpg');
+      await expect(mark.locator('.legislator-card-detail')).toHaveText('Senate District 33 · Served until 2014');
+      await expect(page.locator('#search-legislators li').first()).toHaveClass('house');
+
       // The legislators come before the bills.
       await expect(page.locator('#search-legislators + h2')).toHaveText('Bills');
       await expect(page.locator('#search-legislators ~ .results')).toHaveCount(1);
@@ -373,10 +380,13 @@ test.describe('Search', () => {
   test.describe('video', () => {
     async function videos(page) {
       return page.locator('#search-video li').evaluateAll((items) => items.map((li) => ({
-        url: li.querySelector('a').getAttribute('href'),
-        title: li.querySelector('a').textContent,
+        url: li.querySelector('.video-result-title').getAttribute('href'),
+        title: li.querySelector('.video-result-title').textContent,
         note: li.querySelector('.note').textContent,
         excerpt: li.querySelector('.excerpt') ? li.querySelector('.excerpt').innerHTML : null,
+        // The picture, which links to the same place.
+        image: li.querySelector('.video-result-picture img') ? li.querySelector('.video-result-picture img').getAttribute('src') : null,
+        pictureUrl: li.querySelector('.video-result-picture').getAttribute('href'),
       })));
     }
 
@@ -391,12 +401,17 @@ test.describe('Search', () => {
           title: 'Senate Courts of Justice',
           note: 'January 20, 2026, at 5:40',
           excerpt: 'The <strong>flibbertine</strong> question is next.',
+          // The screenshot indexed nearest to 5:40, at 5:39.
+          image: 'https://video.richmondsunlight.com/senate/committee/courts/20260120-9902/00000339.jpg',
+          pictureUrl: '/video/bsv3/?t=340',
         },
         {
           url: expect.stringMatching(/^\/video\/bsv2\/\?t=(600|1203)$/),
           title: 'House floor session',
           note: expect.stringMatching(/^February 10, 2025, at (10:00|20:03), Del\. Charniele Herring \(D-Alexandria\)$/),
           excerpt: expect.stringContaining('<strong>flibbertine</strong> program'),
+          image: expect.stringMatching(/^https:\/\/video\.richmondsunlight\.com\/house\/floor\/20250210-9901\/0000(0598|1201)\.jpg$/),
+          pictureUrl: expect.stringMatching(/^\/video\/bsv2\/\?t=(600|1203)$/),
         },
       ]);
 
@@ -412,20 +427,48 @@ test.describe('Search', () => {
 
       const [result] = await videos(page);
       expect(result.url).toBe('/video/bsv3/?t=300');
+      expect(result.image).toBe('https://video.richmondsunlight.com/senate/committee/courts/20260120-9902/00000298.jpg');
       expect(result.excerpt).toBe('We now take up the <strong>gromwell tariff act</strong> of 2026.');
     });
 
-    test('a video without a transcript is found by what its chyrons name', async ({ page }) => {
-      // Video 9903's chyrons name HB9950 ("Wombat crossings; signage."), which is also found.
+    test('a moment in a transcript is linked to when the word is said', async ({ page }) => {
+      // Said at 10:20, in the passage that starts at 10:00; linked to three seconds before.
+      await search(page, { q: 'quillfeather' });
+
+      const [result] = await videos(page);
+      expect(result.url).toBe('/video/bsv2/?t=617');
+      expect(result.note).toBe('February 10, 2025, at 10:17, Del. Charniele Herring (D-Alexandria)');
+      expect(result.image).toBe('https://video.richmondsunlight.com/house/floor/20250210-9901/00000598.jpg');
+    });
+
+    test('a video without a transcript is found by what its chyrons name, and linked to it', async ({ page }) => {
+      // Video 9903's chyrons name HB9950 ("Wombat crossings; signage.") at 1:00, which is also
+      // found. The video links to three seconds before that chyron, with the bill as its excerpt.
       await search(page, { q: 'wombat' });
 
       expect(await videos(page)).toEqual([{
-        url: '/video/bsv4/',
+        url: '/video/bsv4/?t=57',
         title: 'House Agriculture Subcommittee',
-        note: 'March 1, 2025',
-        excerpt: null,
+        note: 'March 1, 2025, at 0:57',
+        excerpt: 'HB9950: <strong>Wombat</strong> crossings; signage.',
+        image: 'https://video.richmondsunlight.com/house/committee/agriculture/20250301-9903/00000060.jpg',
+        pictureUrl: '/video/bsv4/?t=57',
       }]);
       expect(await numbers(page)).toEqual(['HB9950']);
+    });
+
+    test('a video found by a legislator its chyrons name is linked to their chyron', async ({ page }) => {
+      // Video 9903 names Charniele Herring at 2:00.
+      await search(page, { q: 'herring', type: 'video', from: '2025-03-01', to: '2025-03-01' });
+
+      expect(await videos(page)).toEqual([{
+        url: '/video/bsv4/?t=117',
+        title: 'House Agriculture Subcommittee',
+        note: 'March 1, 2025, at 1:57',
+        excerpt: 'Del. Charniele <strong>Herring</strong> (D-Alexandria)',
+        image: 'https://video.richmondsunlight.com/house/committee/agriculture/20250301-9903/00000120.jpg',
+        pictureUrl: '/video/bsv4/?t=117',
+      }]);
     });
 
     test('all of the videos can be narrowed by chamber, dates, committee, and speaker', async ({ page }) => {

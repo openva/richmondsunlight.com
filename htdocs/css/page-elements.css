@@ -1423,8 +1423,10 @@ ul.video-same-day small,
 	visibility: hidden;
 }
 
-/* Places: a county's or city's legislators */
-ul.place-legislators {
+/* Legislators as cards, with their photos: a county's or city's (Places), and those that a search
+   finds. */
+ul.place-legislators,
+div#content ul.legislator-cards {
 	display: flex;
 	flex-wrap: wrap;
 	gap: .75em;
@@ -1432,7 +1434,8 @@ ul.place-legislators {
 	padding: 0;
 	list-style: none;
 }
-ul.place-legislators li {
+ul.place-legislators li,
+ul.legislator-cards li {
 	width: 15em;
 	padding: .5em;
 	border: 1px solid #c6a952;
@@ -1440,21 +1443,26 @@ ul.place-legislators li {
 	background-color: #f4eee5;
 	overflow: hidden;
 }
-ul.place-legislators li.house {
+ul.place-legislators li.house,
+ul.legislator-cards li.house {
 	border-left-color: #1f5fbf;
 }
-ul.place-legislators li.senate {
+ul.place-legislators li.senate,
+ul.legislator-cards li.senate {
 	border-left-color: #c0392b;
 }
-ul.place-legislators img {
+ul.place-legislators img,
+ul.legislator-cards img {
 	float: left;
 	margin-right: .5em;
 }
-.place-legislator-name {
+.place-legislator-name,
+.legislator-card-name {
 	display: block;
 	font-weight: bold;
 }
-.place-legislator-district {
+.place-legislator-district,
+.legislator-card-detail {
 	display: block;
 	font-size: .9em;
 }
@@ -2143,3 +2151,83 @@ div#content ul.day-coming-up {
 	.tabs-panel a {
 		color: #333;
 	}
+
+/* Search: each kind of result is a section of the page. */
+#body-search .search-section {
+	clear: both;
+	margin: 1.5em 0;
+}
+#body-search .search-section .more {
+	margin-top: .5em;
+}
+#body-search #search-video {
+	margin-top: 2em;
+	padding-top: 1em;
+	border-top: 1px solid #c6a952;
+}
+
+/* Search: videos, each with a picture of the moment it links to. */
+div#content ul.video-results {
+	margin: 0 0 1em;
+	padding: 0;
+	list-style: none;
+}
+ul.video-results li {
+	display: flex;
+	gap: 1em;
+	align-items: flex-start;
+	margin: 0 0 1.25em;
+	list-style: none;
+}
+.video-result-picture {
+	flex: none;
+	position: relative;
+	width: 160px;
+	height: 90px;
+	overflow: hidden;
+	background-color: #2b2b2b;
+}
+.video-result-picture img {
+	display: block;
+	width: 160px;
+	height: 90px;
+	object-fit: cover;
+}
+/* A play button, over the picture (or, for a video with none, the dark box in its place). */
+.video-result-picture::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 0;
+	height: 0;
+	margin: -11px 0 0 -7px;
+	border-style: solid;
+	border-width: 11px 0 11px 18px;
+	border-color: transparent transparent transparent rgba(255, 255, 255, .85);
+	filter: drop-shadow(0 0 3px rgba(0, 0, 0, .6));
+}
+.video-result-text {
+	flex: 1;
+	min-width: 0;
+}
+.video-result-title {
+	display: block;
+	font-weight: bold;
+	font-size: 1.1em;
+}
+.video-results .note {
+	display: block;
+	color: #555;
+	font-size: .9em;
+}
+.video-results .excerpt {
+	margin: .25em 0 0;
+}
+@media (max-width: 600px) {
+	.video-result-picture,
+	.video-result-picture img {
+		width: 112px;
+		height: 63px;
+	}
+}
