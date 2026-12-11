@@ -103,7 +103,8 @@ then
     # every deployment after that failed.
     #
     # Both rebuild two indexes: bills, nightly, and bills_delta, the last two days' changes, every
-    # five minutes (see deploy/manticore.conf), with deploy/search-reindex.sh.
+    # five minutes (see deploy/manticore.conf), with deploy/search-reindex.sh. Manticore also
+    # rebuilds people and committees nightly.
     sudo install -m 755 "$SITE_PATH"/deploy/search-reindex.sh /usr/local/sbin/rs-search-reindex
 
     # The five-minute rebuilds run only in legislative season or in session. The script works out
@@ -136,10 +137,11 @@ then
         sudo systemctl enable --now manticore-reindex.timer manticore-delta.timer
         sudo systemctl enable manticore
 
-        # If an index is missing (on a new server, there are none), build both now (in about a
+        # If an index is missing (on a new server, there are none), build them all now (in about a
         # minute and a half), and wait for it: searchd serves a new index only once it restarts.
         # (Not with the delta service, which does nothing out of legislative season.)
-        if [[ ! -f /var/lib/manticore/bills.sph || ! -f /var/lib/manticore/bills_delta.sph ]]; then
+        if [[ ! -f /var/lib/manticore/bills.sph || ! -f /var/lib/manticore/bills_delta.sph \
+            || ! -f /var/lib/manticore/people.sph || ! -f /var/lib/manticore/committees.sph ]]; then
             sudo systemctl start manticore-reindex.service
         fi
         sudo systemctl restart manticore

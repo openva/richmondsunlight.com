@@ -79,12 +79,13 @@ sed -i -e "s|{PDO_USERNAME}|ricsun|g" /etc/manticoresearch/manticore.conf
 sed -i -e "s|{PDO_PASSWORD}|password|g" /etc/manticoresearch/manticore.conf
 sed -i -e "s|{MYSQL_DATABASE}|richmondsunlight|g" /etc/manticoresearch/manticore.conf
 
-# Build the indexes (bills, and bills_delta, its changes since) with the script the server's timers
-# use, before starting searchd if either is missing, since searchd serves a new index only once it
-# starts; otherwise rotate them while it's running.
+# Build the indexes (bills, bills_delta, its changes since, people, and committees) with the script
+# the server's timers use, before starting searchd if any is missing, since searchd serves a new
+# index only once it starts; otherwise rotate them while it's running.
 mkdir -p /var/lib/manticore /var/log/manticore /run/manticore
 install -m 755 deploy/search-reindex.sh /usr/local/sbin/rs-search-reindex
-if [[ -f /var/lib/manticore/bills.sph && -f /var/lib/manticore/bills_delta.sph ]]; then
+if [[ -f /var/lib/manticore/bills.sph && -f /var/lib/manticore/bills_delta.sph \
+    && -f /var/lib/manticore/people.sph && -f /var/lib/manticore/committees.sph ]]; then
     pgrep -x searchd > /dev/null || searchd
     rs-search-reindex manticore nightly
 else

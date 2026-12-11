@@ -221,6 +221,118 @@ test.describe('Search', () => {
     await expectNoPhpError(page);
   });
 
+  // Legislators and committees are listed above the bills (see docs/search.md), from their own
+  // indexes. These tests use real legislators and committees, from deploy/mysql/basic-contents.sql,
+  // which CI and local databases share (unlike bills), so they check only those lists, not bills,
+  // whose real matches differ between the two. They choose people and committees whose status
+  // won't change: a former legislator stays former, and an ended committee stays ended. Only
+  // Charniele Herring, the one current legislator, could, by leaving office.
+  test.describe('legislators and committees', () => {
+    // The links in a section ("legislators" or "committees"), in order.
+    async function listed(page, section) {
+      return page.locator(`#search-${section} li`).evaluateAll((items) => items.map((li) => ({
+        name: li.querySelector('a').textContent,
+        url: li.querySelector('a').getAttribute('href'),
+        note: li.querySelector('.note') ? li.querySelector('.note').textContent : null,
+      })));
+    }
+
+    test('matching legislators are listed above the bills, current ones first', async ({ page }) => {
+      // The two Herrings match equally, so without current legislators first, Mark Herring (the
+      // lower ID) would be.
+      await search(page, { q: 'herring' });
+
+      const legislators = await listed(page, 'legislators');
+      expect(legislators.map((l) => l.url)).toEqual(['/legislator/clherring/', '/legislator/mrherring/']);
+      expect(legislators[0].note).toBeNull();
+      expect(legislators[1].note).toBe('Served until 2014');
+
+      // The legislators come before the bills.
+      await expect(page.locator('#search-legislators + h2')).toHaveText('Bills');
+      await expect(page.locator('#search-legislators ~ .results')).toHaveCount(1);
+      await expectNoPhpError(page);
+    });
+
+    test('a link lists all of the matching legislators', async ({ page }) => {
+      // Four former legislators named Bell, of whom three are listed above the bills.
+      await search(page, { q: 'bell' });
+      expect(await listed(page, 'legislators')).toHaveLength(3);
+      const more = page.locator('#search-legislators .more a');
+      await expect(more).toHaveText('All 4 legislators');
+
+      await more.click();
+      await expect(page).toHaveURL(/[?&]type=legislators/);
+      expect((await listed(page, 'legislators')).map((l) => l.url).sort()).toEqual([
+        '/legislator/jbbell/',
+        '/legislator/jjbell/',
+        '/legislator/rbbell/',
+        '/legislator/rpbell/',
+      ]);
+      await expect(page.locator('#search-legislators .found')).toHaveText('4 found.');
+      // Only legislators: no bills, and no committees.
+      await expect(page.locator('.results')).toHaveCount(0);
+      await expect(page.locator('#search-committees')).toHaveCount(0);
+      await expectNoPhpError(page);
+    });
+
+    test('the start of a name finds the legislator', async ({ page }) => {
+      await search(page, { q: 'Surov' });
+
+      expect((await listed(page, 'legislators')).map((l) => l.url)).toEqual(['/legislator/sasurovell/']);
+    });
+
+    test('"senator" and "delegate" find legislators of that chamber', async ({ page }) => {
+      // Mark Herring was a senator; Charniele Herring is a delegate.
+      await search(page, { q: 'senator herring' });
+      expect((await listed(page, 'legislators')).map((l) => l.url)).toEqual(['/legislator/mrherring/']);
+
+      await search(page, { q: 'delegate herring' });
+      expect((await listed(page, 'legislators')).map((l) => l.url)).toEqual(['/legislator/clherring/']);
+    });
+
+    test('committees come before their subcommittees, which link to their pages', async ({ page }) => {
+      await search(page, { q: 'Courts of Justice' });
+
+      const committees = await listed(page, 'committees');
+      expect(committees).toHaveLength(3);
+      expect(committees.slice(0, 2).map((c) => c.name).sort()).toEqual([
+        'House Courts of Justice Committee',
+        'Senate Courts of Justice Committee',
+      ]);
+      expect(committees.slice(0, 2).map((c) => c.url).sort()).toEqual([
+        '/committee/house/courts/',
+        '/committee/senate/courts/',
+      ]);
+
+      // Then a subcommittee, which has no page of its own, and so links to its committee's.
+      const [, , subcommittee] = committees;
+      expect(subcommittee.name).toMatch(/ Subcommittee$/);
+      expect(subcommittee.note).toMatch(/^Of the (House|Senate) Courts of Justice Committee$/);
+      expect(subcommittee.url).toBe(subcommittee.note.includes('House')
+        ? '/committee/house/courts/'
+        : '/committee/senate/courts/');
+
+      await expect(page.locator('#search-committees .more a')).toHaveText(/^All \d+ committees$/);
+      await expectNoPhpError(page);
+    });
+
+    test('a committee that has ended is not found', async ({ page }) => {
+      // Only the Senate's Commending, Memorial and Memorializing Resolution Review Subcommittee,
+      // which ended in 2026, has this word.
+      await search(page, { q: 'memorializing' });
+
+      await expect(page.locator('#search-committees')).toHaveCount(0);
+      await expectNoPhpError(page);
+    });
+
+    test('a search that finds only bills lists no legislators or committees', async ({ page }) => {
+      await search(page, { q: 'zorblat' });
+
+      await expect(page.locator('.search-section')).toHaveCount(0);
+      await expect(page.locator('h2', { hasText: /^Bills$/ })).toHaveCount(0);
+    });
+  });
+
   test.describe('odd input', () => {
     // Sphinx and Manticore reject these as syntax errors, and search.php shows the error. That's
     // recorded here as current behavior, not as what should happen.

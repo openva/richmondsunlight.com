@@ -1,12 +1,12 @@
 #!/bin/bash
 #
 # Rebuilds the search indexes: bills, every bill, nightly, and bills_delta, the bills changed since
-# bills was built, every five minutes (see deploy/manticore.conf). Run by the systemd units in
-# deploy/systemd/, as the user searchd runs as; postdeploy.sh installs it as
-# /usr/local/sbin/rs-search-reindex.
+# bills was built, every five minutes (see deploy/manticore.conf). With Manticore, people and
+# committees are rebuilt nightly too. Run by the systemd units in deploy/systemd/, as the user
+# searchd runs as; postdeploy.sh installs it as /usr/local/sbin/rs-search-reindex.
 #
-#   rs-search-reindex manticore|sphinx nightly   both
-#   rs-search-reindex manticore|sphinx delta     bills_delta, or both if bills is missing or overdue
+#   rs-search-reindex manticore|sphinx nightly   all of them
+#   rs-search-reindex manticore|sphinx delta     bills_delta, or all if bills is missing or overdue
 #
 # The delta is rebuilt only while the legislature is busy: in legislative season (November through
 # April) or in session (as settings.inc.php's LEGISLATIVE_SEASON and IN_SESSION say). Otherwise, the
@@ -116,3 +116,13 @@ if served bills && ! served bills_delta; then
 else
     index bills bills_delta
 fi
+status=$?
+
+# The indexes of legislators and committees (Manticore's alone), each on its own, so that a new one
+# is built in place (and served once searchd restarts) while the other is swapped in.
+if [[ "$ENGINE" == manticore ]]; then
+    for name in people committees; do
+        index "$name" || status=1
+    done
+fi
+exit $status
