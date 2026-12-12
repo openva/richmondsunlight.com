@@ -2166,6 +2166,63 @@ div#content ul.day-coming-up {
 	border-top: 1px solid #c6a952;
 }
 
+/* Search: the filters that narrow all of the videos. Each label's text sits above its field, and
+   they wrap as units, so that a line never breaks between a label and its field. */
+#body-search form.video-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: .75em 1em;
+	margin: .5em 0 1em;
+	padding: .75em 1em;
+	background: #f4eee5;
+}
+	#body-search .video-filters label {
+		display: flex;
+		flex-direction: column;
+		gap: .2em;
+		font-size: .85em;
+		font-weight: bold;
+		color: #6b5a3e;
+	}
+	/* The committees' and speakers' names are long, so their lists share what room is left. */
+	#body-search .video-filters label:has(select[name="committee"]) {
+		flex: 2 1 16em;
+	}
+	#body-search .video-filters label:has(select[name="speaker"]) {
+		flex: 1 1 12em;
+	}
+		#body-search .video-filters select,
+		#body-search .video-filters input[type="date"] {
+			font: inherit;
+			font-size: 1.1em;
+			font-weight: normal;
+			color: #000;
+			max-width: 100%;
+			box-sizing: border-box;
+			/* The same height, so that the labels above them line up. */
+			height: 2em;
+			padding: 0 .25em;
+		}
+		#body-search .video-filters select[name="committee"],
+		#body-search .video-filters select[name="speaker"] {
+			width: 100%;
+		}
+	#body-search .video-filters input[type="submit"] {
+		font: inherit;
+		font-weight: bold;
+		padding: .3em 1.25em;
+		color: #000;
+		background-color: #dccbaf;
+		border: 1px solid #b9a27a;
+		border-radius: 3px;
+		cursor: pointer;
+	}
+		#body-search .video-filters input[type="submit"]:hover,
+		#body-search .video-filters input[type="submit"]:focus {
+			background-color: #c6a952;
+		}
+
 /* Search: videos, each with a picture of the moment it links to. */
 div#content ul.video-results {
 	margin: 0 0 1em;

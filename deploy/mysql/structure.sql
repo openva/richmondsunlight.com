@@ -373,6 +373,30 @@ CREATE TABLE `blacklist` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `calendars`
+--
+
+DROP TABLE IF EXISTS `calendars`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `calendars` (
+  `id` mediumint(8) unsigned NOT NULL AUTO_INCREMENT,
+  `session_id` tinyint(3) unsigned NOT NULL,
+  `date` date NOT NULL,
+  `chamber` enum('house','senate') NOT NULL,
+  `calendar_number` tinyint(3) unsigned NOT NULL DEFAULT 1,
+  `bill_id` mediumint(8) unsigned NOT NULL,
+  `category` varchar(120) DEFAULT NULL,
+  `sequence` smallint(5) unsigned NOT NULL,
+  `date_created` datetime NOT NULL,
+  `date_modified` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `date` (`date`,`chamber`,`calendar_number`),
+  KEY `bill_id` (`bill_id`,`date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `chamber_status`
 --
 

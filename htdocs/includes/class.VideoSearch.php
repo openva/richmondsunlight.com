@@ -421,8 +421,8 @@ class VideoSearch
     }
 
     /**
-     * A form to narrow the results: by chamber, dates, committee (current ones), and speaker (current
-     * legislators).
+     * A form to narrow the results: by chamber, dates, committee (current ones), and speaker (anybody
+     * who has ever served, by chamber).
      */
     public static function form_html(string $q, array $filters): string
     {
@@ -441,15 +441,35 @@ class VideoSearch
                 . htmlspecialchars(ucfirst($row['chamber']) . ' ' . $row['name']) . '</option>';
         }
 
+        # Everybody who has ever served, so that older videos can be searched: the House's members
+        # and then the Senate's, each alphabetically by last name (people.name is "Last, First"),
+        # and each named as in their latest term in that chamber. Somebody who served in both is
+        # in both, but selected only in the first.
         $speakers = '<option value="">Anyone</option>';
-        $result = mysqli_query($GLOBALS['db'], 'SELECT people.shortname, terms.name_formatted
-            FROM people
-            JOIN terms ON terms.person_id = people.id
-            WHERE terms.date_started <= CURDATE() AND (terms.date_ended IS NULL OR terms.date_ended >= CURDATE())
-            ORDER BY people.name COLLATE utf16_unicode_ci');
+        $result = mysqli_query($GLOBALS['db'], 'SELECT shortname, name_formatted, chamber
+            FROM (
+                SELECT people.shortname, people.name, terms.name_formatted, terms.chamber,
+                    ROW_NUMBER() OVER (PARTITION BY people.id, terms.chamber ORDER BY terms.date_started DESC) AS latest
+                FROM people
+                JOIN terms ON terms.person_id = people.id
+            ) AS served
+            WHERE latest = 1
+            ORDER BY chamber = \'senate\', name COLLATE utf16_unicode_ci');
+        $chamber = null;
+        $was_selected = false;
         while ($result && $row = mysqli_fetch_assoc($result)) {
-            $speakers .= '<option value="' . htmlspecialchars($row['shortname']) . '"' . $selected($row['shortname'], $filters['speaker'] ?? null) . '>'
+            if ($row['chamber'] !== $chamber) {
+                $speakers .= ($chamber !== null ? '</optgroup>' : '')
+                    . '<optgroup label="' . ($row['chamber'] === 'senate' ? 'Senate' : 'House') . '">';
+                $chamber = $row['chamber'];
+            }
+            $is_selected = !$was_selected && $selected($row['shortname'], $filters['speaker'] ?? null) !== '';
+            $was_selected = $was_selected || $is_selected;
+            $speakers .= '<option value="' . htmlspecialchars($row['shortname']) . '"' . ($is_selected ? ' selected="selected"' : '') . '>'
                 . htmlspecialchars($row['name_formatted']) . '</option>';
+        }
+        if ($chamber !== null) {
+            $speakers .= '</optgroup>';
         }
 
         return '

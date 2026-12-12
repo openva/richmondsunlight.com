@@ -121,8 +121,9 @@ test.describe('Search', () => {
       expect(await results(page)).toEqual([expect.objectContaining({ number: 'HB9911', year: 2024 })]);
     });
 
-    test('the sidebar’s year, with its trailing space, searches that year', async ({ page }) => {
-      // The sidebar's radio buttons have values like "2026 ".
+    test('a year with a trailing space searches that year', async ({ page }) => {
+      // The sidebar's radio buttons once had values like "2026 ", and links made with them should
+      // still work.
       await search(page, { q: 'glimmerwick', year: '2026 ' });
 
       expect(await results(page)).toEqual([expect.objectContaining({ number: 'HB9912', year: 2026 })]);
@@ -509,6 +510,82 @@ test.describe('Search', () => {
       await search(page, { q: 'zorblat' });
 
       await expect(page.locator('#search-video')).toHaveCount(0);
+    });
+  });
+
+  // The sidebar's checkboxes (in[]) limit the search to some kinds of material, all of which are
+  // searched by default. Fiscal impact statements are part of bills' index, so choosing bills,
+  // statements, or both chooses which of the bills' fields are searched.
+  test.describe('limiting the kinds of material searched', () => {
+    test('every kind is checked by default', async ({ page }) => {
+      await search(page, { q: 'zorblat' });
+
+      for (const kind of ['bills', 'fiscal', 'legislators', 'committees', 'video']) {
+        await expect(page.locator(`#in-${kind}`)).toBeChecked();
+      }
+    });
+
+    test('bills alone leave out a match only in a fiscal impact summary', async ({ page }) => {
+      await search(page, 'q=brumblefee&in[]=bills');
+
+      expect(await numbers(page)).toEqual(['HB9951']);
+      await expect(page.locator('#in-bills')).toBeChecked();
+      await expect(page.locator('#in-fiscal')).not.toBeChecked();
+    });
+
+    test('fiscal impact statements alone find only a match in them, excerpted from them', async ({ page }) => {
+      await search(page, 'q=dinglewort&in[]=fiscal');
+
+      const found = await results(page);
+      expect(found.map((r) => r.number)).toEqual(['HB9950']);
+      expect(found[0].excerpt).toContain('from the <strong>dinglewort</strong> account');
+      expect(found[0].excerpt).toMatch(/^According to the fiscal impact statement/);
+      expect(found[0].excerpt).not.toMatch(/OpenAI/);
+    });
+
+    test('without bills, only the other kinds chosen are listed', async ({ page }) => {
+      await search(page, 'q=flibbertine&in[]=video&in[]=committees');
+
+      await expect(page.locator('#search-video')).toHaveCount(1);
+      await expect(page.locator('.results')).toHaveCount(0);
+      await expectNoPhpError(page);
+    });
+
+    test('one kind other than bills lists all of it', async ({ page }) => {
+      await search(page, 'q=herring&in[]=legislators');
+
+      await expect(page.locator('#search-legislators p.found')).toBeVisible();
+      await expect(page.locator('#search-video')).toHaveCount(0);
+      await expect(page.locator('.results')).toHaveCount(0);
+    });
+
+    test('a kind left out is not listed with the bills', async ({ page }) => {
+      await search(page, 'q=flibbertine&in[]=bills&in[]=fiscal');
+
+      await expect(page.locator('#search-video')).toHaveCount(0);
+    });
+
+    test('nothing found says so', async ({ page }) => {
+      await search(page, 'q=xyzzyplugh&in[]=video&in[]=committees');
+
+      await expect(page.locator('text=Nothing was found.')).toBeVisible();
+      await expect(page.locator('p.error')).toHaveCount(0);
+    });
+
+    test('paging keeps the choice', async ({ page }) => {
+      await search(page, 'q=plonkary&in[]=bills');
+
+      await expect(page.locator('ul.paging a').first()).toHaveAttribute('href', /in%5B%5D=bills/);
+    });
+
+    test('the sidebar searches again for the same words', async ({ page }) => {
+      await search(page, { q: 'brumblefee' });
+      await page.locator('#in-bills').uncheck();
+      await page.locator('.box input[type="submit"]').click();
+
+      await expect(page).toHaveURL(/q=brumblefee/);
+      expect(await numbers(page)).toEqual(['HB9950']);
+      await expect(page.locator('#in-bills')).not.toBeChecked();
     });
   });
 

@@ -9,6 +9,10 @@
 # a few of each, above the bills, and videos below them; each list links to all of its results
 # (?type=legislators, committees, or video).
 #
+# The sidebar's checkboxes (in[]) limit the search to some of these, and to bills or their fiscal
+# impact statements, which are in bills' index, not one of their own. With neither of those, only
+# the others are listed, or, if only one other is chosen, all of it, as if by ?type=.
+#
 ###
 
 # INCLUDES
@@ -225,6 +229,33 @@ function search_in_order(array $ids, array $found): array
 }
 
 /**
+ * The summaries of the fiscal impact statements of the bills with these IDs, as text, keyed by
+ * bill ID: as bills' index has them (see deploy/manticore.conf), every statement's, without its
+ * HTML or the disclaimer that names OpenAI.
+ */
+function search_fiscal_summaries(array $ids): array
+{
+    if (count($ids) == 0) {
+        return [];
+    }
+    $sql = 'SELECT bill_id, summary
+            FROM fiscal_impact_statements
+            WHERE bill_id IN (' . implode(',', array_map(intval(...), $ids)) . ')
+                AND summary IS NOT NULL
+            ORDER BY id';
+    $result = mysqli_query($GLOBALS['db'], $sql);
+    $summaries = [];
+    while ($result && $row = mysqli_fetch_assoc($result)) {
+        $text = preg_replace('/<p[^>]*>[^<]*OpenAI[^<]*<\/p>/is', ' ', $row['summary']);
+        $text = trim(preg_replace('/\s+/', ' ', strip_tags($text)));
+        if ($text !== '') {
+            $summaries[$row['bill_id']] = trim(($summaries[$row['bill_id']] ?? '') . ' ' . $text);
+        }
+    }
+    return $summaries;
+}
+
+/**
  * A list of legislators or committees, as search_legislators() and search_committees() return.
  */
 function search_list(array $items): string
@@ -272,6 +303,45 @@ if (isset($_REQUEST['type']) && isset($sections[$_REQUEST['type']])) {
     $type = $_REQUEST['type'];
 }
 
+# The kinds of material to search, as the sidebar's checkboxes choose them (in[]), or, if none is
+# chosen, all of them. Fiscal impact statements are part of bills' index, not an index of their own
+# (see deploy/manticore.conf), so choosing bills, statements, or both chooses which of the bills'
+# fields are searched.
+$kinds = [
+    'bills'       => 'Bills',
+    'fiscal'      => 'Fiscal impact statements',
+    'legislators' => 'Legislators',
+    'committees'  => 'Committees',
+    'video'       => 'Video',
+];
+$in = array_keys($kinds);
+if (isset($_REQUEST['in']) && is_array($_REQUEST['in'])) {
+    $chosen = array_values(array_intersect(array_keys($kinds), array_filter($_REQUEST['in'], is_string(...))));
+    if (count($chosen) > 0) {
+        $in = $chosen;
+    }
+}
+
+# The query string that keeps that choice in links, or none, if everything is chosen.
+$in_query = '';
+if (count($in) < count($kinds)) {
+    foreach ($in as $kind) {
+        $in_query .= '&amp;in%5B%5D=' . $kind;
+    }
+}
+
+# Whether bills are searched, and, if they are, the fields: all of them, or only those of the bills
+# themselves or of their fiscal impact statements. With neither, only one other kind is wanted, so
+# list all of it.
+$search_bills = in_array('bills', $in) || in_array('fiscal', $in);
+$fiscal_only = !in_array('bills', $in);
+if (!$search_bills && $type === '') {
+    $others = array_values(array_intersect(array_keys($sections), $in));
+    if (count($others) == 1) {
+        $type = $others[0];
+    }
+}
+
 # Video's filters, which apply only to all of the video results.
 $video_filters = $type === 'video' ? VideoSearch::filters($_REQUEST) : [];
 
@@ -292,21 +362,37 @@ if (!isset($year) || !is_numeric($p)) {
 
 
 # SIDEBAR
+# What to search (the kinds of material), and, for bills, which year, oldest first, or all of them.
 $page_sidebar = '
 
 	<div class="box">
 		<h3>Options</h3>
-		<form method="get" action="/search/">
-			<fieldset name="year">
-				<legend name="year">Year</legend>';
-for ($i = 2006; $i <= SESSION_YEAR; $i++) {
-    $page_sidebar .= '<input type="radio" name="year" id="year-' . $i . ' " value="' . $i . ' "' . ($year == $i ? ' checked="checked"' : '') . ' /><label for="year-' . $i . ' ">' . $i . ' </label><br />';
+		<form method="get" action="/search/" class="search-options">'
+    . (isset($q) && is_string($q) ? '
+			<input type="hidden" name="q" value="' . htmlspecialchars(trim($q)) . '" />' : '') . '
+			<fieldset class="search-kinds">
+				<legend>Search</legend>';
+foreach ($kinds as $kind => $title) {
+    $page_sidebar .= '
+				<label for="in-' . $kind . '"><input type="checkbox" name="in[]" id="in-' . $kind . '" value="'
+        . $kind . '"' . (in_array($kind, $in) ? ' checked="checked"' : '') . ' /> ' . $title . '</label>';
 }
-
 $page_sidebar .= '
-				<input type="radio" name="year" id="all" value=""' . ($year == '' ? ' checked="checked"' : '') . ' /><label for="all">All</label>
 			</fieldset>
-			<input type="submit" name="submit" value="Go" />
+			<fieldset class="search-years">
+				<legend>Year</legend>
+				<label for="year-all" class="all"><input type="radio" name="year" id="year-all" value=""'
+    . ($year == '' ? ' checked="checked"' : '') . ' /> All years</label>
+				<div class="search-years-list">';
+for ($i = 2006; $i <= SESSION_YEAR; $i++) {
+    $page_sidebar .= '
+					<label for="year-' . $i . '"><input type="radio" name="year" id="year-' . $i . '" value="' . $i . '"'
+        . ($year == $i ? ' checked="checked"' : '') . ' /> ' . $i . '</label>';
+}
+$page_sidebar .= '
+				</div>
+			</fieldset>
+			<input type="submit" value="Search" class="submit" />
 		</form>
 	</div>
 ';
@@ -333,31 +419,38 @@ if (!empty($q)) {
     $manticore = new SphinxClient();
     $manticore->SetServer('localhost', 9312);
 
-    # Each search: a function that sets it up, and the indexes it searches.
+    # Each search: a function that sets it up, the indexes it searches, and the query.
     $searches = [];
-    if ($type === '') {
-        # Search the nightly index of bills and the recent changes (see deploy/manticore.conf).
+    if ($type === '' && $search_bills) {
+        # Search the nightly index of bills and the recent changes (see deploy/manticore.conf), in
+        # all of their fields, or only those of the bills or of their fiscal impact statements.
+        $bills_query = $q;
+        if (!in_array('fiscal', $in)) {
+            $bills_query = '@!fiscal_summaries (' . $q . ')';
+        } elseif ($fiscal_only) {
+            $bills_query = '@fiscal_summaries (' . $q . ')';
+        }
         $searches['bills'] = [function () use ($manticore, $p, $per_page, $year) {
             search_bills_settings($manticore, (($p - 1) * $per_page), $per_page, $year);
-        }, 'bills bills_delta'];
+        }, 'bills bills_delta', $bills_query];
     }
     foreach ($sections as $name => $section) {
         if ($type === $name) {
             $searches[$name] = [function () use ($manticore, $section, $p, $per_page, $video_filters) {
                 search_section_settings($manticore, $section, (($p - 1) * $per_page), $per_page, $video_filters);
-            }, $section['index']];
-        } elseif ($type === '' && $p == 1) {
+            }, $section['index'], $q];
+        } elseif ($type === '' && $p == 1 && in_array($name, $in)) {
             $searches[$name] = [function () use ($manticore, $section) {
                 search_section_settings($manticore, $section, 0, $section['preview']);
-            }, $section['index']];
+            }, $section['index'], $q];
         }
     }
 
     # Run them together. Each result is keyed by the search's name.
     $results = [];
-    foreach ($searches as $name => [$settings, $indexes]) {
+    foreach ($searches as $name => [$settings, $indexes, $query]) {
         $settings();
-        $manticore->AddQuery($q, $indexes);
+        $manticore->AddQuery($query, $indexes);
     }
     $batch = $manticore->RunQueries();
     $failed = ['status' => SEARCHD_ERROR, 'error' => $manticore->GetLastError()];
@@ -375,12 +468,12 @@ if (!empty($q)) {
         }
     }
     if ($missing) {
-        foreach ($searches as $name => [$settings, $indexes]) {
+        foreach ($searches as $name => [$settings, $indexes, $query]) {
             $settings();
-            $found = $manticore->Query($q, $indexes);
+            $found = $manticore->Query($query, $indexes);
             if ($found === false && str_contains($manticore->GetLastError(), '_delta')) {
                 $settings();
-                $found = $manticore->Query($q, trim(preg_replace('/\s*\w+_delta\b/', '', $indexes)));
+                $found = $manticore->Query($query, trim(preg_replace('/\s*\w+_delta\b/', '', $indexes)));
             }
             $results[$name] = is_array($found)
                 ? $found
@@ -389,8 +482,21 @@ if (!empty($q)) {
     }
 
     # The results of the search that this page is about (bills, or the one kind wanted), which, if
-    # it fails, fails the page. If any other search fails, its results are simply left out.
-    $result = $results[$type === '' ? 'bills' : $type];
+    # it fails, fails the page. If any other search fails, its results are simply left out. With no
+    # bills, and more than one other kind, the page is about all of them, and fails only if they all
+    # do.
+    if ($type !== '' || $search_bills) {
+        $result = $results[$type === '' ? 'bills' : $type];
+    } else {
+        $result = ['status' => SEARCHD_ERROR, 'error' => ''];
+        foreach ($results as $found) {
+            if ($found['status'] != SEARCHD_ERROR) {
+                $result = $found;
+                break;
+            }
+            $result['error'] = $found['error'];
+        }
+    }
     $error = $result['error'];
     if ($result['status'] == SEARCHD_ERROR) {
         $result = false;
@@ -506,66 +612,84 @@ if (!empty($q)) {
             }
         }
         $page_body .= $above;
-        if ($above !== '' || $below !== '') {
-            $page_body .= '<h2>Bills</h2>';
-        }
 
-        $page_body .= '<p>' . number_format($result['total_found']) . ' results found.</p>
-		<div class="results">';
-
-        # Iterate through the results and build up a list of IDs. (With none, Manticore gives
-        # no matches.)
-        $ids = array_keys($result['matches'] ?? []);
-
-        # Feed the resulting list of IDs to the function that will retrieve them.
-        $bills = new Bill2();
-        $bill_list = new stdClass();
-        $i = 0;
-        $documents = [];
-
-        # (Only a bill with a summary gets an excerpt: an empty document once crashed searchd, and with
-        # it, until it restarted, everybody's searches.)
-        foreach ($ids as $bills->id) {
-            $tmp = $bills->info();
-            $bill_list->$i = $tmp;
-            $summary = trim(strip_tags((string) ($tmp['summary'] ?? '')));
-            if ($summary !== '') {
-                $documents[$i] = $summary;
-            }
-            $i++;
-        }
-
-        # Excerpts of the bills' summaries.
-        $excerpts = [];
-        if (count($documents) > 0) {
-            $built = $manticore->BuildExcerpts(array_values($documents), 'bills', $excerpt_query, $options);
-            if (is_array($built)) {
-                $excerpts = array_combine(array_keys($documents), $built);
+        # With no bills searched, there's nothing more, except any videos.
+        if (!$search_bills) {
+            $page_body .= $below;
+            if ($above === '' && $below === '') {
+                $page_body .= '<p>Nothing was found.</p>';
             }
         }
 
-        $i = 0;
-        foreach ($bill_list as $search_result) {
-            $page_body .= '<h2><a href="' . $search_result['url'] . '">' . htmlspecialchars((string) $search_result['catch_line'], ENT_QUOTES)
-                . ' (' . mb_strtoupper($search_result['number']) . ')</a></h2>
-				<p class="excerpt">' . ($excerpts[$i] ?? '') . '</p>
-				<p class="url"><a href="'
-                    . $search_result['url'] . '">' . htmlspecialchars($search_result['url']) . '</a></p>';
-            $i++;
+        # Or the bills.
+        else {
+            if ($above !== '' || $below !== '') {
+                $page_body .= '<h2>Bills</h2>';
+            }
+
+            $page_body .= '<p>' . number_format($result['total_found']) . ' results found.</p>
+    		<div class="results">';
+
+            # Iterate through the results and build up a list of IDs. (With none, Manticore gives
+            # no matches.)
+            $ids = array_keys($result['matches'] ?? []);
+
+            # Feed the resulting list of IDs to the function that will retrieve them.
+            $bills = new Bill2();
+            $bill_list = new stdClass();
+            $i = 0;
+            $documents = [];
+
+            # When only fiscal impact statements are searched, each bill's excerpt is from them, rather
+            # than from its own summary.
+            $fiscal_summaries = $fiscal_only ? search_fiscal_summaries($ids) : [];
+
+            # (Only a bill with a summary gets an excerpt: an empty document once crashed searchd, and with
+            # it, until it restarted, everybody's searches.)
+            foreach ($ids as $bills->id) {
+                $tmp = $bills->info();
+                $bill_list->$i = $tmp;
+                $summary = $fiscal_only
+                    ? ($fiscal_summaries[$bills->id] ?? '')
+                    : trim(strip_tags((string) ($tmp['summary'] ?? '')));
+                if ($summary !== '') {
+                    $documents[$i] = $summary;
+                }
+                $i++;
+            }
+
+            # Excerpts of the bills' summaries.
+            $excerpts = [];
+            if (count($documents) > 0) {
+                $built = $manticore->BuildExcerpts(array_values($documents), 'bills', $excerpt_query, $options);
+                if (is_array($built)) {
+                    $excerpts = array_combine(array_keys($documents), $built);
+                }
+            }
+
+            $i = 0;
+            foreach ($bill_list as $search_result) {
+                $page_body .= '<h2><a href="' . $search_result['url'] . '">' . htmlspecialchars((string) $search_result['catch_line'], ENT_QUOTES)
+                    . ' (' . mb_strtoupper($search_result['number']) . ')</a></h2>
+    				<p class="excerpt">' . ($excerpts[$i] ?? '') . '</p>
+    				<p class="url"><a href="'
+                        . $search_result['url'] . '">' . htmlspecialchars($search_result['url']) . '</a></p>';
+                $i++;
+            }
+
+            # List the page numbers.
+            $url = '/search/?q=' . urlencode($q);
+            if (isset($year)) {
+                $url .= '&amp;year=' . urlencode($year);
+            }
+            $page_body .= search_paging($result['total_found'], $per_page, $p, $url . $in_query);
+
+            # Close the results DIV.
+            $page_body .= '</div>';
+
+            # Then any videos.
+            $page_body .= $below;
         }
-
-        # List the page numbers.
-        $url = '/search/?q=' . urlencode($q);
-        if (isset($year)) {
-            $url .= '&amp;year=' . urlencode($year);
-        }
-        $page_body .= search_paging($result['total_found'], $per_page, $p, $url);
-
-        # Close the results DIV.
-        $page_body .= '</div>';
-
-        # Then any videos.
-        $page_body .= $below;
     }
 }
 

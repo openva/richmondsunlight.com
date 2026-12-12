@@ -476,6 +476,59 @@ a.balloon div {
 		font-weight: normal;
 		background-color: yellow;
 	}
+/* The sidebar's options: what to search, and which year. */
+#sidebar form.search-options {
+	padding: 0 .909em .5em;
+}
+	#sidebar .search-options fieldset {
+		margin: 0 0 1em;
+		padding: 0 0 .75em;
+		border: 0;
+		border-bottom: 1px solid #dccbaf;
+	}
+	#sidebar .search-options legend {
+		padding: 0;
+		margin-bottom: .25em;
+		font-family: Verdana, 'Lucida Sans', Arial, Helvetica, sans-serif;
+		font-size: .85em;
+		font-weight: bold;
+		letter-spacing: .05em;
+		text-transform: uppercase;
+		color: #6b5a3e;
+	}
+	#sidebar .search-options label {
+		display: flex;
+		align-items: center;
+		gap: .4em;
+		padding: .1em 0;
+		cursor: pointer;
+	}
+		#sidebar .search-options input[type="checkbox"],
+		#sidebar .search-options input[type="radio"] {
+			margin: 0;
+			accent-color: #8a6d2f;
+		}
+	/* The years, in a grid, rather than one long column. */
+	#sidebar .search-years-list {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(4.5em, 1fr));
+		column-gap: .5em;
+		margin-top: .25em;
+	}
+	#sidebar .search-options input.submit {
+		font: inherit;
+		font-weight: bold;
+		padding: .3em 1.25em;
+		color: #000;
+		background-color: #dccbaf;
+		border: 1px solid #b9a27a;
+		border-radius: 3px;
+		cursor: pointer;
+	}
+		#sidebar .search-options input.submit:hover,
+		#sidebar .search-options input.submit:focus {
+			background-color: #c6a952;
+		}
 #body-search .results .url {
 	color: #999;
 	font-size: .85em;
