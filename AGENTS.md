@@ -118,7 +118,7 @@ Classes live in `htdocs/includes/class.*.php` and are autoloaded via SPL:
 - **Comments** - Aggregates comments from direct posts and Photosynthesis notes
 - **Portfolio** - Portfolios (Photosynthesis): finding, saving, and filling them, and their API record
 - **PortfolioView** - The HTML of the owner's portfolio pages (forms and bill lists)
-- **PortfolioDigest** - The morning email about portfolios' bills (sent by rs-machine)
+- **PortfolioDigest** - The evening email about portfolios' bills (sent by rs-machine)
 - **Video** - Legislative video interaction and metadata
 - **Vote** - Vote tallies and detailed voting records
 - **Import** - Imports/normalizes data from external sources (LIS API)
@@ -289,7 +289,7 @@ tables (`dashboard_*`), directory (`htdocs/photosynthesis/`), rs-machine task, a
 - Pages are at `/portfolios/...` (old `/photosynthesis/...` addresses redirect); forms post to
   `/photosynthesis/process-actions.php`. Portfolios are identified by 5-character hashes.
 - Notes on bills in public portfolios are shown among the bill's comments.
-- Email: rs-machine's `portfolio_email` task sends `PortfolioDigest` each morning, through SES.
+- Email: rs-machine's `portfolio_email` task sends `PortfolioDigest` each evening, through SES.
   `PORTFOLIO_EMAIL` is `off`, `dry-run`, `allowlist`, or `on`; Docker sends to Mailpit.
 
 ### Video System

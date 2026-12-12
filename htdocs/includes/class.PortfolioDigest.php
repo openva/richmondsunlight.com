@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Portfolio email: each morning, each user whose portfolios are set to send email gets one message
+ * Portfolio email: each evening, each user whose portfolios are set to send email gets one message
  * listing what happened to their bills since their last one. rs-machine's portfolio_email task
  * calls run(). See docs/portfolios.md (phase 5).
  *
