@@ -318,6 +318,9 @@ if (empty($legislator['date_ended'])) {
 if (count($website_posts) > 0) {
     $page_body .= '<li><a href="#news">News</a></li>';
 }
+if (!empty($legislator['bluesky'])) {
+    $page_body .= '<li><a href="#social">Social</a></li>';
+}
 if (count($video_clips) > 0) {
     $page_body .= '<li><a href="#video">Video</a></li>';
 }
@@ -735,6 +738,21 @@ if (count($website_posts) > 0) {
     // End the DIV for news mentions.
     $page_body .= '</tbody>
 			</table>
+	</div>';
+}
+
+// The legislator's latest posts on Bluesky, which each visitor's browser gets from Bluesky (see
+// /js/bluesky-feed.js) when the tab is opened.
+if (!empty($legislator['bluesky'])) {
+    $html_head .= '
+		<script src="/js/bluesky-feed.js?v=' . Page::asset_version() . '" defer></script>';
+    $bluesky = htmlspecialchars($legislator['bluesky']);
+    $page_body .= '
+	<div id="social" class="bluesky-feed" data-handle="' . $bluesky . '">
+		<p>Recent posts by ' . htmlspecialchars($legislator['name']) . ', <a href="https://bsky.app/profile/'
+        . $bluesky . '">@' . $bluesky . '</a>, on Bluesky.</p>
+		<ol class="bluesky-posts"></ol>
+		<p class="bluesky-status" role="status"></p>
 	</div>';
 }
 

@@ -84,7 +84,7 @@ class Legislator
             return false;
         }
 
-        $legislators = array();
+        $legislators = [];
         while ($legislator = mysqli_fetch_assoc($result)) {
             $legislator['url'] = '/legislator/' . $legislator['shortname'];
             $legislators[] = $legislator;
@@ -174,6 +174,7 @@ class Legislator
                     DATE_FORMAT(terms.date_ended, "%Y") AS year_ended,
                     terms.party,
                     people.bio,
+                    people.bluesky,
                     terms.rss_url,
                         (DATE_FORMAT(now(), "%Y") - DATE_FORMAT(people.birthday, "%Y") -
                         (DATE_FORMAT(now(), "00-%m-%d") < DATE_FORMAT(people.birthday, "00-%m-%d")))
