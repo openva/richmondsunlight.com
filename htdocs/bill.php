@@ -9,7 +9,7 @@
  */
 
 // Store debug information.
-$debug_timing = array();
+$debug_timing = [];
 $debug_timing['start'] = microtime(true);
 
 // INCLUDES
@@ -26,8 +26,8 @@ $database->connect_mysqli();
 
 // Detect bots early so we can skip session overhead for them.
 $is_bot = false;
-$bots = array('Googlebot', 'msnbot', 'Gigabot', 'Slurp', 'Teoma', 'ia_archiver', 'Yandex',
-            'Heritrix', 'twiceler', 'bingbot', 'bot', 'updown.io');
+$bots = ['Googlebot', 'msnbot', 'Gigabot', 'Slurp', 'Teoma', 'ia_archiver', 'Yandex',
+            'Heritrix', 'twiceler', 'bingbot', 'bot', 'updown.io'];
 if (isset($_SERVER['HTTP_USER_AGENT'])) {
     foreach ($bots as $bot) {
         if (mb_stripos($_SERVER['HTTP_USER_AGENT'], $bot) !== false) {
@@ -94,7 +94,7 @@ if ($bill_text->get_terms() === true) {
     $html_head .= $bill_text->javascript;
     $term_pcres = $bill_text->term_pcres;
     if (is_array($term_pcres)) {
-        $bill['summary'] = preg_replace_callback($term_pcres, 'replace_terms', $bill['summary']);
+        $bill['summary'] = preg_replace_callback($term_pcres, replace_terms(...), $bill['summary']);
     }
 }
 
@@ -112,7 +112,7 @@ if ($impact_statements === false) {
 }
 
 // PAGE METADATA
-$page_title = $bill['year'] . ' » ' . $bill['catch_line'] . ' (' . mb_strtoupper($bill['number']) . ')';
+$page_title = $bill['year'] . ' » ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . ' (' . mb_strtoupper($bill['number']) . ')';
 $site_section = 'bills';
 
 /*
@@ -126,7 +126,7 @@ $preview_image_url = 'https://www.richmondsunlight.com/bill/' . $bill['year'] . 
  */
 $html_head .= '
     <meta property="og:title" content="' . mb_strtoupper($bill['number']) . ': '
-    . $bill['catch_line'] . '"/>
+    . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '"/>
     <meta property="og:url" content="' . $bill['url'] . '"/>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Richmond Sunlight" />
@@ -141,10 +141,10 @@ $html_head .= '
 $html_head .= '
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="twitter:title" content="' . mb_strtoupper($bill['number']) . ': '
-        . $bill['catch_line'] . '"/>
+        . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '"/>
     <meta property="twitter:image" content="' . $preview_image_url . '"/>
     <meta property="twitter:description" content="Introduced by ' . $bill['patron_name_formatted']
-        . '. ' . $bill['catch_line'] . '" />
+        . '. ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '" />
     <meta name="twitter:label1" value="Introduced By" />
     <meta name="twitter:data1" value="' . $bill['patron_name_formatted'] . '" />
     <meta name="twitter:label2" value="Status" />
@@ -165,7 +165,7 @@ $html_head .= '
 // Come up with a meta description.
 if (!empty($bill['summary'])) {
     $tmp = str_replace("\n", ' ', $bill['summary']);
-    $tmp = strip_tags($tmp);
+    $tmp = html_entity_decode(strip_tags($tmp), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $tmp = str_replace($bill['catch_line'], '', $tmp);
     $tmp = htmlspecialchars(trim($tmp));
     $html_head .= '
@@ -363,101 +363,101 @@ if ($poll->get_results() !== false) {
     // The chart is needed if there are votes, or if this person can vote now, and add one.
     if (($poll_total > 0) || $poll_open) {
         $html_head .= '<script src="/js/vendor/chart.js/dist/chart.umd.js"></script>';
-        $page_sidebar .= <<<'JS'
-        <script>
-        (function () {
-            var results = document.getElementById('poll-results');
-            var chart;
-
-            // Show the poll's results: a pie chart of the yes and no votes, and how many there were.
-            function showResults(total, yes) {
-                if (total < 1) {
-                    return;
-                }
-                var yesPercent = Math.round((yes / total) * 100);
-                var noPercent = 100 - yesPercent;
-                var canvas = document.createElement('canvas');
-                canvas.width = 215;
-                canvas.height = 115;
-                var count = document.createElement('p');
-                count.textContent = total + ' vote' + (total > 1 ? 's' : '');
-                results.replaceChildren(canvas, count);
-                if (chart) {
-                    chart.destroy();
-                }
-                chart = new Chart(canvas.getContext('2d'), {
-                    type: 'pie',
-                    data: {
-                        labels: ['Yes ' + yesPercent + '%', 'No ' + noPercent + '%'],
-                        datasets: [{
-                            data: [yesPercent, noPercent],
-                            backgroundColor: ['#4CAF50', '#F44336']
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: true
-                    }
-                });
-            }
-
-            showResults(Number(results.dataset.total), Number(results.dataset.yes));
-
-            // Send the vote as JSON, and then show the results in place of the form.
-            var form = document.getElementById('poll-form');
-            if (!form) {
-                return;
-            }
-            var error = document.getElementById('poll-error');
-            var button = form.querySelector('input[type="submit"]');
-            var failed = 'Your vote could not be counted. Please try again.';
-            form.addEventListener('submit', function (event) {
-                event.preventDefault();
-                var vote = form.querySelector('input[name="poll[vote]"]:checked');
-                if (!vote) {
-                    error.textContent = 'Choose yes or no.';
-                    return;
-                }
-                error.textContent = '';
-                button.disabled = true;
-                var headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
-                if (form.elements.csrf_token) {
-                    headers['X-CSRF-Token'] = form.elements.csrf_token.value;
-                }
-                fetch(form.action, {
-                    method: 'POST',
-                    headers: headers,
-                    body: JSON.stringify({
-                        bill_id: Number(form.elements['poll[bill_id]'].value),
-                        vote: vote.value
-                    })
-                })
-                    .then(function (response) {
-                        return response.json().catch(function () {
-                            return {};
-                        });
-                    })
-                    .then(function (data) {
-                        if (!data.results) {
-                            error.textContent = data.error || failed;
-                            button.disabled = false;
+        $page_sidebar .= <<<'JS_WRAP'
+                <script>
+                (function () {
+                    var results = document.getElementById('poll-results');
+                    var chart;
+        
+                    // Show the poll's results: a pie chart of the yes and no votes, and how many there were.
+                    function showResults(total, yes) {
+                        if (total < 1) {
                             return;
                         }
-                        // The results, which follow a vote that was counted, or one that
-                        // already had been.
-                        document.getElementById('poll-vote').remove();
-                        document.getElementById('poll-heading').textContent = 'Poll Results';
-                        showResults(data.results.total, data.results.yes);
-                        results.style.display = '';
-                    })
-                    .catch(function () {
-                        error.textContent = failed;
-                        button.disabled = false;
+                        var yesPercent = Math.round((yes / total) * 100);
+                        var noPercent = 100 - yesPercent;
+                        var canvas = document.createElement('canvas');
+                        canvas.width = 215;
+                        canvas.height = 115;
+                        var count = document.createElement('p');
+                        count.textContent = total + ' vote' + (total > 1 ? 's' : '');
+                        results.replaceChildren(canvas, count);
+                        if (chart) {
+                            chart.destroy();
+                        }
+                        chart = new Chart(canvas.getContext('2d'), {
+                            type: 'pie',
+                            data: {
+                                labels: ['Yes ' + yesPercent + '%', 'No ' + noPercent + '%'],
+                                datasets: [{
+                                    data: [yesPercent, noPercent],
+                                    backgroundColor: ['#4CAF50', '#F44336']
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: true
+                            }
+                        });
+                    }
+        
+                    showResults(Number(results.dataset.total), Number(results.dataset.yes));
+        
+                    // Send the vote as JSON, and then show the results in place of the form.
+                    var form = document.getElementById('poll-form');
+                    if (!form) {
+                        return;
+                    }
+                    var error = document.getElementById('poll-error');
+                    var button = form.querySelector('input[type="submit"]');
+                    var failed = 'Your vote could not be counted. Please try again.';
+                    form.addEventListener('submit', function (event) {
+                        event.preventDefault();
+                        var vote = form.querySelector('input[name="poll[vote]"]:checked');
+                        if (!vote) {
+                            error.textContent = 'Choose yes or no.';
+                            return;
+                        }
+                        error.textContent = '';
+                        button.disabled = true;
+                        var headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+                        if (form.elements.csrf_token) {
+                            headers['X-CSRF-Token'] = form.elements.csrf_token.value;
+                        }
+                        fetch(form.action, {
+                            method: 'POST',
+                            headers: headers,
+                            body: JSON.stringify({
+                                bill_id: Number(form.elements['poll[bill_id]'].value),
+                                vote: vote.value
+                            })
+                        })
+                            .then(function (response) {
+                                return response.json().catch(function () {
+                                    return {};
+                                });
+                            })
+                            .then(function (data) {
+                                if (!data.results) {
+                                    error.textContent = data.error || failed;
+                                    button.disabled = false;
+                                    return;
+                                }
+                                // The results, which follow a vote that was counted, or one that
+                                // already had been.
+                                document.getElementById('poll-vote').remove();
+                                document.getElementById('poll-heading').textContent = 'Poll Results';
+                                showResults(data.results.total, data.results.yes);
+                                results.style.display = '';
+                            })
+                            .catch(function () {
+                                error.textContent = failed;
+                                button.disabled = false;
+                            });
                     });
-            });
-        })();
-        </script>
-JS;
+                })();
+                </script>
+        JS_WRAP;
     }
 }
 $page_sidebar .= '</div>';
@@ -659,7 +659,7 @@ if (isset($bill['related']) && count($bill['related']) > 0) {
         $page_sidebar .= '
 			<li><a href="/bill/' . $related_bill['year'] . '/' . $related_bill['number']
             . '/" class="balloon">' . mb_strtoupper($related_bill['number']) . balloon($related_bill, 'bill')
-            . '</a>: ' . $related_bill['catch_line'];
+            . '</a>: ' . htmlspecialchars((string) $related_bill['catch_line'], ENT_QUOTES);
         // Why it's related (see RelatedBills), unless it's from the fallback on shared tags.
         if (!empty($related_bill['reason'])) {
             $page_sidebar .= ' <span class="related-reason">(' . htmlspecialchars($related_bill['reason']) . ')</span>';
@@ -707,7 +707,7 @@ if (isset($bill['copatron']) && (count($bill['copatron']) > 0)) {
     // rather than displaying them all on-screen.
     else {
         // Calculate the average partisanship rating.
-        $partisanship = array();
+        $partisanship = [];
         foreach ($bill['copatron'] as $copatron) {
             $partisanship[] = $copatron->partisanship;
         }
@@ -1050,7 +1050,7 @@ $sql = 'SELECT DATE_FORMAT(dockets.date, "%m/%d/%Y") AS date, committees.name AS
 $result = mysqli_query($GLOBALS['db'], $sql);
 if (mysqli_num_rows($result) > 0) {
     $docket = mysqli_fetch_array($result);
-    $docket = array_map('stripslashes_nullsafe', $docket);
+    $docket = array_map(stripslashes_nullsafe(...), $docket);
 
     $page_body .= '
 		<div class="docket">

@@ -47,7 +47,7 @@ $sql = 'SELECT bills.id, bills.number, bills.session_id, bills.chamber,
 $result = mysqli_query($GLOBALS['db'], $sql);
 if (mysqli_num_rows($result) > 0) {
     $bill = mysqli_fetch_array($result);
-    $bill = array_map('stripslashes_nullsafe', $bill);
+    $bill = array_map(stripslashes_nullsafe(...), $bill);
     $session_year = $bill['year'];
     $bill['word_count'] = str_word_count($bill['full_text']);
     $bill['patron_suffix'] = '(' . $bill['patron_party'] . '-' . $bill['patron_district'] . ')';
@@ -59,7 +59,7 @@ if (mysqli_num_rows($result) > 0) {
 }
 
 # PAGE METADATA
-$page_title = $bill['number'] . ': ' . $bill['catch_line'];
+$page_title = $bill['number'] . ': ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES);
 $site_section = 'bills';
 
 # PAGE SIDEBAR

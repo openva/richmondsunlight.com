@@ -61,7 +61,7 @@ if ($bills === false) {
     foreach ($bills as $bill) {
         $page_body .= '
 			<li><a href="/bill/' . $bill['year'] . '/' . $bill['number'] . '/">'
-            . mb_strtoupper($bill['number']) . '</a>: ' . $bill['catch_line'] . '</li>';
+            . mb_strtoupper($bill['number']) . '</a>: ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</li>';
     }
     $page_body .= '
 		</ul>';
@@ -94,7 +94,7 @@ if ($bills !== false) {
         foreach ($bills as $bill) {
             $page_body .= '
 			<li><a href="/bill/' . $bill['year'] . '/' . $bill['number'] . '/">'
-            . mb_strtoupper($bill['number']) . '</a>: ' . $bill['catch_line'] . '</li>';
+            . mb_strtoupper($bill['number']) . '</a>: ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</li>';
         }
     }
     $page_body .= '

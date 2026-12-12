@@ -119,7 +119,7 @@ class CommentSubscription
 
         $subscriptions = [];
         while ($subscriber = mysqli_fetch_assoc($result)) {
-            $subscriptions[] = array_map('stripslashes_nullsafe', $subscriber);
+            $subscriptions[] = array_map(stripslashes_nullsafe(...), $subscriber);
         }
 
         return $subscriptions;
@@ -191,7 +191,7 @@ class CommentSubscription
     private static function message(array $bill, array $comment, string $hash): array
     {
         $number = mb_strtoupper($bill['number']);
-        $catch_line = html_entity_decode(strip_tags((string) $bill['catch_line']), ENT_QUOTES);
+        $catch_line = (string) $bill['catch_line'];
         $name = trim(strip_tags((string) ($comment['name'] ?? '')));
         $text = trim(html_entity_decode(strip_tags((string) $comment['comment']), ENT_QUOTES));
         $discussion = $bill['url'] . '#comments';

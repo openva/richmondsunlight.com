@@ -62,7 +62,7 @@ if ($tag_count >= 10) {
     $page_body .= '<h2>Bill Topics</h2><div class="tags">';
     # Build up an array of tags, with the key being the tag and the value being the count.
     while ($tag = mysqli_fetch_array($result)) {
-        $tag = array_map('stripslashes_nullsafe', $tag);
+        $tag = array_map(stripslashes_nullsafe(...), $tag);
         $tags[$tag['tag']] = $tag['count'];
     }
 
@@ -121,7 +121,7 @@ if (mysqli_num_rows($result) > 0) {
         $page_body .= '<tr>
 						<td><a href="' . $bill['url'] . '" class="balloon">'
                             . mb_strtoupper($bill['number']) . '</a></td>
-						<td>' . $bill['catch_line'] . '</td>
+						<td>' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</td>
 						<td>' . $bill['status_translation'] . '</td>
 					</tr>';
     }
@@ -149,27 +149,25 @@ if (MAPBOX_TOKEN !== '' && mysqli_num_rows($result) > 0) {
         $place_json['latitude'] = $place['latitude'];
         $place_json['longitude'] = $place['longitude'];
         $place_json['place'] = $place['placename'];
-        $place_json['description'] = $place['placename'] . '<br>' . strtoupper($place['number']) . ': ' . $place['catch_line'];
+        $place_json['description'] = $place['placename'] . '<br>' . strtoupper($place['number']) . ': ' . htmlspecialchars((string) $place['catch_line'], ENT_QUOTES);
         $place_json['url'] = '/bill/' . SESSION_YEAR . '/' . $place['number'] . '/';
         $places[] = $place_json;
     }
 
     $geojson = [
         'type' => 'FeatureCollection',
-        'features' => array_map(function ($item) {
-            return [
-                'type' => 'Feature',
-                'geometry' => [
-                    'type' => 'Point',
-                    'coordinates' => [(float)$item['longitude'], (float)$item['latitude']]
-                ],
-                'properties' => [
-                    'description' => $item['description'],
-                    'url' => $item['url'],
-                    'place' => $item['place']
-                ]
-            ];
-        }, $places)
+        'features' => array_map(fn($item) => [
+            'type' => 'Feature',
+            'geometry' => [
+                'type' => 'Point',
+                'coordinates' => [(float)$item['longitude'], (float)$item['latitude']]
+            ],
+            'properties' => [
+                'description' => $item['description'],
+                'url' => $item['url'],
+                'place' => $item['place']
+            ]
+        ], $places)
     ];
     $geojson = json_encode($geojson);
 
@@ -394,7 +392,7 @@ $sql = 'SELECT chamber, COUNT(*) AS count
 		WHERE session_id=' . SESSION_ID . '
 		GROUP BY chamber';
 $result = mysqli_query($GLOBALS['db'], $sql);
-$session = array('house_count' => 0, 'senate_count' => 0);
+$session = ['house_count' => 0, 'senate_count' => 0];
 while ($stats = mysqli_fetch_array($result)) {
     if ($stats['chamber'] == 'house') {
         $session['house_count'] = $stats['count'];
@@ -432,11 +430,11 @@ if (mysqli_num_rows($result) > 0) {
 		<div class="box" id="interesting">
 			<ul>';
     while ($bill = mysqli_fetch_array($result)) {
-        $bill = array_map('stripslashes_nullsafe', $bill);
+        $bill = array_map(stripslashes_nullsafe(...), $bill);
         $page_sidebar .= '
 			<li><a href="/bill/' . SESSION_YEAR . '/' . $bill['number'] . '/" class="balloon">'
                 . mb_strtoupper($bill['number']) . balloon($bill, 'bill') . '</a>: '
-                . $bill['catch_line'] . '</li>
+                . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</li>
 		';
     }
     $page_sidebar .= '
@@ -466,11 +464,11 @@ if (LEGISLATIVE_SEASON == true) {
 			<div class="box" id="newest">
 				<ul>';
         while ($bill = mysqli_fetch_array($result)) {
-            $bill = array_map('stripslashes_nullsafe', $bill);
+            $bill = array_map(stripslashes_nullsafe(...), $bill);
             $page_sidebar .= '
 				<li><a href="/bill/' . $bill['year'] . '/' . mb_strtolower($bill['number'])
                     . '/" class="balloon">' . mb_strtoupper($bill['number'])
-                    . balloon($bill, 'bill') . '</a>: ' . $bill['catch_line'] . '</li>
+                    . balloon($bill, 'bill') . '</a>: ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</li>
 			';
         }
         $page_sidebar .= '

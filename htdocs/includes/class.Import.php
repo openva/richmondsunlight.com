@@ -8,8 +8,6 @@ require_once(__DIR__ . '/class.Import.Minutes.php');
 class Import
 {
     use ImportMinutes;
-
-    private $log;
     private $pdo;
     private $preferredNameCache = [];
     private $ga_member_page_cache = [];
@@ -534,9 +532,8 @@ class Import
      *
      * @param Log $log Logger instance for recording warnings and errors.
      */
-    public function __construct(Log $log)
+    public function __construct(private Log $log)
     {
-        $this->log = $log;
     }
 
     /**
@@ -567,13 +564,13 @@ class Import
             if (!isset($start)) {
                 # These are the candidates strings of text that indicate that the bill is beginning
                 # (as opposed to the HTML and general navigational text that precedes it).
-                $preambles = array(
+                $preambles = [
                     'HOUSE BILL NO. ',
                     'SENATE BILL NO. ',
                     'SENATE JOINT RESOLUTION NO. ',
                     'HOUSE JOINT RESOLUTION NO. ',
                     'SENATE RESOLUTION NO. ',
-                    'HOUSE RESOLUTION NO. ');
+                    'HOUSE RESOLUTION NO. '];
                 foreach ($preambles as $preamble) {
                     if (mb_stristr($text[$i], $preamble)) {
                         $start = true;
@@ -692,9 +689,7 @@ class Import
             $items = [];
         }
 
-        return array_values(array_filter($items, static function ($item) {
-            return is_array($item);
-        }));
+        return array_values(array_filter($items, is_array(...)));
     }
 
     /**
@@ -717,10 +712,8 @@ class Import
             }
         }
 
-        $items = array_map([$this, 'normalizeLegislationTextEntry'], $items);
-        $items = array_values(array_filter($items, static function ($item) {
-            return is_array($item) && (isset($item['LegislationTextID']) || isset($item['LegislationNumber']));
-        }));
+        $items = array_map($this->normalizeLegislationTextEntry(...), $items);
+        $items = array_values(array_filter($items, static fn($item) => is_array($item) && (isset($item['LegislationTextID']) || isset($item['LegislationNumber']))));
 
         if (empty($items)) {
             return false;
@@ -888,14 +881,14 @@ class Import
 
         $contentType = strtolower(trim($contentType));
         if ($contentType !== '') {
-            $isPdfType = strpos($contentType, 'application/pdf') === 0;
-            $isOctetStream = strpos($contentType, 'application/octet-stream') === 0;
+            $isPdfType = str_starts_with($contentType, 'application/pdf');
+            $isOctetStream = str_starts_with($contentType, 'application/octet-stream');
             if (!$isPdfType && !$isOctetStream) {
                 return false;
             }
         }
 
-        return strncmp($body, '%PDF-', 5) === 0;
+        return str_starts_with($body, '%PDF-');
     }
 
 
@@ -928,7 +921,7 @@ class Import
      *
      * @return array|false Normalized bill data or false when input is empty.
      */
-    function prepare_bill($bill)
+    public function prepare_bill($bill)
     {
 
         if (empty($bill)) {
@@ -1051,13 +1044,28 @@ class Import
          */
         $bill['catch_line'] = iconv('windows-1252', 'UTF-8', $bill['catch_line']);
 
-        /*
-         * Run the catch line through HTML Purifier.
-         */
-        $purifier = new HTMLPurifier();
-        $bill['catch_line'] = trim($purifier->purify($bill['catch_line']));
+        $bill['catch_line'] = self::plain_catch_line($bill['catch_line']);
 
         return $bill;
+    }
+
+    /**
+     * A catch line as plain text, which is how catch lines are stored (so they must be escaped
+     * wherever they're put in HTML): with no markup (scripts and all), and no HTML entities
+     * ("&amp;" becomes "&"). Plain text comes back as it was, but trimmed, and with its runs of
+     * whitespace made single spaces.
+     *
+     * Catch lines were stored as HTML from 2024 until December 2026, and a few before then had
+     * markup (italics for the titles of publications).
+     */
+    public static function plain_catch_line(?string $catch_line): string
+    {
+        static $purifier = null;
+        $purifier ??= new HTMLPurifier();
+        // Purifying first removes what isn't text, and encodes any "<" that isn't a tag (as
+        // "&lt;"), so that strip_tags() removes only tags.
+        $text = html_entity_decode(strip_tags($purifier->purify((string) $catch_line)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return trim(preg_replace('/\s+/u', ' ', $text));
     }
 
     /**
@@ -1065,7 +1073,7 @@ class Import
      *
      * @return array|false Array of committee rows or false when none are found.
      */
-    function create_committee_list()
+    public function create_committee_list()
     {
 
         $database = new Database();
@@ -1082,7 +1090,7 @@ class Import
             $log->put('No committees were found in the database, which seems bad.', 8);
             return false;
         }
-        $committees = array();
+        $committees = [];
         while ($committee = mysqli_fetch_assoc($result)) {
             $committees[] = $committee;
         }
@@ -1098,7 +1106,7 @@ class Import
      *
      * @return int|string|false Matching ID or false when not found.
      */
-    function lookup_committee_id($committees, $lis_id)
+    public function lookup_committee_id($committees, $lis_id)
     {
 
         # Determine the chamber.
@@ -1519,7 +1527,7 @@ class Import
         /*
         * All of these values must be defined in order to create a record.
         */
-        $required_fields = array(
+        $required_fields = [
             'name_formal' => true,
             'name' => true,
             'name_formatted' => true,
@@ -1530,7 +1538,7 @@ class Import
             'party' => true,
             'lis_id' => true,
             'email' => true,
-        );
+        ];
 
         // An invalid email address counts as a missing one.
         if (array_key_exists('email', $legislator) && $this->validEmail($legislator['email']) === null) {
@@ -1749,7 +1757,7 @@ class Import
 
         $log = new Log();
 
-        $term_fields = array(
+        $term_fields = [
             'email' => true,
             'address_richmond' => true,
             'address_district' => true,
@@ -1761,20 +1769,18 @@ class Import
             'district_id' => true,
             'party' => true,
             'lis_shortname' => true,
-        );
+        ];
 
-        $person_fields = array(
+        $person_fields = [
             'race' => true,
             'sex' => true,
-        );
+        ];
 
         /*
          * Blank values are ignored, rather than stored, so that data that a scraper failed to find
          * isn't erased.
          */
-        $provided = array_filter($legislator, function ($value) {
-            return $value !== null && trim((string)$value) !== '';
-        });
+        $provided = array_filter($legislator, fn($value) => $value !== null && trim((string)$value) !== '');
         // An invalid email address is ignored, like a blank one, rather than replacing a good one.
         if (isset($provided['email']) && $this->validEmail($provided['email']) === null) {
             unset($provided['email']);
@@ -1785,7 +1791,7 @@ class Import
             return;
         }
 
-        $term_values = array();
+        $term_values = [];
         foreach ($term_changes as $field => $unused) {
             if ($field === 'district_id') {
                 $term_values[$field] = (int)$legislator[$field];
@@ -1801,8 +1807,8 @@ class Import
         }
 
         if (count($term_values) > 0) {
-            $set = array();
-            $params = array(':term_id' => (int)$legislator['id']);
+            $set = [];
+            $params = [':term_id' => (int)$legislator['id']];
             foreach ($term_values as $field => $value) {
                 $set[] = $field . ' = :' . $field;
                 $params[':' . $field] = $value;
@@ -1827,8 +1833,8 @@ class Import
                 return false;
             }
 
-            $set = array();
-            $params = array(':person_id' => $person_id);
+            $set = [];
+            $params = [':person_id' => $person_id];
             foreach ($person_changes as $field => $unused) {
                 $placeholder = ':' . $field;
                 $set[] = $field . ' = ' . $placeholder;
@@ -1934,12 +1940,12 @@ class Import
             return $lis_shortname;
         }
 
-        $candidates = array(
+        $candidates = [
             $legislator['name'] ?? null,
             $legislator['name_formal'] ?? null,
             $legislator['name_formatted'] ?? null,
             $legislator['shortname'] ?? null,
-        );
+        ];
 
         foreach ($candidates as $candidate) {
             $candidate = trim((string)$candidate);
@@ -2097,23 +2103,21 @@ class Import
         if ($existing) {
             // Only update the fields that the import supplies, so that missing data doesn't erase
             // what we already have.
-            $fields = array(
+            $fields = [
                 'name' => $this->normalizeOptionalString($legislator['name'] ?? null),
                 'name_formal' => $this->normalizeOptionalString($legislator['name_formal'] ?? null),
                 'birthday' => $birthday,
                 'race' => $race === '' ? null : $race,
                 'sex' => $sex === '' ? null : $sex,
                 'bio' => $bio,
-            );
-            $fields = array_filter($fields, static function ($value) {
-                return $value !== null;
-            });
+            ];
+            $fields = array_filter($fields, static fn($value) => $value !== null);
             if (empty($fields)) {
                 return (int)$existing['id'];
             }
 
-            $set = array();
-            $params = array(':id' => (int)$existing['id']);
+            $set = [];
+            $params = [':id' => (int)$existing['id']];
             foreach ($fields as $column => $value) {
                 $set[] = $column . ' = :' . $column;
                 $params[':' . $column] = $value;
@@ -2131,7 +2135,7 @@ class Import
             return (int)$existing['id'];
         }
 
-        $params = array(
+        $params = [
             ':shortname' => $shortname,
             ':name' => $legislator['name'],
             ':name_formal' => $legislator['name_formal'],
@@ -2139,7 +2143,7 @@ class Import
             ':race' => $race === '' ? null : $race,
             ':sex' => $sex === '' ? null : $sex,
             ':bio' => $bio,
-        );
+        ];
 
         $sql = 'INSERT INTO people
                 (shortname, name, name_formal, birthday, race, sex, bio, date_created, date_modified)
@@ -2258,7 +2262,7 @@ class Import
      */
     private function sanitizeDateValue($value)
     {
-        $value = $value ?? '';
+        $value ??= '';
         $value = trim((string)$value);
         if ($value === '' || $value === '0000-00-00' || $value === '0000-00-00 00:00:00') {
             return null;
@@ -2328,12 +2332,12 @@ class Import
              * Make sure that this is the member's page, and not some other page that we were
              * redirected to.
              */
-            if (strpos($html, '/delegate_photos/' . $url_id . '.') === false) {
+            if (!str_contains($html, '/delegate_photos/' . $url_id . '.')) {
                 $this->log->put('The House\'s page for ' . $url_id . ' isn\'t a member page.', 4);
                 return false;
             }
 
-            $legislator = array();
+            $legislator = [];
             $legislator['chamber'] = 'house';
             $legislator['lis_id'] = ltrim(substr($url_id, 1), '0');
             $legislator['photo_url'] = 'https://house.vga.virginia.gov/delegate_photos/' . $url_id . '.jpg';
@@ -2400,7 +2404,7 @@ class Import
              */
             preg_match_all('/Senator\/images\/member_photos\/([A-Za-z0-9-]+)/', $html, $matches);
             $photos = array_values(array_unique($matches[1]));
-            if (count($photos) !== 1 || strpos($html, '<h4>Biography</h4>') === false) {
+            if (count($photos) !== 1 || !str_contains($html, '<h4>Biography</h4>')) {
                 $this->log->put('The Senate\'s page for S' . $number . ' isn\'t a member page.', 4);
                 return false;
             }
@@ -2459,13 +2463,13 @@ class Import
          * a few overly simplistic categories. Again, this isn't actually being surfaced anywhere,
          * so there's no impact.
          */
-        $race_map = array(
+        $race_map = [
             'caucasian' => 'white',
             'hispanic' => 'latino',
             'african american' => 'black',
             'asian american' => 'asian',
             'middle eastern' => 'other'
-        );
+        ];
         if (!empty($legislator['race'])) {
             if (array_key_exists($legislator['race'], $race_map)) {
                 $legislator['race'] = $race_map[$legislator['race']];
@@ -2485,9 +2489,7 @@ class Import
         /*
          * Drop any array elements with blank contents, so that they can't overwrite stored data.
          */
-        return array_filter($legislator, function ($value) {
-            return !empty($value);
-        });
+        return array_filter($legislator, fn($value) => !empty($value));
     }
 
     /**
@@ -2711,9 +2713,7 @@ class Import
     protected function lis_api_request($path, array $query = [])
     {
         $base_url = 'https://lis.virginia.gov';
-        $query = array_filter($query, static function ($value) {
-            return $value !== null && $value !== '';
-        });
+        $query = array_filter($query, static fn($value) => $value !== null && $value !== '');
 
         $url = $base_url . $path;
         if (!empty($query)) {
@@ -2808,9 +2808,7 @@ class Import
     protected function lis_api_request_binary($path, array $query = [], string $accept = 'application/octet-stream')
     {
         $base_url = 'https://lis.virginia.gov';
-        $query = array_filter($query, static function ($value) {
-            return $value !== null && $value !== '';
-        });
+        $query = array_filter($query, static fn($value) => $value !== null && $value !== '');
 
         $url = $base_url . $path;
         if (!empty($query)) {
@@ -3075,19 +3073,11 @@ class Import
                 $phone = $this->normalizePhone($entry['PhoneNumber'] ?? null);
 
                 if ($this->isCapitolContactType($type)) {
-                    if ($details['address_richmond'] === null) {
-                        $details['address_richmond'] = $address;
-                    }
-                    if ($details['phone_richmond'] === null) {
-                        $details['phone_richmond'] = $phone;
-                    }
+                    $details['address_richmond'] ??= $address;
+                    $details['phone_richmond'] ??= $phone;
                 } elseif ($this->isDistrictContactType($type)) {
-                    if ($details['address_district'] === null) {
-                        $details['address_district'] = $address;
-                    }
-                    if ($details['phone_district'] === null) {
-                        $details['phone_district'] = $phone;
-                    }
+                    $details['address_district'] ??= $address;
+                    $details['phone_district'] ??= $phone;
                     if ($details['place'] === null && !empty($entry['City'])) {
                         $details['place'] = $entry['City'];
                     }
@@ -3134,7 +3124,7 @@ class Import
             return null;
         }
 
-        if (strncmp($session_lis_id, '20', 2) === 0) {
+        if (str_starts_with($session_lis_id, '20')) {
             return $session_lis_id;
         }
 
@@ -3147,14 +3137,7 @@ class Import
             'There is no draft text for the provided document code and session code',
             'There is no html file for the provided document code and session code',
         ];
-
-        foreach ($messages as $message) {
-            if (stripos($draft_text, $message) !== false) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($messages, fn($message) => stripos($draft_text, $message) !== false);
     }
 
     /**
@@ -3237,9 +3220,7 @@ class Import
         });
 
         if (empty($filtered)) {
-            $filtered = array_filter($items, function ($item) {
-                return is_array($item);
-            });
+            $filtered = array_filter($items, is_array(...));
         }
 
         if (empty($filtered)) {
@@ -3488,7 +3469,7 @@ class Import
         }
 
         // Make sure that this is the member's page, and not one we were redirected to.
-        if (strpos($html, '/delegate_photos/' . $member_number . '.') === false) {
+        if (!str_contains($html, '/delegate_photos/' . $member_number . '.')) {
             return null;
         }
 
@@ -3521,7 +3502,7 @@ class Import
      */
     private function extract_first_name_from_list_display(string $list_display)
     {
-        if ($list_display === '' || strpos($list_display, ',') === false) {
+        if ($list_display === '' || !str_contains($list_display, ',')) {
             return null;
         }
 
@@ -3578,11 +3559,8 @@ class Import
         ];
 
         $lower = strtolower($name);
-        if (isset($overrides[$lower])) {
-            return $overrides[$lower];
-        }
 
-        return $name;
+        return $overrides[$lower] ?? $name;
     }
 
     /**
@@ -3633,7 +3611,7 @@ class Import
             $skip_tokens = ['jr', 'sr', 'ii', 'iii', 'iv', 'v'];
             for ($i = 1; $i < $last_token_index; $i++) {
                 $raw = $display_parts[$i];
-                if (strpos($raw, '"') !== false) {
+                if (str_contains($raw, '"')) {
                     continue;
                 }
                 $token = $this->sanitize_name_token($raw);
@@ -3730,7 +3708,7 @@ class Import
     private function extract_last_name(array $member)
     {
         $list_display = (string)($member['ListDisplayName'] ?? '');
-        if ($list_display !== '' && strpos($list_display, ',') !== false) {
+        if ($list_display !== '' && str_contains($list_display, ',')) {
             return trim(substr($list_display, 0, strpos($list_display, ',')));
         }
 
@@ -4056,12 +4034,7 @@ class Import
     {
         $type = strtoupper($type);
         $capitol_types = ['GA', 'GA OFFICE', 'GENERAL ASSEMBLY', 'SESSION', 'CAPITOL', 'LEGISLATIVE', 'RICHMOND'];
-        foreach ($capitol_types as $candidate) {
-            if (str_contains($type, $candidate)) {
-                return true;
-            }
-        }
-        return false;
+        return array_any($capitol_types, fn($candidate) => str_contains($type, $candidate));
     }
 
     /**
@@ -4075,12 +4048,7 @@ class Import
     {
         $type = strtoupper($type);
         $district_types = ['DISTRICT', 'MAILING', 'LOCAL', 'HOME', 'OFFICE'];
-        foreach ($district_types as $candidate) {
-            if (str_contains($type, $candidate)) {
-                return true;
-            }
-        }
-        return false;
+        return array_any($district_types, fn($candidate) => str_contains($type, $candidate));
     }
 
 }

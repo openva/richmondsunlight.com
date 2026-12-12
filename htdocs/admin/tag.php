@@ -163,11 +163,9 @@ if (!empty($_POST)) {
 					ORDER BY number DESC';
             $tag_result = mysqli_query($GLOBALS['db'], $sql);
             if (mysqli_num_rows($result) > 0) {
-                $tags = array();
+                $tags = [];
                 while ($tag = mysqli_fetch_array($tag_result)) {
-                    if (!isset($first_score)) {
-                        $first_score = $tag['number'];
-                    }
+                    $first_score ??= $tag['number'];
 
                     if (($tag['number'] / $first_score) > .5) {
                         if (stristr($tag['tag'], ' ') !== false) {
@@ -185,7 +183,7 @@ if (!empty($_POST)) {
 			<div class="bill">
 				<div class="summary">
 					<h2><a href="/bill/' . $bill['year'] . '/' . $bill['number'] . '/">'
-                        . strtoupper($bill['number']) . '</a>: ' . $bill['catch_line'] . '</h2>
+                        . strtoupper($bill['number']) . '</a>: ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</h2>
 					' . nl2p($bill['summary']) . '
 				</div>
 				<div class="tags">

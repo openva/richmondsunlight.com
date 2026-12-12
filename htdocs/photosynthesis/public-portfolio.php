@@ -109,7 +109,7 @@ else {
     }
     # End the sentence, unless it already ends with a period (a name's initial).
     $page_sidebar = rtrim($page_sidebar);
-    $page_sidebar .= (substr(strip_tags($page_sidebar), -1) === '.' ? '' : '.') . '</p>
+    $page_sidebar .= (str_ends_with(strip_tags($page_sidebar), '.') ? '' : '.') . '</p>
 
 			<p><a href="/portfolios/">Keep your own portfolios</a> of the legislation that interests
 			you: all you need is a Richmond Sunlight account.</p>
@@ -136,7 +136,7 @@ else {
 		<div class="box">
 			<ul class="tag-list">';
         while ($tag = mysqli_fetch_array($result)) {
-            $tag = array_map('stripslashes_nullsafe', $tag);
+            $tag = array_map(stripslashes_nullsafe(...), $tag);
             $page_sidebar .= '<li><a href="/bills/tags/' . urlencode($tag['tag']) . '/">' . Portfolio::text($tag['tag']) . '</a></li>';
         }
         $page_sidebar .= '
@@ -182,10 +182,11 @@ else {
         }
 
         while ($bill = mysqli_fetch_array($result)) {
-            $bill = array_map('stripslashes_nullsafe', $bill);
+            $bill = array_map(stripslashes_nullsafe(...), $bill);
 
-            # Remove the bit of the bill summary that just duplicates the catch line.
-            $bill['summary'] = str_replace($bill['catch_line'], '', $bill['summary']);
+            # Remove the bit of the bill summary that just duplicates the catch line. (The summary
+            # is HTML, and the catch line plain text.)
+            $bill['summary'] = str_replace(htmlspecialchars((string) $bill['catch_line'], ENT_NOQUOTES), '', $bill['summary']);
 
             # Optionally establish a modifying status that will affect the look of the whole
             # bill in the portfolio.
@@ -197,7 +198,7 @@ else {
 
             $page_body .= '
 			<div class="bill' . $bill['status_class'] . '">
-				<h4><a href="/bill/' . $bill['year'] . '/' . $bill['number'] . '/">' . $bill['catch_line']
+				<h4><a href="/bill/' . $bill['year'] . '/' . $bill['number'] . '/">' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES)
                 . ' (' . mb_strtoupper($bill['number']) . ')</a></h4>
 				<p class="bill-meta"><span class="label">Patron:</span> <a href="/legislator/' . $bill['patron_shortname'] . '/">'
                     . $bill['patron'] . '</a> &middot; <span class="label">Status:</span> ' . $bill['status'] . '</p>';

@@ -597,7 +597,7 @@ class Video
                 'end' => $clip->end,
                 'number' => $bill['number'] ?? mb_strtolower(str_replace(' ', '', (string) ($clip->bill_number ?? ''))),
                 'year' => isset($bill['year']) ? (int) $bill['year'] : null,
-                'catch_line' => isset($bill['catch_line']) ? html_entity_decode((string) $bill['catch_line'], ENT_QUOTES) : null,
+                'catch_line' => $bill['catch_line'] ?? null,
                 'url' => $bill !== null ? 'https://www.richmondsunlight.com/bill/' . $bill['year'] . '/' . $bill['number'] . '/' : null,
             ];
         }

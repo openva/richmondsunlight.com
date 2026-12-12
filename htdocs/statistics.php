@@ -232,7 +232,7 @@ if (mysqli_num_rows($result) > 0) {
     $total = 0;
     while ($bill = mysqli_fetch_assoc($result)) {
         $page_body .= '<li><a href="/bill/' . SESSION_YEAR . '/' . $bill['number'] . '/">'
-            . strtoupper($bill['number']) . '</a>: ' . $bill['catch_line'] . '</li>';
+            . strtoupper($bill['number']) . '</a>: ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</li>';
     }
     $page_body .= '</ol>';
 }

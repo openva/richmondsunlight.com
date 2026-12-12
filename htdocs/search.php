@@ -546,7 +546,7 @@ if (!empty($q)) {
 
         $i = 0;
         foreach ($bill_list as $search_result) {
-            $page_body .= '<h2><a href="' . $search_result['url'] . '">' . $search_result['catch_line']
+            $page_body .= '<h2><a href="' . $search_result['url'] . '">' . htmlspecialchars((string) $search_result['catch_line'], ENT_QUOTES)
                 . ' (' . mb_strtoupper($search_result['number']) . ')</a></h2>
 				<p class="excerpt">' . ($excerpts[$i] ?? '') . '</p>
 				<p class="url"><a href="'

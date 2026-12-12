@@ -59,7 +59,7 @@ if ($requested !== '') {
     $name_in_sentence = str_starts_with($name, 'City of ') ? 'the ' . $name : $name;
     $legislators = $places->legislators($place['id']);
     $bills = $places->bills($place['name']);
-    $bill_count = array_sum(array_map('count', $bills));
+    $bill_count = array_sum(array_map(count(...), $bills));
 
     $delegates = array_values(array_filter($legislators, fn ($l) => $l['chamber'] === 'house'));
     $senators = array_values(array_filter($legislators, fn ($l) => $l['chamber'] === 'senate'));
@@ -129,10 +129,8 @@ if ($requested !== '') {
      */
     $district_name = fn (array $legislator): string =>
         ($legislator['chamber'] === 'house' ? 'House' : 'Senate') . ' District ' . $legislator['district'];
-    $chamber_clause = function (array $legislators, string $chamber) use ($count, $district_name): string {
-        return count($legislators) === 1 ? $district_name($legislators[0])
-            : $count(count($legislators), $chamber . ' district', $chamber . ' districts');
-    };
+    $chamber_clause = (fn(array $legislators, string $chamber): string => count($legislators) === 1 ? $district_name($legislators[0])
+        : $count(count($legislators), $chamber . ' district', $chamber . ' districts'));
     $districts_summary = '';
     if (count($delegates) > 0 && count($senators) > 0) {
         $house = $chamber_clause($delegates, 'House');
@@ -404,7 +402,7 @@ if ($requested !== '') {
                             <tr>
                                 <td><a href="/bill/' . $bill['year'] . '/' . $bill['number'] . '/">'
                                     . mb_strtoupper($bill['number']) . '</a></td>
-                                <td>' . htmlspecialchars(html_entity_decode((string) $bill['catch_line'], ENT_QUOTES)) . '</td>
+                                <td>' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</td>
                                 <td>' . ($bill['patron_shortname'] ? '<a href="/legislator/'
                                     . $bill['patron_shortname'] . '/">' . htmlspecialchars($bill['patron']) . '</a>' : '') . '</td>
                                 <td>' . htmlspecialchars(ucfirst((string) $status)) . '</td>

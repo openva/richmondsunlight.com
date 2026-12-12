@@ -71,8 +71,7 @@ class PortfolioDigest
             $id = (int) $row['bill_id'];
             $actions[$id] ??= [
                 'number' => strtolower($row['number']),
-                // Catch lines are stored purified, as HTML ("enforcement &amp; regulation").
-                'catch_line' => self::plain($row['catch_line']),
+                'catch_line' => $row['catch_line'],
                 'year' => (int) $row['year'],
                 'actions' => [],
             ];
@@ -269,14 +268,6 @@ class PortfolioDigest
             }
         }
         return [$text, $html . '</ul>'];
-    }
-
-    /**
-     * Stored HTML as plain text.
-     */
-    private static function plain(?string $html): string
-    {
-        return trim(html_entity_decode(strip_tags((string) $html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 
     /**

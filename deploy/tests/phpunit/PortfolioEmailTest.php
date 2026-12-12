@@ -130,11 +130,11 @@ class PortfolioEmailTest extends TestCase
         $this->assertSame('2030-01-02 06:59:00', $this->last_notified());
     }
 
-    public function testTheCatchLineIsntSentAsHtml(): void
+    public function testTheCatchLineIsPlainTextInTheTextAndEscapedInTheHtml(): void
     {
-        // Catch lines are stored purified, so an ampersand is stored as "&amp;".
+        // Catch lines are stored as plain text.
         $saved = mysqli_fetch_row(mysqli_execute_query($GLOBALS['db'], 'SELECT catch_line FROM bills WHERE id = ?', [$this->hb41]))[0];
-        mysqli_execute_query($GLOBALS['db'], 'UPDATE bills SET catch_line = ? WHERE id = ?', ['Enforcement &amp; regulation', $this->hb41]);
+        mysqli_execute_query($GLOBALS['db'], 'UPDATE bills SET catch_line = ? WHERE id = ?', ['Enforcement & <regulation>', $this->hb41]);
         try {
             $mailer = new RecordingMailer();
             $this->run_email($mailer);
@@ -142,9 +142,8 @@ class PortfolioEmailTest extends TestCase
             mysqli_execute_query($GLOBALS['db'], 'UPDATE bills SET catch_line = ? WHERE id = ?', [$saved, $this->hb41]);
         }
         $message = $mailer->messages[0];
-        $this->assertStringContainsString('Enforcement & regulation', $message['text']);
-        $this->assertStringContainsString('Enforcement &amp; regulation', $message['html']);
-        $this->assertStringNotContainsString('&amp;amp;', $message['html']);
+        $this->assertStringContainsString('Enforcement & <regulation>', $message['text']);
+        $this->assertStringContainsString('Enforcement &amp; &lt;regulation&gt;', $message['html']);
     }
 
     public function testASecondRunSendsNothing(): void
