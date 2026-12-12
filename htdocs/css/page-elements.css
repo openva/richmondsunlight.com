@@ -2288,3 +2288,56 @@ ul.video-results li {
 		height: 63px;
 	}
 }
+
+/* A legislator's recent Bluesky posts (see /js/bluesky-feed.js) */
+.bluesky-posts {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.bluesky-post {
+	border-bottom: 1px solid #ddd;
+	padding: .75em 0;
+}
+.bluesky-post-text {
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+	margin: 0 0 .5em;
+}
+.bluesky-post-images {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .5em;
+	margin: 0 0 .5em;
+}
+.bluesky-post-images img {
+	display: block;
+	max-width: 100%;
+	max-height: 150px;
+	border-radius: 4px;
+}
+.bluesky-post-card {
+	border: 1px solid #ddd;
+	border-radius: 4px;
+	padding: .5em .75em;
+	margin: 0 0 .5em;
+}
+.bluesky-post-host {
+	display: block;
+	color: #555;
+	font-size: .9em;
+}
+.bluesky-post-quote {
+	border-left: 3px solid #ddd;
+	margin: 0 0 .5em;
+	padding: 0 0 0 .75em;
+}
+.bluesky-post-quote-author {
+	font-weight: bold;
+	margin: 0 0 .25em;
+}
+.bluesky-post-meta {
+	color: #555;
+	font-size: .9em;
+	margin: 0;
+}

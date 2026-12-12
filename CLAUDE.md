@@ -8,14 +8,15 @@ There are three overlapping tables for legislators. Use the right one:
 
 | Table | Status | Use for |
 |-------|--------|---------|
-| `people` | Current | Canonical identity — `shortname`, `name`, `sex`, `race`, `bio` |
-| `terms` | Current | Per-term data — `chamber`, `party`, `district_id`, `name_formatted`, `lis_id`. FK to `people.id` via `terms.person_id` |
+| `people` | Current | Canonical identity — `shortname`, `name`, `sex`, `race`, `bio`, `bluesky` (handle, without the @) |
+| `terms` | Current | Per-term data (a "term" is one person's unbroken service in one chamber) — `chamber`, `party`, `district_id`, `name_formatted`, `lis_id`. FK to `people.id` via `terms.person_id` |
 | `representatives` | **Legacy** | Older queries only. Do not use for new code. |
 
 New code should JOIN `people` + `terms`. This repo no longer reads `representatives` (rs-api and
-rs-machine still do; see `docs/outdated.md`, Phase 4). A person has a row in `terms` for each term,
-so join the one they were serving at the time with `Legislator::termJoin()`, e.g.
-`Legislator::termJoin('bills.chief_patron_id', 'bills.date_introduced', 'bills.chamber')`, or
+rs-machine still do; see `docs/outdated.md`, Phase 4). A row in `terms` covers one person's unbroken
+service in one chamber, not each two- or four-year term of office: re-election doesn't add a row, but
+changing chambers or returning after a gap does. So join the one they were serving at the time with
+`Legislator::termJoin()`, e.g. `Legislator::termJoin('bills.chief_patron_id', 'bills.date_introduced', 'bills.chamber')`, or
 `'CURDATE()'` for today, rather than joining on `terms.person_id` alone, which returns every term.
 `people.name` has a binary collation, so sort by `people.name COLLATE utf16_unicode_ci`.
 `termJoin()` runs a subquery for each row, so for a query over thousands of rows, count or group first and
