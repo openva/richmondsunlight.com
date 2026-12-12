@@ -893,28 +893,6 @@ class Import
 
 
     /**
-     * Sanitize the fetched bill text with HTML Purifier.
-     *
-     * @return bool|null False when no text is set; null after purification.
-     */
-    public function clean_bill_text()
-    {
-        if (!isset($this->text)) {
-            return false;
-        }
-
-        # Convert the legislature's Windows-1252 text to UTF-8.
-        // Not necessary when using HTML Purifier.
-        //$text = iconv('windows-1252', 'UTF-8', $text);
-
-        # Fire up HTML Purifier.
-        $purifier = new HTMLPurifier();
-
-        # Run the text through HTML Purifier.
-        $this->text = $purifier->purify($this->text);
-    }
-
-    /**
      * Turn the CSV array into well-formatted, well-named bill fields.
      *
      * @param array $bill Raw CSV row indexed numerically.

@@ -109,7 +109,7 @@ if (!empty($op)) {
                 (!empty($comment['url']) ? '</a>' : '') . '
 				(<a href="mailto:' . $comment['email'] . '">' . $comment['email'] . '</a>,
 				<a href="https://search.arin.net/rdap/?query=' . $comment['ip'] . '">' . $comment['ip'] . '</a>)</cite> <strong>writes</strong>:<br />' .
-                nl2p($comment['comment']) . '
+                Comments::html($comment['comment']) . '
 				<div class="metadata">
 					<span class="date">' . $comment['date'] . '</span>
 					<a href="/bill/' . SESSION_YEAR . '/' . strtolower($comment['bill_number']) . '/#comments">#</a>

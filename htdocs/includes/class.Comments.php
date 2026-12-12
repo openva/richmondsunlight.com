@@ -14,6 +14,17 @@ class Comments
     public $config;
 
     /**
+     * A comment, as HTML that's safe to show. Comments are stored with what HTML strip_tags()
+     * leaves when they're posted, which keeps attributes (onclick, javascript: links, and all), so
+     * they must go through this wherever they're shown. It allows what portfolio notes allow (see
+     * Portfolio::notes_html()), which is what the comment form allows, and makes paragraphs.
+     */
+    public static function html($comment): string
+    {
+        return Portfolio::notes_html($comment);
+    }
+
+    /**
      * Retrieve all comments related to the configured bill.
      *
      * @return array|false Array of comment data keyed by timestamp, or false when none exist.
@@ -24,9 +35,7 @@ class Comments
             return false;
         }
 
-        if (!isset($this->config)) {
-            $this->config = new stdClass();
-        }
+        $this->config ??= new stdClass();
 
         if (!isset($this->config->get_all) || $this->config->get_all === true) {
             $this->config->get_comments = true;
@@ -70,10 +79,10 @@ class Comments
             if (mysqli_num_rows($result) > 0) {
                 while ($comment = mysqli_fetch_array($result)) {
                     // Clean up the data.
-                    $comment = array_map('stripslashes_nullsafe', $comment);
+                    $comment = array_map(stripslashes_nullsafe(...), $comment);
 
-                    // Convert newlines to paragraphs.
-                    $comment['comment'] = nl2p($comment['comment']);
+                    // Make it safe HTML, in paragraphs.
+                    $comment['comment'] = self::html($comment['comment']);
 
                     // Add this comment to the comments array.
                     $commentTimestamp = $comment['timestamp'];
@@ -104,7 +113,7 @@ class Comments
             if (mysqli_num_rows($result) > 0) {
                 while ($comment = mysqli_fetch_array($result)) {
                     // Clean up the data.
-                    $comment = array_map('stripslashes_nullsafe', $comment);
+                    $comment = array_map(stripslashes_nullsafe(...), $comment);
                     $comment['comment'] = Portfolio::notes_html($comment['comment']);
 
                     // Convert $seconds_since to minutes, hours, days, weeks or months.

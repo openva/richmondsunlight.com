@@ -57,7 +57,7 @@ $database->connect_mysqli();
 session_start();
 
 # LOCALIZE VARIABLES
-$comment = array();
+$comment = [];
 $comment['comment']     = $_POST['comment'] ?? '';
 $comment['bill_id']     = $_POST['bill_id'] ?? '';
 $comment['subscribe']   = $_POST['subscribe'] ?? '';
@@ -102,11 +102,11 @@ if (mb_stristr($user_agent, 'Wget') === true) {
 }
 
 # It's spam if there are spammy strings in the body, and also any links.
-$spam_strings = array('ciprofloxacin', 'viagra', 'cialis', ' topiramate', 'propecia',
+$spam_strings = ['ciprofloxacin', 'viagra', 'cialis', ' topiramate', 'propecia',
     'levitra', 'priligy', 'clomid', 'zithromax', 'azithromycin', 'kamagra', 'celebrex',
     'prednizone', ' sildenafil', 'tadalafil', 'accutane', 'tadalafil', 'topamax', 'amoxicillin',
     '[/URL]', 'stolen bitcoin', 'bitcoin wallet', 'cryptocurrency scam', 'bitcoin recovery',
-    'telegram', 'whatsapp' ,'recover', 'Craker');
+    'telegram', 'whatsapp' ,'recover', 'Craker'];
 foreach ($spam_strings as $spam_string) {
     if (mb_stristr($comment['comment'], $spam_string) !== false) {
         exit();
@@ -128,41 +128,42 @@ if ($remote_addr == '151.188.97.205') {
 $user = @get_user();
 
 # CLEAN UP THE DATA
-$comment = array_map('trim', $comment);
+$comment = array_map(trim(...), $comment);
+// What's left is made safe wherever it's shown (Comments::html()), since strip_tags() keeps attributes.
 $comment['comment'] = strip_tags($comment['comment'], '<a><em><strong><i><b><s><blockquote>');
 
 $comment['bill_id'] = filter_var($comment['bill_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 if ($comment['bill_id'] === false) {
     header('HTTP/1.0 400 Bad Request');
-    $message = array('error' => 'No bill provided.');
+    $message = ['error' => 'No bill provided.'];
     echo json_encode($message);
     exit();
 }
 
 if (empty($comment['comment'])) {
     header('HTTP/1.0 500 Internal Server Error');
-    $message = array('error' => 'No comment provided.');
+    $message = ['error' => 'No comment provided.'];
     echo json_encode($message);
     exit();
 }
 
 if (empty($comment['name'])) {
     header('HTTP/1.0 500 Internal Server Error');
-    $message = array('error' => 'No name provided.');
+    $message = ['error' => 'No name provided.'];
     echo json_encode($message);
     exit();
 }
 
 if (empty($comment['email'])) {
     header('HTTP/1.0 500 Internal Server Error');
-    $message = array('error' => 'No email address provided.');
+    $message = ['error' => 'No email address provided.'];
     echo json_encode($message);
     exit();
 }
 
 if (filter_var($comment['email'], FILTER_VALIDATE_EMAIL) === false) {
     header('HTTP/1.0 500 Internal Server Error');
-    $message = array('error' => 'Invalid email address.');
+    $message = ['error' => 'Invalid email address.'];
     echo json_encode($message);
     exit();
 }
@@ -189,12 +190,6 @@ if (!empty($comment['url'])) {
         $comment['url'] = '';
     }
 }
-
-# Run the code through HTML Purifier.
-// Jeez, I'd love to use HTML Purifier, but it's munging messages. The contents of HREF
-// elements are being replaced with garbage characters.
-//$purifier = new HTMLPurifier();
-//$comment['comment'] = $purifier->purify($comment['comment']);
 
 # See if they're logged in and deal with them accordingly.
 # (The comment has its own name and email. An account's email is how its owner logs in, so a
@@ -241,7 +236,7 @@ $sql = 'SELECT id
 $result = mysqli_execute_query($GLOBALS['db'], $sql, [$comment['email'], $remote_addr]);
 if (mysqli_num_rows($result) > 0) {
     header('HTTP/1.0 409 Conflict');
-    $message = array('error' => 'Slow down, cowboy: Only one comment is allowed every five seconds. That’s pretty reasonable.');
+    $message = ['error' => 'Slow down, cowboy: Only one comment is allowed every five seconds. That’s pretty reasonable.'];
     echo json_encode($message);
     exit();
 }
@@ -257,7 +252,7 @@ $sql = 'SELECT id
 $result = mysqli_execute_query($GLOBALS['db'], $sql, [$comment['email'], $remote_addr]);
 if (mysqli_num_rows($result) > $comments_per_five_minutes) {
     header('HTTP/1.0 409 Conflict');
-    $message = array('error' => 'Slow down, cowboy: You’re posting way too many comments too fast. Relax, think, then write.');
+    $message = ['error' => 'Slow down, cowboy: You’re posting way too many comments too fast. Relax, think, then write.'];
     echo json_encode($message);
     exit();
 }
@@ -271,11 +266,11 @@ $sql = 'SELECT id
 $result = mysqli_execute_query($GLOBALS['db'], $sql, [$comment['email'], $remote_addr, $comment['comment']]);
 if (mysqli_num_rows($result) > 0) {
     header('HTTP/1.0 409 Conflict');
-    $message = array('error' => 'You’ve already posted that exact comment. You may not post it again. And, no, don’t '
+    $message = ['error' => 'You’ve already posted that exact comment. You may not post it again. And, no, don’t '
         . 'just change it a little bit and repost it—a moderator will just delete it. If you’re '
         . 'trying to post the same comment on identical bills, we’ve saved you the trouble. Within '
         . 'an hour, your prior comment will show up on every identical bill, automatically. (You’re '
-        . 'welcome!)');
+        . 'welcome!)'];
     echo json_encode($message);
     exit();
 }
@@ -296,9 +291,9 @@ if (!empty($user['id'])) {
 $result = mysqli_execute_query($GLOBALS['db'], $sql, $params);
 if (!$result) {
     header('HTTP/1.0 500 Internal Server Error');
-    $message = array('error' => 'Your comment could not be added, though for no good reason. Richmond Sunlight has
+    $message = ['error' => 'Your comment could not be added, though for no good reason. Richmond Sunlight has
 		been alerted to the problem, and somebody will fix this and get back to you. Sorry
-		for the trouble!');
+		for the trouble!'];
     echo json_encode($message);
     mail(
         'waldo@jaquith.org',
@@ -361,5 +356,5 @@ $log->put('New comment posted, by ' . $comment['name'] . ':'
  */
 http_response_code(201);
 header('Content-Type: application/json; charset=utf-8');
-$message = array('success' => 'Comment posted.');
+$message = ['success' => 'Comment posted.'];
 echo json_encode($message);

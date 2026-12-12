@@ -222,11 +222,16 @@ if (mysqli_num_rows($result) > 0) {
 			<ul>';
     while ($comment = mysqli_fetch_array($result)) {
         $comment = array_map(stripslashes_nullsafe(...), $comment);
-        if (mb_strlen($comment['comment']) > 175) {
-            $comment['comment'] = preg_replace('#<blockquote>(.*)</blockquote>#D', '', $comment['comment']);
-            $comment['comment'] = strip_tags($comment['comment']);
-            $comment['comment'] = mb_substr($comment['comment'], 0, 120) . '...';
+        // As plain text, shortened (without what it quotes) if it's long.
+        $text = $comment['comment'];
+        if (mb_strlen($text) > 175) {
+            $text = preg_replace('#<blockquote>(.*)</blockquote>#Ds', '', $text);
         }
+        $text = trim(html_entity_decode(strip_tags(Comments::html($text)), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        if (mb_strlen($comment['comment']) > 175) {
+            $text = mb_substr($text, 0, 120) . '...';
+        }
+        $comment['comment'] = htmlspecialchars($text, ENT_QUOTES);
         $page_sidebar .= '
 				<li style="margin-bottom: .75em;"><strong>' . mb_strtoupper($comment['bill_number']) . ': ' . htmlspecialchars((string) $comment['bill_catch_line'], ENT_QUOTES) . '</strong><br />
 				<a href="/bill/' . $comment['year'] . '/' . $comment['bill_number'] . '/#comment-' . $comment['number'] . '">' . $comment['name'] . ' writes:</a>
