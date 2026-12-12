@@ -967,6 +967,7 @@ CREATE TABLE `people` (
   `bio` text DEFAULT NULL,
   `date_created` datetime NOT NULL,
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `bluesky` varchar(253) CHARACTER SET ascii COLLATE ascii_general_ci DEFAULT NULL COMMENT 'Bluesky handle, without the @ (e.g. jane.bsky.social)',
   PRIMARY KEY (`id`),
   UNIQUE KEY `shortname` (`shortname`)
 ) ENGINE=InnoDB AUTO_INCREMENT=605 DEFAULT CHARSET=utf16 COLLATE=utf16_bin;
