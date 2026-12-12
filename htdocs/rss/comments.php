@@ -61,7 +61,7 @@ while ($comment = mysqli_fetch_array($result)) {
             . strtoupper($comment['bill_number']),
         'https://www.richmondsunlight.com/bill/' . $comment['year'] . '/' . $comment['bill_number']
             . '/#comment-' . $comment['number'],
-        nl2p($comment['comment']),
+        Comments::html($comment['comment']),
         'richmondsunlight-comment-' . $comment['id'],
         $date
     );

@@ -282,7 +282,7 @@ if (!isset($_POST['submit'])) {
             $page_body .= '<h3><a href="/bill/' . $comment['bill_year'] . '/' . $comment['bill_number'] . '/">'
                 . mb_strtoupper($comment['bill_number']) . '</a>: ' . htmlspecialchars((string) $comment['catch_line'], ENT_QUOTES)
                 . ' (' . $comment['date'] . ')</h3>
-				' . nl2p($comment['comment']);
+				' . Comments::html($comment['comment']);
         }
     }
     $page_body .= '

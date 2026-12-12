@@ -378,6 +378,17 @@ test.describe('Search', () => {
   // one result for each video. "flibbertine", "gromwell", and "wombat" are in
   // deploy/mysql/search-fixtures.sql's videos 9901 to 9903 (slugs bsv2 to bsv4).
   test.describe('video', () => {
+    // Results' pictures are frames on the production video server, which the fixture videos
+    // don't have there. A picture that fails to load removes itself (onerror), so whether a test
+    // saw it would depend on whether the 404 came back first. Serve every frame as a 1x1 GIF.
+    test.beforeEach(async ({ page }) => {
+      await page.route('https://video.richmondsunlight.com/**', (route) => route.fulfill({
+        status: 200,
+        contentType: 'image/gif',
+        body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'),
+      }));
+    });
+
     async function videos(page) {
       return page.locator('#search-video li').evaluateAll((items) => items.map((li) => ({
         url: li.querySelector('.video-result-title').getAttribute('href'),
