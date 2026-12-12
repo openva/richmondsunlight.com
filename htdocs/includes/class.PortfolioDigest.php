@@ -38,6 +38,19 @@ class PortfolioDigest
     const SETTLE = '-1 minute';
 
     /**
+     * What the actions that end a bill's chances mean, by their translation (bills_status), so a
+     * message says that a bill failed, not just "Left in Courts of Justice."
+     */
+    const OUTCOMES = [
+        'failed committee' => 'Failed in committee',
+        'failed house' => 'Failed in the House',
+        'failed senate' => 'Failed in the Senate',
+        'failed' => 'Failed',
+        'stricken' => 'Killed at its patron’s request',
+        'vetoed by governor' => 'Vetoed by the governor',
+    ];
+
+    /**
      * The actions that were recorded after $since and by $until, by bill ID: each bill's number,
      * catch_line, and year, and its actions (status, translation, date, recorded), in order.
      */
@@ -54,7 +67,7 @@ class PortfolioDigest
         $result = mysqli_execute_query($GLOBALS['db'], $sql, [$since, $until]);
         $actions = [];
         while ($result && ($row = mysqli_fetch_assoc($result))) {
-            $row = array_map('stripslashes_nullsafe', $row);
+            $row = array_map(stripslashes_nullsafe(...), $row);
             $id = (int) $row['bill_id'];
             $actions[$id] ??= [
                 'number' => strtolower($row['number']),
@@ -244,8 +257,15 @@ class PortfolioDigest
         foreach ($bill['actions'] as $action) {
             $date = self::date($action['date']);
             $prefix = $date === '' ? '' : $date . ': ';
-            $text .= '  - ' . $prefix . $action['status'] . "\n";
-            $html .= '<li>' . self::html($prefix . $action['status']) . '</li>';
+            $outcome = self::OUTCOMES[$action['translation'] ?? ''] ?? null;
+            if ($outcome === null) {
+                $text .= '  - ' . $prefix . $action['status'] . "\n";
+                $html .= '<li>' . self::html($prefix . $action['status']) . '</li>';
+            } else {
+                $text .= '  - ' . $prefix . $outcome . ' (' . $action['status'] . ")\n";
+                $html .= '<li>' . self::html($prefix) . '<strong>' . self::html($outcome) . '</strong> ('
+                    . self::html($action['status']) . ')</li>';
+            }
         }
         return [$text, $html . '</ul>'];
     }
@@ -268,7 +288,7 @@ class PortfolioDigest
 
         $recipients = self::recipients();
         if ($only !== null) {
-            $only = array_map('intval', $only);
+            $only = array_map(intval(...), $only);
             $recipients = array_values(array_filter($recipients, fn($r) => in_array($r['user_id'], $only, true)));
         }
         $counts = ['recipients' => count($recipients), 'sent' => 0, 'empty' => 0, 'failed' => 0, 'actions' => 0];

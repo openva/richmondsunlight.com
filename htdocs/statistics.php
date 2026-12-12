@@ -232,12 +232,32 @@ if (mysqli_num_rows($result) > 0) {
     $total = 0;
     while ($bill = mysqli_fetch_assoc($result)) {
         $page_body .= '<li><a href="/bill/' . SESSION_YEAR . '/' . $bill['number'] . '/">'
-            . strtoupper($bill['number']) . '</a>: ' . $bill['catch_line'] . '</li>';
+            . strtoupper($bill['number']) . '</a>: ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</li>';
     }
     $page_body .= '</ol>';
 }
 
 # COPATRONING NETWORK GRAPHS
+# The networks are of the most recent regular session to have started: before a session convenes,
+# its bills are few, and mostly those continued from the session before, so they'd say little
+# about who works with whom.
+$sql = 'SELECT id, year
+        FROM sessions
+        WHERE suffix IS NULL AND date_started <= CURDATE()
+        ORDER BY date_started DESC
+        LIMIT 1';
+$result = mysqli_query($GLOBALS['db'], $sql);
+$network_session = ($result ? mysqli_fetch_assoc($result) : null)
+    ?: ['id' => SESSION_ID, 'year' => SESSION_YEAR];
+$network_session_id = (int) $network_session['id'];
+$network_year = (int) $network_session['year'];
+
+# How many links each legislator gets: those to the colleagues they shared the most bills with.
+# Keeping each legislator's strongest links, rather than the strongest links overall, keeps the
+# network from being only its most prolific copatrons: members of the majority sign on to far more
+# bills than members of the minority, so ranked overall, the minority's links never made the cut.
+$links_per_legislator = 4;
+
 $chambers = ['house' => 'House', 'senate' => 'Senate'];
 foreach ($chambers as $chamber_key => $chamber_label) {
     $chamber_sql = mysqli_real_escape_string($GLOBALS['db'], $chamber_key);
@@ -261,41 +281,62 @@ foreach ($chambers as $chamber_key => $chamber_label) {
         }
     }
 
-    // Edges: copatroning pairs within this chamber for the current session
-    // bills_copatrons.legislator_id is a person's ID (people.id). Joining each to their open term
-    // in this chamber (they have at most one) limits pairs to the nodes above.
-    $sql = 'SELECT a.legislator_id AS source, b.legislator_id AS target, COUNT(*) AS weight
-            FROM bills_copatrons a
-            JOIN bills_copatrons b ON a.bill_id = b.bill_id AND a.legislator_id < b.legislator_id
-            JOIN bills ON a.bill_id = bills.id
-            JOIN terms ta ON ta.person_id = a.legislator_id
+    // Pairs of legislators in this chamber who were patrons of the same bills, and of how many.
+    // A bill's patrons are its chief patron (bills.chief_patron_id, which bills_copatrons leaves
+    // out) and its copatrons, all people.id values. Resolutions aren't counted: many are memorials
+    // or commendations that nearly every legislator signs, which say nothing about who works with
+    // whom. Joining each person to their open term in this chamber (they have at most one) limits
+    // pairs to the nodes above.
+    $sql = 'WITH patrons AS (
+                SELECT bills.id AS bill_id, bills.chief_patron_id AS person_id
+                FROM bills
+                WHERE bills.session_id = ' . $network_session_id . '
+                    AND (bills.number LIKE "hb%" OR bills.number LIKE "sb%")
+                UNION
+                SELECT bills_copatrons.bill_id, bills_copatrons.legislator_id
+                FROM bills_copatrons
+                JOIN bills ON bills_copatrons.bill_id = bills.id
+                WHERE bills.session_id = ' . $network_session_id . '
+                    AND (bills.number LIKE "hb%" OR bills.number LIKE "sb%")
+            )
+            SELECT a.person_id AS source, b.person_id AS target, COUNT(*) AS weight
+            FROM patrons a
+            JOIN patrons b ON a.bill_id = b.bill_id AND a.person_id < b.person_id
+            JOIN terms ta ON ta.person_id = a.person_id
                 AND ta.chamber = "' . $chamber_sql . '" AND ta.date_ended IS NULL
-            JOIN terms tb ON tb.person_id = b.legislator_id
+            JOIN terms tb ON tb.person_id = b.person_id
                 AND tb.chamber = "' . $chamber_sql . '" AND tb.date_ended IS NULL
-            WHERE bills.session_id = ' . SESSION_ID . '
-            GROUP BY a.legislator_id, b.legislator_id
+            GROUP BY a.person_id, b.person_id
             HAVING weight >= 2
-            ORDER BY weight DESC';
+            ORDER BY weight DESC, a.person_id, b.person_id';
     $result = mysqli_query($GLOBALS['db'], $sql);
-    $edges = [];
+    $pairs = [];
+    $partners = [];
     if ($result && mysqli_num_rows($result) > 0) {
         while ($row = mysqli_fetch_assoc($result)) {
-            // Map legislator IDs to node indices
-            if (isset($node_index[$row['source']]) && isset($node_index[$row['target']])) {
-                $edges[] = [
-                    'source' => $node_index[$row['source']],
-                    'target' => $node_index[$row['target']],
-                    'weight' => (int)$row['weight'],
-                ];
+            if (!isset($node_index[$row['source']], $node_index[$row['target']])) {
+                continue;
             }
+            $key = $row['source'] . '-' . $row['target'];
+            $pairs[$key] = [
+                'source' => $node_index[$row['source']],
+                'target' => $node_index[$row['target']],
+                'weight' => (int) $row['weight'],
+            ];
+            // In order of weight, since the pairs are.
+            $partners[$row['source']][] = $key;
+            $partners[$row['target']][] = $key;
         }
     }
 
-    // Cap edges to keep graph readable
-    $edge_cap = ($chamber_key === 'house') ? 400 : 200;
-    if (count($edges) > $edge_cap) {
-        $edges = array_slice($edges, 0, $edge_cap);
+    // Each legislator's strongest links, and so whichever of the pair's links they are.
+    $kept = [];
+    foreach ($partners as $keys) {
+        foreach (array_slice($keys, 0, $links_per_legislator) as $key) {
+            $kept[$key] = true;
+        }
     }
+    $edges = array_values(array_intersect_key($pairs, $kept));
 
     // Only render if we have nodes
     if (count($nodes) > 0) {
@@ -314,9 +355,10 @@ foreach ($chambers as $chamber_key => $chamber_label) {
 
         $page_body .= <<<EOD
 
-<h2>{$chamber_label} Copatroning Network</h2>
-<p>Legislators who copatron bills together are linked below. Thicker lines mean
-more bills copatroned together. Drag to rearrange, scroll or pinch to zoom, hover
+<h2>{$chamber_label} Copatroning Network, {$network_year}</h2>
+<p>Each legislator is linked to the {$links_per_legislator} colleagues they most often patroned
+bills with in {$network_year}, as chief patron or copatron (resolutions aren't counted).
+Thicker lines mean more bills together. Drag to rearrange, scroll or pinch to zoom, hover
 for full names, click to visit a legislator's page.</p>
 <div class="copatron-legend">
     <span style="background:#c0392b;"></span> Republican
@@ -600,7 +642,7 @@ if (mysqli_num_rows($result) > 0) {
 			<h3>Republican Tag Cloud</h3>
 			<div class="tags">';
     while ($tag = mysqli_fetch_array($result)) {
-        $tags[] = array_map('stripslashes_nullsafe', $tag);
+        $tags[] = array_map(stripslashes_nullsafe(...), $tag);
     }
     for ($i = 0; $i < count($tags); $i++) {
         $font_size = round((log($tags[$i]['count']) / 3), 2);
@@ -653,7 +695,7 @@ if (mysqli_num_rows($result) > 0) {
 			<h3>Democratic Tag Cloud</h3>
 			<div class="tags">';
     while ($tag = mysqli_fetch_array($result)) {
-        $tags[] = array_map('stripslashes_nullsafe', $tag);
+        $tags[] = array_map(stripslashes_nullsafe(...), $tag);
     }
     for ($i = 0; $i < count($tags); $i++) {
         $font_size = round((log($tags[$i]['count']) / 3), 2);

@@ -71,7 +71,7 @@ if (mysqli_num_rows($result) > 0) {
 		<p>The following tags have been applied to bills in the last three days by non-trusted
 		users.</p>';
     while ($tag = mysqli_fetch_array($result)) {
-        $tag = array_map('stripslashes_nullsafe', $tag);
+        $tag = array_map(stripslashes_nullsafe(...), $tag);
         $tag['bill'] = strtolower($tag['bill']);
         $page_body .= '<div class="tag"><a href="/bill/' . $tag['year'] . '/' . $tag['bill'] . '/" title="'
             . $tag['author'] . '">' . $tag['tag'] . '</a> <a href="/process-tags.php?delete='
@@ -121,7 +121,7 @@ if (mysqli_num_rows($result) > 0) {
 		<h2>Recent Registrants</h2>
 		<p>The following people have signed up in the past 30 days.</p>';
     while ($user = mysqli_fetch_assoc($result)) {
-        $user = array_map('stripslashes_nullsafe', $user);
+        $user = array_map(stripslashes_nullsafe(...), $user);
         $page_body .= '<div class="user">';
         if (!empty($user['url'])) {
             $page_body .= '<a href="' . $user['url'] . '">';
@@ -222,7 +222,7 @@ if (mysqli_num_rows($result) > 0) {
 		<p>These are the last ten organizations to start keeping portfolios.</p>
 		<p>';
     while ($organization = mysqli_fetch_array($result)) {
-        $organization = array_map('stripslashes_nullsafe', $organization);
+        $organization = array_map(stripslashes_nullsafe(...), $organization);
         $page_body .= '<a href="/portfolios/' . $organization['url'] . '/">'
             . $organization['name'] . '</a>, ';
     }
@@ -281,13 +281,13 @@ if (mysqli_num_rows($result) > 0) {
 			<thead><tr><th>Year</th><th>Title</th><th>Views</th></tr></thead>
 			<tbody>';
     while ($bill = mysqli_fetch_array($result)) {
-        $bill = array_map('stripslashes_nullsafe', $bill);
+        $bill = array_map(stripslashes_nullsafe(...), $bill);
         $bill['number'] = strtolower($bill['number']);
         $page_body .= '
 			<tr>
 				<td>' . $bill['year'] . '</td>
 				<td><a href="/bill/' . $bill['year'] . '/' . $bill['number'] . '/">'
-                . strtoupper($bill['number']) . ': ' . $bill['catch_line'] . '</a></td>
+                . strtoupper($bill['number']) . ': ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</a></td>
 				<td>' . $bill['views'] . '</td>
 			</tr>';
     }

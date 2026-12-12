@@ -122,8 +122,8 @@ function display_form($form_data)
 }
 
 if (isset($_POST['submit'])) {
-    $form_data = array_map('stripslashes_nullsafe', $_POST['form_data']);
-    $form_data = array_map('trim', $_POST['form_data']);
+    $form_data = array_map(stripslashes_nullsafe(...), $_POST['form_data']);
+    $form_data = array_map(trim(...), $_POST['form_data']);
 
     # Alert users to mistakes.
     if (empty($form_data['email'])) {
@@ -151,9 +151,7 @@ if (isset($_POST['submit'])) {
 			</div>';
     } else {
         # Clean up the data to be inserted into the database.
-        $form_data = array_map(function ($field) {
-            return mysqli_real_escape_string($GLOBALS['db'], $field);
-        }, $_POST['form_data']);
+        $form_data = array_map(fn($field) => mysqli_real_escape_string($GLOBALS['db'], $field), $_POST['form_data']);
 
         # A blank mailing list variable is a "no."
         if (empty($form_data['mailing_list'])) {
@@ -246,7 +244,7 @@ if (!isset($_POST['submit'])) {
     }
     $user_data = mysqli_fetch_array($result);
 
-    $user_data = array_map('stripslashes_nullsafe', $user_data);
+    $user_data = array_map(stripslashes_nullsafe(...), $user_data);
 
     # Display the account editing form.
     $page_body .= @display_form($user_data);
@@ -282,7 +280,7 @@ if (!isset($_POST['submit'])) {
         $page_body .= '<p>The following are the ten comments that you have made most recently.</p>';
         foreach ($comments as $comment) {
             $page_body .= '<h3><a href="/bill/' . $comment['bill_year'] . '/' . $comment['bill_number'] . '/">'
-                . mb_strtoupper($comment['bill_number']) . '</a>: ' . $comment['catch_line']
+                . mb_strtoupper($comment['bill_number']) . '</a>: ' . htmlspecialchars((string) $comment['catch_line'], ENT_QUOTES)
                 . ' (' . $comment['date'] . ')</h3>
 				' . nl2p($comment['comment']);
         }

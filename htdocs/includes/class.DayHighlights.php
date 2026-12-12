@@ -48,14 +48,14 @@ class DayHighlights
     ];
 
     /** At most this many legislators who spoke count. */
-    private const MAX_SPEAKERS = 8;
+    private const int MAX_SPEAKERS = 8;
 
     /** How many highlights a day has, at most and (if it has that many candidates) at least. */
     public const MAX_HIGHLIGHTS = 10;
     public const MIN_HIGHLIGHTS = 5;
 
     /** Past the minimum, a bill needs this fraction of the top bill's score to be a highlight. */
-    private const RELATIVE_CUTOFF = 0.5;
+    private const float RELATIVE_CUTOFF = 0.5;
 
     /** At most this many highlights are any one legislator's bills. */
     public const MAX_PER_PATRON = 2;
@@ -64,19 +64,19 @@ class DayHighlights
     public const MIN_PER_CHAMBER = 2;
 
     /** News stories count from this many days before a day to this many after. */
-    private const NEWS_DAYS = 3;
+    private const int NEWS_DAYS = 3;
 
     /** Chyrons of a bill more than this many seconds apart are separate discussions of it. */
-    private const CLIP_GAP = 30;
+    private const int CLIP_GAP = 30;
 
     /** How much earlier than a discussion's first chyron its clip starts, in seconds. */
-    private const CLIP_LEAD = 3;
+    private const int CLIP_LEAD = 3;
 
     /**
      * Legislators on screen this many seconds before or after a discussion's chyrons count as having
      * spoken in it.
      */
-    private const SPEAKER_MARGIN = 10;
+    private const int SPEAKER_MARGIN = 10;
 
     /**
      * How much of each clip the day's highlight reel plays, in seconds: the start of the clip (the
@@ -111,7 +111,7 @@ class DayHighlights
                 return [];
             }
             return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-        } catch (mysqli_sql_exception $e) {
+        } catch (mysqli_sql_exception) {
             return [];
         }
     }
@@ -124,7 +124,7 @@ class DayHighlights
      */
     private static function id_list(array $ids): string
     {
-        return implode(',', array_map('intval', $ids)) ?: '0';
+        return implode(',', array_map(intval(...), $ids)) ?: '0';
     }
 
     /**
@@ -944,7 +944,7 @@ class DayHighlights
         return [
             'number' => $row['number'],
             'year' => (int) $row['year'],
-            'catch_line' => html_entity_decode((string) $row['catch_line'], ENT_QUOTES),
+            'catch_line' => $row['catch_line'],
             'url' => 'https://www.richmondsunlight.com/bill/' . $row['year'] . '/' . $row['number'] . '/',
         ];
     }

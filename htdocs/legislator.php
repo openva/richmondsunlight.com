@@ -221,14 +221,14 @@ if (mysqli_num_rows($result) > 0) {
 			<h3>Newest Comments</h3>
 			<ul>';
     while ($comment = mysqli_fetch_array($result)) {
-        $comment = array_map('stripslashes_nullsafe', $comment);
+        $comment = array_map(stripslashes_nullsafe(...), $comment);
         if (mb_strlen($comment['comment']) > 175) {
             $comment['comment'] = preg_replace('#<blockquote>(.*)</blockquote>#D', '', $comment['comment']);
             $comment['comment'] = strip_tags($comment['comment']);
             $comment['comment'] = mb_substr($comment['comment'], 0, 120) . '...';
         }
         $page_sidebar .= '
-				<li style="margin-bottom: .75em;"><strong>' . mb_strtoupper($comment['bill_number']) . ': ' . $comment['bill_catch_line'] . '</strong><br />
+				<li style="margin-bottom: .75em;"><strong>' . mb_strtoupper($comment['bill_number']) . ': ' . htmlspecialchars((string) $comment['bill_catch_line'], ENT_QUOTES) . '</strong><br />
 				<a href="/bill/' . $comment['year'] . '/' . $comment['bill_number'] . '/#comment-' . $comment['number'] . '">' . $comment['name'] . ' writes:</a>
 				' . $comment['comment'] . '</li>';
     }
@@ -338,7 +338,7 @@ $page_body .= '</div>
 
 // The counties and cities that a current legislator's district represents.
 if (empty($legislator['date_ended']) && !empty($legislator['district_id'])) {
-    $localities = (new Places())->forDistrict((int) $legislator['district_id']);
+    $localities = new Places()->forDistrict((int) $legislator['district_id']);
     if (count($localities) > 0) {
         $links = [];
         foreach ($localities as $locality) {
@@ -778,13 +778,13 @@ if (count($video_clips) > 0) {
                 . $date . '</time> · ' . Video::clock($clip['duration']) . '</span>'
                 . ($bill ? '
 							<span class="clip-player-topic">' . $bill_number . ': '
-                    . htmlspecialchars(html_entity_decode((string) $bill['catch_line'], ENT_QUOTES)) . '</span>' : '') . '
+                    . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</span>' : '') . '
 						</button>
 					</h3>
 					<div class="clip-player-transcript video-transcript" id="' . $id . '-transcript">'
                 . ($bill ? '
 						<p class="clip-player-about">About <a href="/bill/' . $bill['year'] . '/' . $bill['number'] . '/">'
-                    . $bill_number . '</a>, ' . htmlspecialchars(html_entity_decode((string) $bill['catch_line'], ENT_QUOTES)) . '</p>' : '') . '
+                    . $bill_number . '</a>, ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</p>' : '') . '
 						<div data-transcript-src="/video-transcript.php?file=' . $clip['file_id']
                 . '&amp;start=' . $clip['start'] . '&amp;end=' . $clip['end'] . '"></div>'
                 . (!empty($clip['slug']) ? '
@@ -838,7 +838,7 @@ if (isset($legislator['bills']) && count($legislator['bills']) > 0) {
         $page_body .= '<div id="' . $year . '" class="bills"><ul>';
 
         foreach ($year_bills as $bill) {
-            $page_body .= '<li><a href="/bill/' . $bill['year'] . '/' . mb_strtolower($bill['number']) . '/" class="balloon">' . mb_strtoupper($bill['number']) . balloon($bill, 'bill-noleg') . '</a>: ' . $bill['catch_line'] . '</li>';
+            $page_body .= '<li><a href="/bill/' . $bill['year'] . '/' . mb_strtolower($bill['number']) . '/" class="balloon">' . mb_strtoupper($bill['number']) . balloon($bill, 'bill-noleg') . '</a>: ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</li>';
         }
 
         $page_body .= '</ul></div>';

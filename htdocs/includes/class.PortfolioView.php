@@ -263,7 +263,7 @@ class PortfolioView
         $rows = '';
         $hidden = [];
         while ($result && ($bill = mysqli_fetch_array($result))) {
-            $bill = array_map('stripslashes_nullsafe', $bill);
+            $bill = array_map(stripslashes_nullsafe(...), $bill);
             $record = $hash . '-' . (int) $bill['record_id'];
             if ($bill['excluded'] == 'y') {
                 $hidden[] = self::hidden_bill($bill, $record);
@@ -348,7 +348,7 @@ class PortfolioView
         return '
 				<tr' . ($changed ? ' class="changed"' : '') . '>
 					<td><a href="/bill/' . SESSION_YEAR . '/' . $bill['number'] . '/">' . $number . '</a></td>
-					<td>' . $bill['catch_line'] . '</td>
+					<td>' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</td>
 					<td>' . $bill['last_action'] . '</td>
 					<td data-sort-value="' . $timestamp . '">' . $bill['last_date'] . '</td>
 					<td class="options">' . $button . '
@@ -375,7 +375,7 @@ class PortfolioView
     private static function hidden_bill(array $bill, string $record): string
     {
         return '<li><a href="/bill/' . SESSION_YEAR . '/' . $bill['number'] . '/">' . mb_strtoupper($bill['number']) . '</a>: '
-            . $bill['catch_line'] . '
+            . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '
 				<form method="post" action="/photosynthesis/process-actions.php" class="show-bill">
 					' . Csrf::field() . '
 					<input type="hidden" name="show-bill" value="' . $record . '" />
@@ -425,7 +425,7 @@ class PortfolioView
     private static function tag_inputs(array $form_data, string $p): string
     {
         $list_id = $p . 'smart-tags-' . (isset($form_data['id']) ? (int) $form_data['id'] : 'new');
-        $saved = array_values(array_filter((array) $form_data['tags'], 'is_string'));
+        $saved = array_values(array_filter((array) $form_data['tags'], is_string(...)));
         $boxes = min(Portfolio::MAX_TAGS, max(3, count($saved) + 1));
 
         $html = '';

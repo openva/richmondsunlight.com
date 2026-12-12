@@ -78,8 +78,8 @@ if (mysqli_num_rows($result) == 0) {
 }
 
 $bill = mysqli_fetch_assoc($result);
-$bill = array_map('stripslashes_nullsafe', $bill);
-$bill = array_map('trim', $bill);
+$bill = array_map(stripslashes_nullsafe(...), $bill);
+$bill = array_map(trim(...), $bill);
 $session_year = $bill['year'];
 
 /*
@@ -141,7 +141,7 @@ if (mysqli_num_rows($result) > 0) {
 }
 
 
-$page_title = mb_strtoupper($bill['number']) . ': ' . $bill['catch_line'];
+$page_title = mb_strtoupper($bill['number']) . ': ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES);
 $page_body = '<p>';
 if (!empty($bill['committee_name'])) {
     $page_body .= 'This vote on <a href="/bill/' . $year . '/' . $bill['number'] . '/">' . mb_strtoupper($bill['number']) . '</a>
@@ -180,9 +180,7 @@ foreach ($legislators as $legislator) {
 # sure that they're listed everywhere, with a "0".
 foreach ($parties as $party => $blargh) {
     foreach ($graph as &$vote) {
-        if (!isset($vote[$party])) {
-            $vote[$party] = 0;
-        }
+        $vote[$party] ??= 0;
     }
     unset($vote);
 }
@@ -314,7 +312,7 @@ foreach ($legislators as $legislator) {
 			<h2>' . $display_vote . '</h2>
 		<ul>';
     }
-    $legislator = array_map('stripslashes_nullsafe', $legislator);
+    $legislator = array_map(stripslashes_nullsafe(...), $legislator);
     $legislator['patron'] = $legislator['name'];
     $legislator['patron_suffix'] = '(' . $legislator['party'] . '-' . $legislator['district'] . ')';
     $legislator['patron_chamber'] = $legislator['chamber'];

@@ -481,12 +481,15 @@ a.balloon div {
 	font-size: .85em;
 	margin-top: 0;
 }
-#body-search .paging ul {
-	list-style-type: none;
+/* The page numbers, in a row. (Not floated, so that what follows them starts below them.) */
+#body-search ul.paging {
+	display: flex;
+	flex-wrap: wrap;
+	list-style: none;
+	margin: 1em 0;
+	padding: 0;
 }
 	#body-search .paging li {
-		text-align: left;
-		float: left;
 		list-style: none;
 	}
 		#body-search .paging li a {

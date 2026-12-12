@@ -44,13 +44,13 @@ if (!is_object($bill) || isset($bill->error) || empty($bill->id)) {
 $bill = (array) $bill;
 
 if (
-    mb_strpos($bill['number'], 'hr') !== false
+    str_contains($bill['number'], 'hr')
     ||
-    mb_strpos($bill['number'], 'hjr') !== false
+    str_contains($bill['number'], 'hjr')
     ||
-    mb_strpos($bill['number'], 'sr') !== false
+    str_contains($bill['number'], 'sr')
     ||
-    mb_strpos($bill['number'], 'sjr') !== false
+    str_contains($bill['number'], 'sjr')
 ) {
     $bill['type'] = 'resolution';
 } else {
@@ -112,7 +112,7 @@ if ($result == false) {
 
 $versions = [];
 while ($version = mysqli_fetch_array($result, MYSQLI_ASSOC)) {
-    $version = array_map('stripslashes_nullsafe', $version);
+    $version = array_map(stripslashes_nullsafe(...), $version);
 
     # The HTML for amended versions of bills is beastly. Clean it up.
     $version['text'] = str_replace('<center><b><br><center><b>', '<center><b>', $version['text']);
@@ -147,7 +147,7 @@ while ($version = mysqli_fetch_array($result, MYSQLI_ASSOC)) {
     # If we have a list of terms (in regular expression form), then wrap every use of
     # that term with <span class="dictionary"></span>.
     if (isset($term_pcres)) {
-        $version['text'] = preg_replace_callback($term_pcres, 'replace_terms', $version['text']);
+        $version['text'] = preg_replace_callback($term_pcres, replace_terms(...), $version['text']);
     }
 
     # Every set of centered hyphens should become an HR.
@@ -209,7 +209,7 @@ if (count($versions) === 0) {
 $session_year = $bill['year'];
 
 # PAGE METADATA
-$page_title = mb_strtoupper($bill['number']) . ': ' . $bill['catch_line'];
+$page_title = mb_strtoupper($bill['number']) . ': ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES);
 $site_section = 'bills';
 
 # PAGE SIDEBAR

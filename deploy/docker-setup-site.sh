@@ -90,13 +90,13 @@ if [[ -f /var/lib/manticore/bills.sph && -f /var/lib/manticore/bills_delta.sph \
     && -f /var/lib/manticore/people.sph && -f /var/lib/manticore/committees.sph \
     && -f /var/lib/manticore/videos.sph && -f /var/lib/manticore/videos_delta.sph ]]; then
     pgrep -x searchd > /dev/null || searchd
-    rs-search-reindex manticore nightly
+    rs-search-reindex nightly
 else
     if pgrep -x searchd > /dev/null; then
         pkill -x searchd
         while pgrep -x searchd > /dev/null; do sleep 0.5; done
     fi
     rm -f /run/manticore/searchd.pid
-    rs-search-reindex manticore nightly
+    rs-search-reindex nightly
     searchd
 fi

@@ -20,7 +20,7 @@ class Day
      * Bill actions that are paperwork, not something that a chamber or a committee did. They're
      * left out of days entirely.
      */
-    private const PAPERWORK = [
+    private const array PAPERWORK = [
         '/^Fiscal Impact/i',
         '/^Impact statement/i',
         '/^(?:(?:House|Senate)\s+)?(?:sub)?committee offered\b/i',
@@ -51,30 +51,30 @@ class Day
      * Bill actions that a committee takes, and that name it. Each pattern's last group is the
      * committee's name, and its outcome is what the action does to the bill.
      */
-    private const COMMITTEE_ACTIONS = [
+    private const array COMMITTEE_ACTIONS = [
         ['/^Reported from (.+?)(?=\s+with\s|\s+and\s+(?:re)?referred|\s*\(|$)/i', 'advanced'],
         ['/^Incorporated (?:by|in(?:to)?) (.+?)(?=\s*\(|\s+by voice vote|$)/i', 'incorporated'],
         ['/^(?:Passed by indefinitely|Continued to \d{4}|Tabled|Left|Failed to report(?: \(defeated\))?|Stricken at (?:the )?request of (?:the )?Patron|Stricken from docket|Laid on the table) (?:in|by) (.+?)(?=\s*\(|\s+with\s|\s+by voice vote|$)/i', 'stopped'],
     ];
 
     /** Meetings that are a chamber's floor session, rather than a committee's. */
-    private const FLOOR_MEETING = '/^(?:House|Senate)\b.*\b(?:Session|Convenes|Floor)\b/i';
+    private const string FLOOR_MEETING = '/^(?:House|Senate)\b.*\b(?:Session|Convenes|Floor)\b/i';
 
     /** The SQL condition that leaves out party caucuses, which aren't meetings of the legislature. */
-    private const MEETING_FILTER = '(meetings.committee_id IS NOT NULL OR meetings.description NOT LIKE "%Caucus%")';
+    private const string MEETING_FILTER = '(meetings.committee_id IS NOT NULL OR meetings.description NOT LIKE "%Caucus%")';
 
     /**
      * Bill actions that show that something happened that day (a vote, or a decision), as a
      * MariaDB regular expression. bills_status.status is case-insensitive.
      */
-    private const DECISIVE_ACTION = '[0-9]+-Y [0-9]+-N|voice vote|^(Reported|Passed|Read third|Agreed|Defeated|Continued to|Left in|Tabled|Stricken|Incorporated by|Subcommittee)';
+    private const string DECISIVE_ACTION = '[0-9]+-Y [0-9]+-N|voice vote|^(Reported|Passed|Read third|Agreed|Defeated|Continued to|Left in|Tabled|Stricken|Incorporated by|Subcommittee)';
 
     /**
      * Bill actions that only happen on the floor, as a MariaDB regular expression: readings, and
      * floor procedure, and any recorded vote that isn't a committee's.
      */
-    private const FLOOR_ACTION = '^(Read (first|second|third) time|Passed by (for the day|temporarily)|Constitutional reading|Rules suspended|Engrossed)|(passed|agreed to by|defeated by) (House|Senate)';
-    private const COMMITTEE_ACTION = '^(Reported|Passed by indefinitely|Continued to|Left in|Tabled|Stricken|Incorporated by|Subcommittee|Failed to report|Referred|Rereferred|Assigned)';
+    private const string FLOOR_ACTION = '^(Read (first|second|third) time|Passed by (for the day|temporarily)|Constitutional reading|Rules suspended|Engrossed)|(passed|agreed to by|defeated by) (House|Senate)';
+    private const string COMMITTEE_ACTION = '^(Reported|Passed by indefinitely|Continued to|Left in|Tabled|Stricken|Incorporated by|Subcommittee|Failed to report|Referred|Rereferred|Assigned)';
 
     /** All committees, by ID, loaded once. */
     private static ?array $committees = null;
@@ -579,7 +579,7 @@ class Day
         return [
             'number' => $row['number'],
             'year' => (int) $row['year'],
-            'catch_line' => html_entity_decode((string) $row['catch_line'], ENT_QUOTES),
+            'catch_line' => $row['catch_line'],
             'url' => 'https://www.richmondsunlight.com/bill/' . $row['year'] . '/' . $row['number'] . '/',
             'patron' => !empty($row['patron_name'])
                 ? ['name' => $row['patron_name'], 'shortname' => $row['patron_shortname']]
@@ -1094,7 +1094,7 @@ class Day
             $chambers = [];
         }
 
-        $meetings = array_map([self::class, 'finished_meeting'], self::sorted_meetings($meetings));
+        $meetings = array_map(self::finished_meeting(...), self::sorted_meetings($meetings));
 
         $chambers = array_values(array_filter(
             [$chambers['house'] ?? null, $chambers['senate'] ?? null],
@@ -1153,7 +1153,7 @@ class Day
             // Deprecated: the schedule's pages are now days' pages.
             'schedule_url' => self::url($date),
             'floor' => $floor_times,
-            'meetings' => array_map([self::class, 'finished_meeting'], self::sorted_meetings($meetings)),
+            'meetings' => array_map(self::finished_meeting(...), self::sorted_meetings($meetings)),
         ];
     }
 

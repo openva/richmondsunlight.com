@@ -66,8 +66,8 @@ function database_settings(string $file): array
         fwrite(STDERR, "Can't read the bills source from " . $file . "\n");
         exit(1);
     }
-    $settings = array();
-    foreach (array('host', 'user', 'pass', 'db', 'port') as $name) {
+    $settings = [];
+    foreach (['host', 'user', 'pass', 'db', 'port'] as $name) {
         if (!preg_match('/^\s*sql_' . $name . '\s*=\s*(.*?)\s*$/m', $block[1], $match)) {
             fwrite(STDERR, "No sql_" . $name . " in " . $file . "\n");
             exit(1);
@@ -127,8 +127,9 @@ function document(int $id, array $fields, array $attributes): void
     echo $xml, "</sphinx:document>\n";
 }
 
-$fields = array('title', 'description', 'committee', 'bills', 'legislators', 'text');
-$attributes = array('kind', 'file_id', 'date', 'chamber', 'committee_id', 'start', 'end', 'speaker');
+$fields = ['title', 'description', 'committee', 'bills', 'legislators', 'text'];
+$attributes = ['kind', 'file_id', 'date', 'chamber', 'committee_id', 'start', 'end', 'speaker'];
+# Manticore's xmlpipe2 format, whose elements keep Sphinx's namespace.
 echo '<?xml version="1.0" encoding="utf-8"?>', "\n", '<sphinx:docset><sphinx:schema>';
 foreach ($fields as $name) {
     echo '<sphinx:field name="', $name, '"/>';
@@ -149,7 +150,7 @@ if ($since !== null) {
 }
 
 # Each video, with what it's about, from its chyrons. Kept, by ID, for its passages' attributes.
-$videos = array();
+$videos = [];
 $result = query($db, '
     SELECT files.id, files.title, files.description, files.chamber, files.committee_id,
         UNIX_TIMESTAMP(CONVERT_TZ(files.date, @@session.time_zone, "+00:00")) AS date,
@@ -168,25 +169,25 @@ $result = query($db, '
     LEFT JOIN committees ON committees.id = files.committee_id
     WHERE ' . $where);
 while ($video = mysqli_fetch_assoc($result)) {
-    $attributes = array(
+    $attributes = [
         'kind'         => 1,
         'file_id'      => $video['id'],
         'date'         => $video['date'],
-        'chamber'      => array('house' => 1, 'senate' => 2)[$video['chamber']] ?? 0,
+        'chamber'      => ['house' => 1, 'senate' => 2][$video['chamber']] ?? 0,
         'committee_id' => $video['committee_id'],
         'start'        => 0,
         'end'          => 0,
         'speaker'      => 0,
-    );
+    ];
     $videos[$video['id']] = $attributes;
-    document($video['id'] * ID_SPAN, array(
+    document($video['id'] * ID_SPAN, [
         'title'       => $video['title'],
         'description' => $video['description'],
         'committee'   => $video['committee'],
         'bills'       => $video['bills'],
         'legislators' => $video['legislators'],
         'text'        => '',
-    ), $attributes);
+    ], $attributes);
 }
 mysqli_free_result($result);
 
@@ -199,12 +200,12 @@ function passages(array $lines, array $video): void
                 . " passages; the rest aren't indexed.\n");
             break;
         }
-        document($video['file_id'] * ID_SPAN + $number + 1, array('text' => $passage['text']), array(
+        document($video['file_id'] * ID_SPAN + $number + 1, ['text' => $passage['text']], [
             'kind'    => 2,
             'start'   => (int) $passage['start'],
             'end'     => (int) ceil($passage['end']),
             'speaker' => (int) $passage['speaker'],
-        ) + $video);
+        ] + $video);
     }
 }
 
@@ -223,22 +224,22 @@ if (count($videos) > 0) {
         ORDER BY video_transcript.file_id, video_transcript.time_start, video_transcript.id',
         MYSQLI_USE_RESULT);
     $file_id = null;
-    $lines = array();
+    $lines = [];
     while ($line = mysqli_fetch_assoc($result)) {
         if ($line['file_id'] !== $file_id) {
             if ($file_id !== null) {
                 passages($lines, $videos[$file_id]);
             }
             $file_id = $line['file_id'];
-            $lines = array();
+            $lines = [];
         }
-        $lines[] = array(
+        $lines[] = [
             'id'          => (int) $line['id'],
             'start'       => (float) $line['start'],
             'new_speaker' => (bool) $line['new_speaker'],
             'speaker'     => $line['speaker'] === null ? null : (int) $line['speaker'],
             'text'        => $line['text'],
-        );
+        ];
     }
     if ($file_id !== null) {
         passages($lines, $videos[$file_id]);

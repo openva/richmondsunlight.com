@@ -54,7 +54,7 @@ if (!empty($_GET['tagless'])) {
 }
 
 # Initialize variables. Committee and tag listings aren't for a single year.
-$year = $year ?? null;
+$year ??= null;
 $html_head = '';
 $page_body = '';
 
@@ -187,7 +187,7 @@ if ($num_results > 0) {
 
     # Loop through the bill results.
     while ($bill = mysqli_fetch_array($result)) {
-        $bill = array_map('stripslashes_nullsafe', $bill);
+        $bill = array_map(stripslashes_nullsafe(...), $bill);
 
         # Simplify the status text.
         if (mb_stristr($bill['status'], 'failed') !== false) {
@@ -234,7 +234,7 @@ if ($num_results > 0) {
 						<td><a href="/bill/' . $bill['year'] . '/' . $bill['number'] .
                             '/" class="balloon">' . mb_strtoupper($bill['number']) .
                             balloon($bill, 'bill') . '</a></td>
-						<td>' . $bill['catch_line'] . '</td>
+						<td>' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</td>
 						<td>' . $bill['status'] . '</td>
 					</tr>';
     }
@@ -376,7 +376,7 @@ if (!empty($year)) {
         $top_tag = 1;
         $top_tag_size = 3;
         while ($tag = mysqli_fetch_array($result)) {
-            $tags[] = array_map('stripslashes_nullsafe', $tag);
+            $tags[] = array_map(stripslashes_nullsafe(...), $tag);
             if (($tag['count'] > $top_tag) && ($tag['tag'] != 'commendation')) {
                 $top_tag = $tag['count'];
             }
@@ -421,7 +421,7 @@ if (!empty($tag)) {
 		<h3>Related Tag Cloud</h3>
 		<div class="tags">';
         while ($tag_data = mysqli_fetch_array($result)) {
-            $tags[] = array_map('stripslashes_nullsafe', $tag_data);
+            $tags[] = array_map(stripslashes_nullsafe(...), $tag_data);
         }
         for ($i = 0; $i < count($tags); $i++) {
             $font_size = round(sqrt($tags[$i]['count']), 2);

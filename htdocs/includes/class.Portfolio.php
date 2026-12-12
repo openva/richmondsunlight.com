@@ -146,7 +146,7 @@ class Portfolio
                 SET user_id = ?, last_access = NOW(), unsub_hash = ?, date_created = NOW()',
                 [$user_id, $hash]
             );
-        } catch (mysqli_sql_exception $e) {
+        } catch (mysqli_sql_exception) {
             // The user doesn't exist (a test, or a deleted account).
         }
     }
@@ -239,7 +239,7 @@ class Portfolio
         $result = mysqli_execute_query($GLOBALS['db'], $sql, $params);
         $trackers = [];
         while ($result && ($row = mysqli_fetch_assoc($result))) {
-            $row = array_map('stripslashes_nullsafe', $row);
+            $row = array_map(stripslashes_nullsafe(...), $row);
             $trackers[] = ['name' => self::public_name($row['user_name'], $row['organization']), 'hash' => $row['hash']];
         }
         return $trackers;
@@ -320,7 +320,7 @@ class Portfolio
             }
             foreach ($portfolio['bills'] as $bill) {
                 $html .= '<div class="bill"><a href="/bill/' . SESSION_YEAR . '/' . self::text($bill['number']) . '/">'
-                    . self::text(strtoupper($bill['number'])) . '</a>: ' . $bill['catch_line']
+                    . self::text(strtoupper($bill['number'])) . '</a>: ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES)
                     . ($bill['date'] ? ' <span class="last-updated">Updated&nbsp;' . date('n/j/Y', strtotime($bill['date'])) . '</span>' : '')
                     . '</div>';
             }
@@ -381,7 +381,7 @@ class Portfolio
         if (!$row) {
             return null;
         }
-        $row = array_map('stripslashes_nullsafe', $row);
+        $row = array_map(stripslashes_nullsafe(...), $row);
         $portfolio = self::typed(array_diff_key($row, array_flip(['user_name', 'organization', 'url'])));
         $portfolio['user_id'] = (int) $portfolio['user_id'];
         $portfolio['owner'] = self::public_name($row['user_name'], $row['organization']);
@@ -405,7 +405,7 @@ class Portfolio
      */
     private static function criteria_for(array $watch_list_ids, int $user_id): array
     {
-        $ids = array_values(array_unique(array_map('intval', $watch_list_ids)));
+        $ids = array_values(array_unique(array_map(intval(...), $watch_list_ids)));
         if (count($ids) == 0) {
             return [];
         }
@@ -558,7 +558,7 @@ class Portfolio
         $result = mysqli_execute_query($GLOBALS['db'], $sql, [$portfolio_id, SESSION_ID]);
         $bills = [];
         while ($result && ($bill = mysqli_fetch_assoc($result))) {
-            $bill = array_map('stripslashes_nullsafe', $bill);
+            $bill = array_map(stripslashes_nullsafe(...), $bill);
             $number = strtolower($bill['number']);
             $bills[] = [
                 'number' => $number,
@@ -832,7 +832,7 @@ class Portfolio
             $sql[] = '(bills.last_committee_id = ?
                 OR EXISTS (SELECT 1 FROM dockets JOIN committees ON committees.id = dockets.committee_id
                     WHERE dockets.bill_id = bills.id AND (committees.id = ? OR committees.parent_id = ?))'
-                . (count($referred) > 0 ? ' OR bills.id IN (' . implode(', ', array_map('intval', $referred)) . ')' : '')
+                . (count($referred) > 0 ? ' OR bills.id IN (' . implode(', ', array_map(intval(...), $referred)) . ')' : '')
                 . ')';
             array_push($params, $committee_id, $committee_id, $committee_id);
             $any = true;
@@ -1188,7 +1188,7 @@ class Portfolio
                 'INSERT INTO dashboard_bills SET user_id = ?, bill_id = ?, portfolio_id = ?, date_created = NOW()',
                 [$user_id, $bill['id'], $portfolio['id']]
             );
-        } catch (mysqli_sql_exception $e) {
+        } catch (mysqli_sql_exception) {
             $added = false;
         }
         if (!$added) {
@@ -1260,7 +1260,7 @@ class Portfolio
      */
     public static function expire_bills(array $bill_ids): void
     {
-        $bill_ids = array_values(array_unique(array_map('intval', $bill_ids)));
+        $bill_ids = array_values(array_unique(array_map(intval(...), $bill_ids)));
         if (count($bill_ids) == 0) {
             return;
         }

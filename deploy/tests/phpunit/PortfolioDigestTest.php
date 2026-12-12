@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
  */
 class PortfolioDigestTest extends TestCase
 {
-    private const SINCE = '2026-01-26 07:00:00';
+    private const string SINCE = '2026-01-26 07:00:00';
 
     /**
      * A user with two portfolios: "Education" (bills 1 and 2) and "Water" (bills 2 and 3).
@@ -150,6 +150,17 @@ class PortfolioDigestTest extends TestCase
 
         $this->assertSame('<https://www.richmondsunlight.com/portfolios/unsubscribe/abcd1234/>', $message['headers']['List-Unsubscribe']);
         $this->assertSame('List-Unsubscribe=One-Click', $message['headers']['List-Unsubscribe-Post']);
+
+        // An action that fails a bill says so, as well as what LIS called it.
+        $failed = $this->action('Left in Courts of Justice', '2026-01-27 06:00:00', '2026-11-17 05:00:00');
+        $failed['translation'] = 'failed committee';
+        $passed = $this->action('Reported from Courts of Justice');
+        $passed['translation'] = 'passed committee';
+        $news = [1 => $this->bill('sb821', 'Kratom', [$passed, $failed])];
+        $message = PortfolioDigest::render($recipient, PortfolioDigest::digest($recipient, $news, self::SINCE));
+        $this->assertStringContainsString('November 17: Failed in committee (Left in Courts of Justice)', $message['text']);
+        $this->assertStringContainsString('November 17: <strong>Failed in committee</strong> (Left in Courts of Justice)', $message['html']);
+        $this->assertStringContainsString('January 26: Reported from Courts of Justice' . "\n", $message['text']);
 
         // One bill is named in the subject.
         $one = PortfolioDigest::render($recipient, PortfolioDigest::digest($recipient, [3 => $actions[3]], self::SINCE));

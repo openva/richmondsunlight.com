@@ -105,12 +105,12 @@ if (mysqli_num_rows($result) > 0) {
 			</thead>
 			<tbody>';
     while ($vote = mysqli_fetch_array($result)) {
-        $vote = array_map('stripslashes_nullsafe', $vote);
+        $vote = array_map(stripslashes_nullsafe(...), $vote);
         $page_body .= '
 			<tr>
 				<td><a href="/bill/' . $year . '/' . $vote['bill_number'] . '/">'
                     . mb_strtoupper($vote['bill_number']) . '</a></td>
-				<td>' . $vote['catch_line'] . '</td>
+				<td>' . htmlspecialchars((string) $vote['catch_line'], ENT_QUOTES) . '</td>
 				<td>' . $vote['vote'] . '</td>
 				<td><a href="/bill/' . $year . '/' . $vote['bill_number'] . '/'
                     . mb_strtolower($vote['lis_id']) . '/">' . $vote['outcome'] . '</td>

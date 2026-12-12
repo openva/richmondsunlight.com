@@ -263,6 +263,10 @@ The pipeline runs on:
 
 - `mysqli_real_escape_string()` for all user input
 - HTMLPurifier for comment sanitization
+- Bills' catch lines (`bills.catch_line`) are plain text, so escape them
+  (`htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES)`) wherever they go in HTML, and
+  don't decode them. `Import::plain_catch_line()` makes them so. They were stored as HTML ("&amp;")
+  from 2024 until December 2026, when rs-machine's `utilities/plain_catch_lines.php` converted them
 - Session management via Memcached
 - CSRF protection on forms
 - Bot detection for analytics
