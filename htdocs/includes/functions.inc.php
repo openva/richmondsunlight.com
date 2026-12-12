@@ -24,7 +24,7 @@ function __autoload_libraries($name)
     }
 }
 
-spl_autoload_register('__autoload_libraries');
+spl_autoload_register(__autoload_libraries(...));
 
 # Connect to the database
 function connect_to_db()
@@ -60,7 +60,7 @@ function pivot($text)
     if (empty($text)) {
         return false;
     }
-    if (mb_strpos($text, ', ') !== false) {
+    if (str_contains($text, ', ')) {
         $str = explode(",", $text);
         $text = $str[1] . ' ' . $str[0];
         return trim($text);
@@ -79,7 +79,7 @@ function stripslashes_nullsafe($value)
 
 function array_map_multi($func, $arr)
 {
-    $newArr = array();
+    $newArr = [];
     foreach ($arr as $key => $value) {
         $newArr[$key] = (is_array($value) ? array_map_multi($func, $value) : $func($value));
     }
@@ -97,7 +97,8 @@ function search_form($q = '')
         $q = htmlspecialchars($q);
         $returned_data .= 'value="' . $q . '" ';
     }
-    $returned_data .= '/> <input type="submit" value="Search" class="submit" />';
+    $returned_data .= '/> <input type="submit" value="Search" class="submit" />
+		</form>';
     return $returned_data;
 }
 
@@ -142,7 +143,7 @@ function seconds_to_units($seconds)
 # Convert a HH:MM:SS timestamp to the total number of seconds represented by that elapsed time.
 function time_to_seconds($time = '00:00:00')
 {
-    list($h, $m, $s) = explode(':', $time);
+    [$h, $m, $s] = explode(':', $time);
     return ($h * 3600) + ($m * 60) + $s;
 }
 
@@ -188,7 +189,7 @@ if (!function_exists('create_user')) {
         }
         try {
             $result = mysqli_execute_query($GLOBALS['db'], $sql, $params);
-        } catch (mysqli_sql_exception $e) {
+        } catch (mysqli_sql_exception) {
             $result = false;
         }
         if ($result === false) {
@@ -250,7 +251,7 @@ function get_user()
         return false;
     }
     $user = mysqli_fetch_array($result, MYSQLI_ASSOC);
-    $user = array_map('stripslashes_nullsafe', $user);
+    $user = array_map(stripslashes_nullsafe(...), $user);
 
     # Cache this user's data, and save it for one hour. (User sessions are unlikely to last longer.)
     if (MEMCACHED_SERVER != '') {
@@ -294,7 +295,7 @@ function update_user(array $options)
     $params[] = $_SESSION['id'];
     try {
         $result = mysqli_execute_query($GLOBALS['db'], $sql, $params);
-    } catch (mysqli_sql_exception $e) {
+    } catch (mysqli_sql_exception) {
         $result = false;
     }
     if ($result === false) {
@@ -525,7 +526,7 @@ function first_sentences($html, $count = 4)
             && (
                 in_array(mb_strtolower(ltrim($word, '("“\'‘')), $abbreviations, true)
                 || preg_match('/^["“(]?\p{Lu}$/u', $word)
-                || mb_strpos($word, '.') !== false
+                || str_contains($word, '.')
             )
         ) {
             continue;
@@ -594,7 +595,7 @@ function send_rss_and_cache(string $name, string $rss, string $content_type = 'a
 function nl2p($pee, $br = true)
 {
 
-    $pre_tags = array();
+    $pre_tags = [];
 
     if (trim($pee) === '') {
         return '';
@@ -607,7 +608,7 @@ function nl2p($pee, $br = true)
      * Pre tags shouldn't be touched by autop.
      * Replace pre tags with placeholders and bring them back after autop.
      */
-    if (strpos($pee, '<pre') !== false) {
+    if (str_contains($pee, '<pre')) {
         $pee_parts = explode('</pre>', $pee);
         $last_pee  = array_pop($pee_parts);
         $pee       = '';
@@ -643,13 +644,13 @@ function nl2p($pee, $br = true)
     $pee = preg_replace('!(</' . $allblocks . '>)!', "$1\n\n", $pee);
 
     // Standardize newline characters to "\n".
-    $pee = str_replace(array( "\r\n", "\r" ), "\n", $pee);
+    $pee = str_replace([ "\r\n", "\r" ], "\n", $pee);
 
     // Find newlines in all elements and add placeholders.
-    $pee = wp_replace_in_html_tags($pee, array( "\n" => ' <!-- wpnl --> ' ));
+    $pee = wp_replace_in_html_tags($pee, [ "\n" => ' <!-- wpnl --> ' ]);
 
     // Collapse line breaks before and after <option> elements so they don't get autop'd.
-    if (strpos($pee, '<option') !== false) {
+    if (str_contains($pee, '<option')) {
         $pee = preg_replace('|\s*<option|', '<option', $pee);
         $pee = preg_replace('|</option>\s*|', '</option>', $pee);
     }
@@ -658,7 +659,7 @@ function nl2p($pee, $br = true)
      * Collapse line breaks inside <object> elements, before <param> and <embed> elements
      * so they don't get autop'd.
      */
-    if (strpos($pee, '</object>') !== false) {
+    if (str_contains($pee, '</object>')) {
         $pee = preg_replace('|(<object[^>]*>)\s*|', '$1', $pee);
         $pee = preg_replace('|\s*</object>|', '</object>', $pee);
         $pee = preg_replace('%\s*(</?(?:param|embed)[^>]*>)\s*%', '$1', $pee);
@@ -668,14 +669,14 @@ function nl2p($pee, $br = true)
      * Collapse line breaks inside <audio> and <video> elements,
      * before and after <source> and <track> elements.
      */
-    if (strpos($pee, '<source') !== false || strpos($pee, '<track') !== false) {
+    if (str_contains($pee, '<source') || str_contains($pee, '<track')) {
         $pee = preg_replace('%([<\[](?:audio|video)[^>\]]*[>\]])\s*%', '$1', $pee);
         $pee = preg_replace('%\s*([<\[]/(?:audio|video)[>\]])%', '$1', $pee);
         $pee = preg_replace('%\s*(<(?:source|track)[^>]*>)\s*%', '$1', $pee);
     }
 
     // Collapse line breaks before and after <figcaption> elements.
-    if (strpos($pee, '<figcaption') !== false) {
+    if (str_contains($pee, '<figcaption')) {
         $pee = preg_replace('|\s*(<figcaption[^>]*>)|', '$1', $pee);
         $pee = preg_replace('|</figcaption>\s*|', '</figcaption>', $pee);
     }
@@ -719,10 +720,10 @@ function nl2p($pee, $br = true)
     // Optionally insert line breaks.
     if ($br) {
         // Replace newlines that shouldn't be touched with a placeholder.
-        $pee = preg_replace_callback('/<(script|style).*?<\/\\1>/s', '_autop_newline_preservation_helper', $pee);
+        $pee = preg_replace_callback('/<(script|style).*?<\/\\1>/s', _autop_newline_preservation_helper(...), $pee);
 
         // Normalize <br>
-        $pee = str_replace(array( '<br>', '<br/>' ), '<br />', $pee);
+        $pee = str_replace([ '<br>', '<br/>' ], '<br />', $pee);
 
         // Replace any new line characters that aren't preceded by a <br /> with a <br />.
         $pee = preg_replace('|(?<!<br />)\s*\n|', "<br />\n", $pee);
@@ -744,8 +745,8 @@ function nl2p($pee, $br = true)
     }
 
     // Restore newlines in all elements.
-    if (false !== strpos($pee, '<!-- wpnl -->')) {
-        $pee = str_replace(array( ' <!-- wpnl --> ', '<!-- wpnl -->' ), "\n", $pee);
+    if (str_contains($pee, '<!-- wpnl -->')) {
+        $pee = str_replace([ ' <!-- wpnl --> ', '<!-- wpnl -->' ], "\n", $pee);
     }
 
     return $pee;
@@ -768,7 +769,7 @@ function wp_replace_in_html_tags($haystack, $replace_pairs)
 
         // Loop through delimiters (elements) only.
         for ($i = 1, $c = count($textarr); $i < $c; $i += 2) {
-            if (false !== strpos($textarr[ $i ], $needle)) {
+            if (str_contains($textarr[ $i ], $needle)) {
                 $textarr[ $i ] = str_replace($needle, $replace, $textarr[ $i ]);
                 $changed       = true;
             }
@@ -780,7 +781,7 @@ function wp_replace_in_html_tags($haystack, $replace_pairs)
         // Loop through delimiters (elements) only.
         for ($i = 1, $c = count($textarr); $i < $c; $i += 2) {
             foreach ($needles as $needle) {
-                if (false !== strpos($textarr[ $i ], $needle)) {
+                if (str_contains($textarr[ $i ], $needle)) {
                     $textarr[ $i ] = strtr($textarr[ $i ], $replace_pairs);
                     $changed       = true;
                     // After one strtr() break out of the foreach loop and look at next element.
@@ -791,7 +792,7 @@ function wp_replace_in_html_tags($haystack, $replace_pairs)
     }
 
     if ($changed) {
-        $haystack = implode($textarr);
+        $haystack = implode('', $textarr);
     }
 
     return $haystack;
@@ -901,7 +902,7 @@ function login_form()
 }
 
 
-function login_redirect()
+function login_redirect(): never
 {
     header('Location: http://' . $_SERVER['SERVER_NAME'] . '/login/?return_uri=' . $_SERVER['REQUEST_URI']);
     exit();
@@ -1051,12 +1052,12 @@ function json_error($text, $status_code = '400 OK')
         return false;
     }
 
-    $error = array('error',
-        array(
+    $error = ['error',
+        [
             'message' => 'An Error Occurred',
             'details' => $text
-        )
-    );
+        ]
+    ];
     $error = json_encode($error);
 
     /*
