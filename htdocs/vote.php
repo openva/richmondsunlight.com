@@ -29,7 +29,7 @@ $lis_id = mb_strtoupper((string) ($_GET['lis_id'] ?? ''));
 $year = (string) ($_GET['year'] ?? '');
 $bill = strtolower((string) ($_GET['bill'] ?? ''));
 if (
-    !preg_match('/^[A-Z0-9]{6,8}$/', $lis_id)
+    !preg_match('/^[A-Z0-9]{3,8}$/', $lis_id)
     || !preg_match('/^[0-9]{4}$/', $year)
     || !preg_match('/^[hs][bjr]{1,2}[0-9]{1,4}$/', $bill)
 ) {

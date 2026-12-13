@@ -970,7 +970,7 @@ class Day
             $vote = $what['vote'];
             if ($vote !== null) {
                 $vote['close'] = self::is_close($vote);
-                $vote['url'] = !empty($row['vote_id']) && preg_match('/^[A-Za-z0-9]{6,8}$/', (string) $row['lis_vote_id'])
+                $vote['url'] = !empty($row['vote_id']) && preg_match('/^[A-Za-z0-9]{3,8}$/', (string) $row['lis_vote_id'])
                     ? 'https://www.richmondsunlight.com/bill/' . $row['year'] . '/' . $row['number'] . '/'
                         . mb_strtolower($row['lis_vote_id']) . '/'
                     : null;
