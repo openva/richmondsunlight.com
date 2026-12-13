@@ -140,6 +140,42 @@ class DayHighlights
     }
 
     /**
+     * The most important thing done to a bill on a day, by action_points(). Of equals, one with a
+     * vote; and of those, if they're worth anything, the later, which is what stood at the end of
+     * the day: a bill defeated on the floor, and then reconsidered and passed, passed. (Of actions
+     * worth nothing, such as readings, the first.)
+     *
+     * @param array $actions A bill's actions that day, from Day::bills_acted_on() (at least one)
+     * @return array The action, its signal (or null), and its points
+     */
+    public static function main_action(array $actions): array
+    {
+        $best = null;
+        $best_signal = null;
+        $best_points = -1.0;
+        foreach ($actions as $action) {
+            [$signal, $points] = self::action_points($action);
+            $points += $action['vote'] !== null ? 0.01 : 0;
+            if ($points > $best_points || ($points === $best_points && $signal !== null && self::later($action, $best))) {
+                [$best, $best_signal, $best_points] = [$action, $signal, $points];
+            }
+        }
+
+        return [$best, $best_signal, floor($best_points)];
+    }
+
+    /**
+     * Whether one of a bill's actions on a day came after another, by their times ("12:59"). An
+     * action without a time, or at the same time, isn't later.
+     */
+    private static function later(array $action, array $than): bool
+    {
+        $time = (string) ($action['time'] ?? '');
+        $than_time = (string) ($than['time'] ?? '');
+        return $time !== '' && $than_time !== '' && $time > $than_time;
+    }
+
+    /**
      * What an action is worth, by what it did to the bill.
      *
      * @param array $action From Day::bills_acted_on()
@@ -489,17 +525,7 @@ class DayHighlights
                 $signals[] = ['signal' => $signal, 'value' => $value, 'points' => round($points, 2)];
             };
 
-            // The most important thing done to it. (Of equals, one with a vote.)
-            $best = null;
-            $best_points = -1.0;
-            foreach ($bill['actions'] as $action) {
-                [$signal, $points] = self::action_points($action);
-                $points += $action['vote'] !== null ? 0.01 : 0;
-                if ($points > $best_points) {
-                    [$best, $best_signal, $best_points] = [$action, $signal, $points];
-                }
-            }
-            $best_points = floor($best_points);
+            [$best, $best_signal, $best_points] = self::main_action($bill['actions']);
             $add('action', $best_signal ?? $best['type'], $best_points);
 
             // Its closest vote, and its most partisan one.

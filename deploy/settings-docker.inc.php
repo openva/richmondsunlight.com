@@ -140,6 +140,14 @@ rs_define('PORTFOLIO_EMAIL_ALLOWLIST', '');
 rs_define('DAILY_EMAIL', 'dry-run');
 rs_define('DAILY_EMAIL_ALLOWLIST', '');
 
+# Each evening's post to Bluesky about the day (rs-machine's day_post task; see
+# includes/class.DayPost.php). BLUESKY_POST is "off," "dry-run" (write the post and record it in
+# bluesky_posts, but don't post it), or "on." It posts as BLUESKY_HANDLE, with an app password
+# (Settings > Privacy and security > App passwords, on Bluesky), not the account's own password.
+rs_define('BLUESKY_POST', 'dry-run');
+rs_define('BLUESKY_HANDLE', 'richmondsunlight.com');
+rs_define('BLUESKY_APP_PASSWORD', '');
+
 # The SMTP server that email is sent through, or '' to send with PHP's mail(). (In Docker, it's
 # Mailpit, which keeps what it's sent, for tests.)
 rs_define('SMTP_HOST', 'mailpit');

@@ -142,6 +142,14 @@ rs_define('PORTFOLIO_EMAIL', 'on');
 # confirmed). It doesn't affect confirmation emails, which the website sends when people sign up.
 rs_define('DAILY_EMAIL', 'on');
 
+# Each evening's post to Bluesky about the day (rs-machine's day_post task; see
+# includes/class.DayPost.php). BLUESKY_POST is "off," "dry-run" (write the post and record it in
+# bluesky_posts, but don't post it), or "on." It posts as BLUESKY_HANDLE, with an app password
+# (Settings > Privacy and security > App passwords, on Bluesky), not the account's own password.
+rs_define('BLUESKY_POST', 'dry-run');
+rs_define('BLUESKY_HANDLE', 'richmondsunlight.com');
+rs_define('BLUESKY_APP_PASSWORD', '');
+
 # The SMTP server that PhpMailerMailer (portfolio email) sends through, or '' to send with PHP's
 # mail(): SES, with the SMTP credentials that deploy/config_variables.sh fills in. (The web server
 # relays mail() to SES through Postfix, with the same credentials; rs-machine has no Postfix.)

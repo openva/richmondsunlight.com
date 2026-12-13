@@ -121,6 +121,7 @@ Classes live in `htdocs/includes/class.*.php` and are autoloaded via SPL:
 - **PortfolioDigest** - The evening email about portfolios' bills (sent by rs-machine)
 - **BlueskyAccounts** - Finding legislators' Bluesky accounts (`people.bluesky`): by name, for `deploy/bluesky-candidates.php` (reviewed by hand), and on their own websites only, for rs-machine's legislators task (unattended)
 - **DailyEmail** - The daily email of each day's page: signing up (double opt-in), confirming, unsubscribing, and the email (sent by rs-machine)
+- **DayPost** - Each evening's Bluesky post about the day, written by a model and checked like the day's brief, or made from the day's summary (posted by rs-machine's day_post task; see docs/bluesky.md)
 - **Video** - Legislative video interaction and metadata
 - **Vote** - Vote tallies and detailed voting records
 - **Import** - Imports/normalizes data from external sources (LIS API)
