@@ -17,33 +17,33 @@ class DayBrief
     public const MODEL = 'gpt-6-luna';
 
     /** How many news stories the model is told about. */
-    private const NEWS = 5;
+    private const int NEWS = 5;
 
     /** The longest brief that's acceptable, in characters. */
-    private const MAX_LENGTH = 1200;
+    private const int MAX_LENGTH = 1200;
 
     /** How many sentences a brief may have. */
-    private const MIN_SENTENCES = 2;
-    private const MAX_SENTENCES = 5;
+    private const int MIN_SENTENCES = 2;
+    private const int MAX_SENTENCES = 5;
 
     /** Bill numbers, as people write them ("HB 341," "SJR 12"). */
-    private const BILL = '/\b(HB|SB|HJR?|SJR?|HR|SR)\s*(\d+)\b/i';
+    private const string BILL = '/\b(HB|SB|HJR?|SJR?|HR|SR)\s*(\d+)\b/i';
 
     /** Tallies ("45–52," "45-52," "45 to 52"). */
-    private const TALLY = '/\b(\d{1,3})\s*(?:–|—|-|to)\s*(\d{1,3})\b/u';
+    private const string TALLY = '/\b(\d{1,3})\s*(?:–|—|-|to)\s*(\d{1,3})\b/u';
 
     /**
      * Highlights' reasons that the model isn't told: how long a bill was discussed, and by how
      * many legislators, which are measured from the video's chyrons, and aren't reliable enough
      * to publish.
      */
-    private const UNTOLD = '/minutes? of discussion|legislators spoke/i';
+    private const string UNTOLD = '/minutes? of discussion|legislators spoke/i';
 
     /** Legislative jargon, which a brief must put in plain words. */
-    private const JARGON = '/\b(?:laid|laying|lay) (?:it )?on the table|\btabled\b|passed by indefinitely|passing by indefinitely|\brerefer|\bengross|\breported (?:out|from|with)|\breporting\b/i';
+    private const string JARGON = '/\b(?:laid|laying|lay) (?:it )?on the table|\btabled\b|passed by indefinitely|passing by indefinitely|\brerefer|\bengross|\breported (?:out|from|with)|\breporting\b/i';
 
     /** How long something took, which a brief mustn't say. */
-    private const DURATION = '/\b(?:minutes?|hours?)\b/i';
+    private const string DURATION = '/\b(?:minutes?|hours?)\b/i';
 
     /**
      * Run a prepared query, and return all of its rows (none, if it fails, as it does before
@@ -63,7 +63,7 @@ class DayBrief
                 return [];
             }
             return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-        } catch (mysqli_sql_exception $e) {
+        } catch (mysqli_sql_exception) {
             return [];
         }
     }
@@ -201,6 +201,29 @@ class DayBrief
      */
     public static function prompt(array $input): string
     {
+        return 'Write a brief account, of three to five sentences, of what the Virginia General Assembly did on '
+            . $input['date'] . ', for a general reader. Use only the facts below. Do not add anything from'
+            . " outside knowledge: no background, no context, and no predictions.\n\n"
+            . "Rules:\n"
+            . "- Lead with the most important events. Tell of two to four of the bills that matter most, rather than listing many.\n"
+            . "- Readers won't know a bill by its number, so say what each one is about, in everyday words, from its title below, and who its patron is (e.g. \"Del. Jane Doe's bill to share the plastic bag tax with towns (HB 341)\"). Don't copy the title, and don't say more about the bill than its title does. Write its number as it is below (e.g. \"HB 341\").\n"
+            . "- Say what happened in plain words, as \"In plain words\" puts it, if it's given: a committee \"killed\" a bill, not \"laid it on the table\" or \"passed it by indefinitely.\" Don't use legislative jargon, such as \"reported,\" \"rereferred,\" \"engrossed,\" or \"tabled.\"\n"
+            . "- If you give a vote's tally, write it exactly as it's given below (e.g. \"45–52\"). Don't give any other numbers, except ones that appear below.\n"
+            . "- Don't say how long anything was discussed, or how many legislators spoke.\n"
+            . "- Describe a vote as close or as along party lines only if the facts below say so.\n"
+            . "- Write plainly and neutrally. Don't characterize bills or legislators, or speculate about motives.\n"
+            . "- Write one paragraph of plain text: no headings, lists, links, or formatting, and no dates.\n\n"
+            . self::facts($input);
+    }
+
+    /**
+     * The facts of a day, as the model is told them, after its instructions.
+     *
+     * @param array $input From input()
+     * @return string
+     */
+    public static function facts(array $input): string
+    {
         $lines = [];
         foreach ($input['highlights'] as $i => $h) {
             $lines[] = ($i + 1) . '. ' . $h['bill'] . ': ' . $h['title'] . "\n"
@@ -215,19 +238,7 @@ class DayBrief
             $news[] = '- "' . $story['title'] . '" (' . $story['publication'] . '), about ' . implode(', ', $story['bills']);
         }
 
-        return 'Write a brief account, of three to five sentences, of what the Virginia General Assembly did on '
-            . $input['date'] . ', for a general reader. Use only the facts below. Do not add anything from'
-            . " outside knowledge: no background, no context, and no predictions.\n\n"
-            . "Rules:\n"
-            . "- Lead with the most important events. Tell of two to four of the bills that matter most, rather than listing many.\n"
-            . "- Readers won't know a bill by its number, so say what each one is about, in everyday words, from its title below, and who its patron is (e.g. \"Del. Jane Doe's bill to share the plastic bag tax with towns (HB 341)\"). Don't copy the title, and don't say more about the bill than its title does. Write its number as it is below (e.g. \"HB 341\").\n"
-            . "- Say what happened in plain words, as \"In plain words\" puts it, if it's given: a committee \"killed\" a bill, not \"laid it on the table\" or \"passed it by indefinitely.\" Don't use legislative jargon, such as \"reported,\" \"rereferred,\" \"engrossed,\" or \"tabled.\"\n"
-            . "- If you give a vote's tally, write it exactly as it's given below (e.g. \"45–52\"). Don't give any other numbers, except ones that appear below.\n"
-            . "- Don't say how long anything was discussed, or how many legislators spoke.\n"
-            . "- Describe a vote as close or as along party lines only if the facts below say so.\n"
-            . "- Write plainly and neutrally. Don't characterize bills or legislators, or speculate about motives.\n"
-            . "- Write one paragraph of plain text: no headings, lists, links, or formatting, and no dates.\n\n"
-            . 'The day in numbers: ' . implode(' ', $input['summary']) . "\n\n"
+        return 'The day in numbers: ' . implode(' ', $input['summary']) . "\n\n"
             . "The day's most notable bills, most notable first:\n" . implode('', $lines)
             . (count($news) > 0 ? "\nNews coverage:\n" . implode("\n", $news) . "\n" : '');
     }
@@ -250,26 +261,46 @@ class DayBrief
     }
 
     /**
+     * How long a text is, in characters as people count them (graphemes, as Bluesky counts them:
+     * an emoji with a modifier is one).
+     */
+    public static function length(string $text): int
+    {
+        $length = function_exists('grapheme_strlen') ? grapheme_strlen($text) : false;
+        return is_int($length) ? $length : mb_strlen($text);
+    }
+
+    /**
      * What's wrong with a brief, if anything: anything that isn't in the day's record, and
      * anything that isn't a short paragraph of plain text.
      *
      * @param string $text The brief
      * @param array $input From input()
+     * @param array $limits How long it may be: length (in characters), the fewest and most
+     *                      sentences (min_sentences, max_sentences), and how many sentences the
+     *                      model was asked for, in words (asked). By default, a brief's.
      * @return string[] The problems, to show the model (none, if it's fine)
      */
-    public static function check(string $text, array $input): array
+    public static function check(string $text, array $input, array $limits = []): array
     {
+        $limits += [
+            'length' => self::MAX_LENGTH,
+            'min_sentences' => self::MIN_SENTENCES,
+            'max_sentences' => self::MAX_SENTENCES,
+            // The prompt asks for three, but two will do.
+            'asked' => 'three to five',
+        ];
         $problems = [];
         $text = trim($text);
         if ($text === '') {
             return ['It is empty.'];
         }
-        if (mb_strlen($text) > self::MAX_LENGTH) {
-            $problems[] = 'It is too long: it must be under ' . self::MAX_LENGTH . ' characters.';
+        if (self::length($text) > $limits['length']) {
+            $problems[] = 'It is too long: it must be under ' . $limits['length'] . ' characters.';
         }
         $sentences = self::sentences($text);
-        if ($sentences < self::MIN_SENTENCES || $sentences > self::MAX_SENTENCES) {
-            $problems[] = 'It has ' . $sentences . ' sentences; it must have three to five.';
+        if ($sentences < $limits['min_sentences'] || $sentences > $limits['max_sentences']) {
+            $problems[] = 'It has ' . $sentences . ' sentences; it must have ' . $limits['asked'] . '.';
         }
         if (preg_match('/https?:|www\.|[*#_`\[\]]|^\s*[-•]|\n\s*\n/mu', $text)) {
             $problems[] = 'It must be one paragraph of plain text, with no formatting, lists, or links.';
@@ -339,9 +370,24 @@ class DayBrief
      */
     public static function write(array $input, callable $complete): array
     {
+        return self::draft(self::prompt($input), $input, $complete);
+    }
+
+    /**
+     * Ask the model for something about a day (a brief, or a post: see DayPost), check what it
+     * writes, and if that has problems, ask it once more, telling it what they are.
+     *
+     * @param string $prompt
+     * @param array $input From input()
+     * @param callable $complete Asks the model: takes the messages, returns its text (or null)
+     * @param array $limits For check()
+     * @return array text (the last written, or null), and problems (none, if it passed)
+     */
+    public static function draft(string $prompt, array $input, callable $complete, array $limits = []): array
+    {
         $messages = [
             ['role' => 'system', 'content' => 'You write brief, accurate, neutral accounts of what the Virginia General Assembly did each day, from the facts you are given.'],
-            ['role' => 'user', 'content' => self::prompt($input)],
+            ['role' => 'user', 'content' => $prompt],
         ];
         $text = null;
         $problems = ['Nothing was written.'];
@@ -351,7 +397,7 @@ class DayBrief
                 break;
             }
             $text = trim(preg_replace('/\s+/u', ' ', $text));
-            $problems = self::check($text, $input);
+            $problems = self::check($text, $input, $limits);
             if (count($problems) === 0) {
                 break;
             }
@@ -420,6 +466,52 @@ class DayBrief
     }
 
     /**
+     * Where the page is of a bill that a brief names ("HB 341"), if it's one of the day's
+     * highlights or in its news; or null.
+     *
+     * @param string $named The bill, as the brief names it
+     * @param array $day From the API
+     * @return string|null
+     */
+    public static function bill_url(string $named, array $day): ?string
+    {
+        if (!preg_match(self::BILL, $named, $m)) {
+            return null;
+        }
+        $key = self::key($m[1], $m[2]);
+        foreach ($day['highlights'] ?? [] as $highlight) {
+            if (strtolower($highlight['bill']['number']) === $key) {
+                return $highlight['bill']['url'];
+            }
+        }
+        foreach ($day['news'] ?? [] as $story) {
+            foreach ($story['bills'] as $bill) {
+                if (strtolower($bill['number']) === $key) {
+                    return $bill['url'];
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Each bill that a text names ("HB 341"), with where it is in the text, in bytes, from its
+     * start (as Bluesky's links, its facets, give it).
+     *
+     * @param string $text
+     * @return array[] Each with text (as named), start, and end
+     */
+    public static function bills_named(string $text): array
+    {
+        preg_match_all(self::BILL, $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        return array_map(fn($m) => [
+            'text' => $m[0][0],
+            'start' => $m[0][1],
+            'end' => $m[0][1] + strlen($m[0][0]),
+        ], $matches);
+    }
+
+    /**
      * A brief, as HTML, with each bill that it names linked to its page.
      *
      * @param string $text
@@ -428,18 +520,8 @@ class DayBrief
      */
     public static function html(string $text, array $day): string
     {
-        $urls = [];
-        foreach ($day['highlights'] ?? [] as $highlight) {
-            $urls[strtolower($highlight['bill']['number'])] = $highlight['bill']['url'];
-        }
-        foreach ($day['news'] ?? [] as $story) {
-            foreach ($story['bills'] as $bill) {
-                $urls[strtolower($bill['number'])] ??= $bill['url'];
-            }
-        }
-
-        return preg_replace_callback(self::BILL, function ($m) use ($urls) {
-            $url = $urls[self::key($m[1], $m[2])] ?? null;
+        return preg_replace_callback(self::BILL, function ($m) use ($day) {
+            $url = self::bill_url($m[1] . $m[2], $day);
             return $url !== null
                 ? '<a href="' . htmlspecialchars(parse_url($url, PHP_URL_PATH)) . '">' . $m[0] . '</a>'
                 : $m[0];

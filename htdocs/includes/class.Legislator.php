@@ -51,6 +51,29 @@ class Legislator
     }
 
     /**
+     * How a legislator's website is named on their page: by its host, without "www." A former
+     * legislator's website is a copy in the Wayback Machine from before their term ended (see
+     * rs-machine's RsMachine\FormerWebsites), so it's named for the original site, and given the
+     * year it was archived.
+     *
+     * @return array{name: string, archived: ?int}
+     */
+    public static function websiteDisplay(?string $url): array
+    {
+        $url = trim((string) $url);
+        $archived = null;
+        if (preg_match('#^https://web\.archive\.org/web/(\d{4})\d{10}/(.+)$#', $url, $archive)) {
+            $archived = (int) $archive[1];
+            $url = $archive[2];
+        }
+
+        return [
+            'name' => str_replace('www.', '', (string) parse_url($url, PHP_URL_HOST)),
+            'archived' => $archived,
+        ];
+    }
+
+    /**
      * List legislators constrained by a subset (e.g. current membership).
      *
      * @param string $subset Either `current` for active members or any other value for all.
@@ -242,8 +265,10 @@ class Legislator
         }
 
         # Create a visually friendly version of the legislator's website URL.
-        $legislator['website_name'] = parse_url($legislator['website'], PHP_URL_HOST);
-        $legislator['website_name'] = str_replace('www.', '', $legislator['website_name']);
+        [
+            'name' => $legislator['website_name'],
+            'archived' => $legislator['website_archived'],
+        ] = self::websiteDisplay($legislator['website'] ?? null);
 
         # Then get the legislator's committee membership: committees, not subcommittees, which
         # committee_members also holds.

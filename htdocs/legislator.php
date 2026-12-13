@@ -434,10 +434,19 @@ if (($legislator['age'] != date('Y')) && !empty($legislator['age'])) {
 		<div class="content">' . $legislator['age'] . '</div>
         </div>';
 }
-if (!empty($legislator['website'])) {
+// A former legislator's website is shown only as the Wayback Machine's copy from while they served:
+// most of the sites themselves are lapsed campaign sites by now, many of them someone else's.
+// (website_archived is missing from records cached before it was added.)
+$website_archived = $legislator['website_archived'] ?? null;
+if (!empty($legislator['website']) && (empty($legislator['date_ended']) || $website_archived !== null)) {
     $page_body .= '<div class="pair">
 		<div class="label">Website</div>
-		<div class="content"><a href="' . $legislator['website'] . '">' . $legislator['website_name'] . '</a></div>
+		<div class="content"><a href="' . htmlspecialchars($legislator['website']) . '">'
+            . htmlspecialchars($legislator['website_name']) . '</a>'
+            . ($website_archived !== null
+                ? ' (archived, ' . $website_archived . ')'
+                : '')
+            . '</div>
     </div>';
 }
 

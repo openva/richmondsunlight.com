@@ -118,7 +118,10 @@ Classes live in `htdocs/includes/class.*.php` and are autoloaded via SPL:
 - **Comments** - Aggregates comments from direct posts and Photosynthesis notes
 - **Portfolio** - Portfolios (Photosynthesis): finding, saving, and filling them, and their API record
 - **PortfolioView** - The HTML of the owner's portfolio pages (forms and bill lists)
-- **PortfolioDigest** - The morning email about portfolios' bills (sent by rs-machine)
+- **PortfolioDigest** - The evening email about portfolios' bills (sent by rs-machine)
+- **BlueskyAccounts** - Finding legislators' Bluesky accounts (`people.bluesky`): by name, for `deploy/bluesky-candidates.php` (reviewed by hand), and on their own websites only, for rs-machine's legislators task (unattended)
+- **DailyEmail** - The daily email of each day's page: signing up (double opt-in), confirming, unsubscribing, and the email (sent by rs-machine)
+- **DayPost** - Each evening's Bluesky post about the day, written by a model and checked like the day's brief, or made from the day's summary (posted by rs-machine's day_post task; see docs/bluesky.md)
 - **Video** - Legislative video interaction and metadata
 - **Vote** - Vote tallies and detailed voting records
 - **Import** - Imports/normalizes data from external sources (LIS API)
@@ -289,8 +292,30 @@ tables (`dashboard_*`), directory (`htdocs/photosynthesis/`), rs-machine task, a
 - Pages are at `/portfolios/...` (old `/photosynthesis/...` addresses redirect); forms post to
   `/photosynthesis/process-actions.php`. Portfolios are identified by 5-character hashes.
 - Notes on bills in public portfolios are shown among the bill's comments.
-- Email: rs-machine's `portfolio_email` task sends `PortfolioDigest` each morning, through SES.
+- Email: rs-machine's `portfolio_email` task sends `PortfolioDigest` each evening, through SES.
   `PORTFOLIO_EMAIL` is `off`, `dry-run`, `allowlist`, or `on`; Docker sends to Mailpit.
+
+### Daily Email
+
+- Each evening that the General Assembly did anything, rs-machine's `daily_email` task sends that
+  day's page (its brief and highlights, as `DayFeed::description()` has them) to everybody who's
+  signed up and confirmed, at 7:30, with the portfolio email. `DAILY_EMAIL` is `off`, `dry-run`,
+  `allowlist`, or `on`.
+- People sign up with the form in the day pages' sidebar (`DailyEmail::signup_form()`), which posts
+  to `/day/email/` (`daily-email.php`). Somebody logged in to their account, with its address, is
+  signed up at once. Anybody else gets a confirmation email, sent by the website, whose link
+  (`/day/email/confirm/{hash}/`) works for a week; their address goes on its most recent
+  account, or a new one without a password.
+- `users.daily_news` (signed up) and `users.confirmed` (address confirmed) must both be `y` for the
+  email to be sent. Signing up again after unsubscribing takes another confirmation, unless logged
+  in. Each email's unsubscribe link (`/day/email/unsubscribe/{hash}/`) unsubscribes at once.
+- `daily_email` has a row for each user who has signed up: the hash in their links (which never
+  changes), when they last asked for a confirmation email (`requested`, emptied when they confirm
+  or unsubscribe), and the day they were last sent (`sent`). It's deleted with the user.
+- The form has no CSRF token (that would start a session, and keep Cloudflare from caching the day
+  pages); it accepts only posts from this site, and is protected by a honeypot field, a limit of 5
+  signups per IP address an hour (in Memcached), and one confirmation email per address every 10
+  minutes. The columns come from `deploy/migrate-daily-email.sql`.
 
 ### Video System
 

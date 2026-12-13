@@ -94,6 +94,10 @@ repo's `htdocs/includes/class.Day.php`. See `docs/minutes-replacement.md`.
 - A day's brief is written by a language model (rs-machine's `cron/day_briefs.php`), from what
   `DayBrief::input()` tells it, and shown only if `DayBrief::check()` finds every bill and number in
   it in the day's record.
+- Each evening's Bluesky post about the day (`class.DayPost.php`) is written the same way, shorter,
+  by rs-machine's `day_post` task, which posts it and records it in `bluesky_posts`. If the model's
+  post fails its checks, it's made from `Day::summary()`. `BLUESKY_POST` is `off`, `dry-run`, or
+  `on`. See `docs/bluesky.md`.
 
 ## Search
 

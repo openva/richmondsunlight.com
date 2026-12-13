@@ -373,6 +373,35 @@ CREATE TABLE `blacklist` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `bluesky_posts`
+--
+
+DROP TABLE IF EXISTS `bluesky_posts`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `bluesky_posts` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `kind` enum('day','bill') NOT NULL DEFAULT 'day' COMMENT 'About a whole day (DayPost), or one bill',
+  `date` date NOT NULL COMMENT 'The legislative day it''s about',
+  `bill_id` mediumint(8) unsigned DEFAULT NULL COMMENT 'The bill it''s about, for a post about one bill',
+  `text` text NOT NULL COMMENT 'The post''s text, as posted (or as it would have been)',
+  `source` enum('model','template') NOT NULL COMMENT 'Written by a language model, or made from the day''s summary',
+  `model` varchar(64) DEFAULT NULL COMMENT 'The model that was asked, if one was',
+  `draft` text DEFAULT NULL COMMENT 'What the model wrote, if it failed its checks and so wasn''t posted',
+  `problems` text DEFAULT NULL COMMENT 'Why the draft failed its checks',
+  `status` enum('dry-run','posting','posted','failed') NOT NULL COMMENT 'dry-run: not posted, since BLUESKY_POST is dry-run; posting: being posted, or it stopped midway, and needs checking',
+  `uri` varchar(255) DEFAULT NULL COMMENT 'The post''s AT Protocol URI, once posted',
+  `cid` varchar(255) DEFAULT NULL COMMENT 'The post''s CID, once posted (a reply needs it)',
+  `error` text DEFAULT NULL COMMENT 'Why posting failed',
+  `date_posted` datetime DEFAULT NULL,
+  `date_created` datetime NOT NULL,
+  `date_modified` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `date` (`date`,`kind`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Posts to Bluesky (see class.DayPost.php and docs/bluesky.md)';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `calendars`
 --
 
@@ -672,6 +701,25 @@ CREATE TABLE `dashboard_watch_list_tags` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `watch_list_tag` (`watch_list_id`,`tag`),
   CONSTRAINT `watch_list_tags_watch_list` FOREIGN KEY (`watch_list_id`) REFERENCES `dashboard_watch_lists` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `daily_email`
+--
+
+DROP TABLE IF EXISTS `daily_email`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `daily_email` (
+  `user_id` int(10) unsigned NOT NULL,
+  `hash` char(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `requested` datetime DEFAULT NULL,
+  `sent` date DEFAULT NULL,
+  `date_created` datetime NOT NULL,
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `hash` (`hash`),
+  CONSTRAINT `daily_email_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -1110,7 +1158,7 @@ CREATE TABLE `terms` (
   `date_ended` date DEFAULT NULL,
   `sbe_id` varchar(11) DEFAULT NULL,
   `email` varchar(128) DEFAULT NULL,
-  `url` varchar(64) DEFAULT NULL,
+  `url` varchar(255) DEFAULT NULL,
   `rss_url` varchar(64) DEFAULT NULL,
   `place` varchar(64) DEFAULT NULL COMMENT 'District office location',
   `partisanship` tinyint(3) unsigned NOT NULL,
@@ -1151,6 +1199,8 @@ CREATE TABLE `users` (
   `representative_id` smallint(5) unsigned DEFAULT NULL COMMENT 'If this user is a legislator',
   `trusted` enum('y','n') CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT 'n',
   `mailing_list` enum('y','n') CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT 'n',
+  `daily_news` enum('y','n') CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT 'n',
+  `confirmed` enum('y','n') CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT 'n',
   `ip` varchar(39) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `notes` text CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL,
   `private_hash` char(8) CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL,
@@ -1160,7 +1210,8 @@ CREATE TABLE `users` (
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp(),
   `date_created` datetime NOT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `cookie_hash` (`cookie_hash`)
+  UNIQUE KEY `cookie_hash` (`cookie_hash`),
+  KEY `email` (`email`)
 ) ENGINE=InnoDB AUTO_INCREMENT=91765 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

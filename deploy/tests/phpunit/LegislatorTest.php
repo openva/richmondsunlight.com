@@ -132,6 +132,19 @@ class LegislatorTest extends TestCase
     /**
      * A person with no term isn't a legislator, so isn't a current one.
      */
+    public function testWebsiteDisplay(): void
+    {
+        $this->assertSame(
+            ['name' => 'senatordeeds.com', 'archived' => null],
+            Legislator::websiteDisplay('http://www.senatordeeds.com/')
+        );
+        $this->assertSame(
+            ['name' => 'benchafin.com', 'archived' => 2016],
+            Legislator::websiteDisplay('https://web.archive.org/web/20160320032451/http://benchafin.com/')
+        );
+        $this->assertSame(['name' => '', 'archived' => null], Legislator::websiteDisplay(null));
+    }
+
     public function testCurrentListExcludesPeopleWithoutTerms(): void
     {
         mysqli_query(

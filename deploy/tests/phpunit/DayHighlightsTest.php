@@ -9,8 +9,8 @@ use PHPUnit\Framework\TestCase;
  */
 class DayHighlightsTest extends TestCase
 {
-    private const DATE = '2026-01-26';
-    private const HB341 = 84141;
+    private const string DATE = '2026-01-26';
+    private const int HB341 = 84141;
 
     protected function setUp(): void
     {
@@ -29,6 +29,46 @@ class DayHighlightsTest extends TestCase
         $this->assertSame([null, 0.0], DayHighlights::action_points($action('conference', null, 'Conferees appointed by House')));
         $this->assertSame([null, 0.0], DayHighlights::action_points($action('conference', null, 'Conference Report released')));
         $this->assertSame(['conference', 3.0], DayHighlights::action_points($action('conference', null, 'Conference report agreed to by Senate')));
+    }
+
+    /**
+     * What stood at the end of the day counts. On February 17, 2026, the House defeated HB 161, then
+     * reconsidered it, and passed it an hour later.
+     */
+    public function testCountsWhatStoodAtTheEndOfTheDay(): void
+    {
+        $action = fn(string $text, string $type, ?string $outcome, string $time, ?array $vote = null)
+            => ['text' => $text, 'type' => $type, 'outcome' => $outcome, 'time' => $time, 'vote' => $vote];
+        $actions = [
+            $action('Read third time and defeated by House', 'failed', 'stopped', '11:50', ['yes' => 46, 'no' => 49]),
+            $action('Reconsideration of defeated action agreed to by House', 'procedural', null, '11:50'),
+            $action('Passed by temporarily', 'procedural', null, '11:50'),
+            $action('Read third time and passed House', 'passed', 'advanced', '12:59', ['yes' => 67, 'no' => 30]),
+            $action('Passed House', 'passed', 'advanced', '12:59', ['yes' => 67, 'no' => 30]),
+        ];
+        [$main, $signal, $points] = DayHighlights::main_action($actions);
+        $this->assertSame('Read third time and passed House', $main['text']);
+        $this->assertSame(['floor_vote', 10.0], [$signal, $points]);
+
+        // Whatever order they're listed in.
+        $this->assertSame('passed', DayHighlights::main_action(array_reverse($actions))[0]['type']);
+
+        // A more important action still counts for more, however early it was; and of equals
+        // without times, the first.
+        $this->assertSame('committee_stopped', DayHighlights::main_action([
+            $action('Passed by indefinitely in Finance', 'committee', 'stopped', '09:00', ['yes' => 9, 'no' => 6]),
+            $action('Reported from Courts of Justice', 'committee', 'advanced', '16:00', ['yes' => 12, 'no' => 3]),
+        ])[1]);
+        $this->assertSame('First', DayHighlights::main_action([
+            $action('First', 'passed', 'advanced', ''),
+            $action('Second', 'passed', 'advanced', ''),
+        ])[0]['text']);
+
+        // Of actions worth nothing, the first, though there are times.
+        $this->assertSame('Constitutional reading dispensed (on 1st reading)', DayHighlights::main_action([
+            $action('Constitutional reading dispensed (on 1st reading)', 'reading', null, '12:06'),
+            $action('Passed by for the day', 'procedural', null, '15:30'),
+        ])[0]['text']);
     }
 
     public function testKnowsACeremonialResolution(): void

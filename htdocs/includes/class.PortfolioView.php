@@ -405,7 +405,7 @@ class PortfolioView
 						<fieldset class="notify">
 							<legend>Email</legend>
 							<input type="radio" name="form_data[notify]" id="' . $p . 'none" value="none"' . ($notify == 'none' ? ' checked="checked"' : '') . ' /><label for="' . $p . 'none" class="label-radio">No email</label>
-							<input type="radio" name="form_data[notify]" id="' . $p . 'daily" value="daily"' . ($notify == 'daily' ? ' checked="checked"' : '') . ' /><label for="' . $p . 'daily" class="label-radio">Email me each morning when its bills have news</label>
+							<input type="radio" name="form_data[notify]" id="' . $p . 'daily" value="daily"' . ($notify == 'daily' ? ' checked="checked"' : '') . ' /><label for="' . $p . 'daily" class="label-radio">Email me each evening when its bills have news</label>
 						</fieldset>';
     }
 

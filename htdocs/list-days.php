@@ -190,7 +190,7 @@ $page_sidebar .= '
 			<li><a href="/video/' . $year . '/">Every video of ' . $year . '</a></li>
 			<li><a href="/rss/days/">Get each day by RSS</a>, the morning after</li>
 		</ul>
-	</div>';
+	</div>' . DailyEmail::signup_form();
 
 $html_head = '
 	<link rel="alternate" type="application/rss+xml" href="/rss/days/" title="Richmond Sunlight: Today (RSS)">';
