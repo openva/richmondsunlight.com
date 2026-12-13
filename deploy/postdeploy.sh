@@ -168,10 +168,14 @@ fi
 # Expire the cached template
 echo "delete template-new" | nc -N localhost 11211  || true
 
-# Regenerate sitemaps, but only in production
+# Regenerate sitemaps, but only in production: now, and daily, on a timer.
 if [ "$DEPLOYMENT_GROUP_NAME" == "RS-Web-Fleet" ]
 then
     php "$SITE_PATH"/deploy/generate_sitemaps.php
+    sudo cp "$SITE_PATH"/deploy/systemd/sitemaps.service \
+        "$SITE_PATH"/deploy/systemd/sitemaps.timer /etc/systemd/system/
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now sitemaps.timer
 fi
 
 # Instruct web crawlers to avoid the staging site

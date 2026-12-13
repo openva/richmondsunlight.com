@@ -1,0 +1,15 @@
+# Regenerates the XML sitemaps (see deploy/generate_sitemaps.php). Run daily by sitemaps.timer, and
+# on each deployment, or by hand with `sudo systemctl start sitemaps`. It rebuilds only the files
+# that are out of date. Installed by deploy/postdeploy.sh.
+
+[Unit]
+Description=Regenerate the XML sitemaps
+
+[Service]
+Type=oneshot
+# As deploy/postdeploy.sh runs, since it owns the site's files.
+User=ubuntu
+Group=www-data
+ExecStart=/usr/bin/php /var/www/richmondsunlight.com/deploy/generate_sitemaps.php
+# Give the web server priority.
+Nice=10

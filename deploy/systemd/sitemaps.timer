@@ -1,0 +1,11 @@
+# Runs sitemaps.service at 4:30 AM Eastern, after the night's updates from rs-machine and the search
+# reindex. Installed by deploy/postdeploy.sh.
+
+[Unit]
+Description=Regenerate the XML sitemaps daily
+
+[Timer]
+OnCalendar=*-*-* 04:30:00 America/New_York
+
+[Install]
+WantedBy=timers.target

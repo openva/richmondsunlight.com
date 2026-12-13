@@ -130,3 +130,5 @@ Disallow: /
 
 User-agent: AwarioBot
 Disallow: /
+
+Sitemap: https://www.richmondsunlight.com/sitemap.xml
