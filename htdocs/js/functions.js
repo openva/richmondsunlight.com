@@ -393,6 +393,8 @@ function whenMapNear(element, options, callback) {
                 mapboxgl.setTelemetryEnabled(false);
             }
             callback();
+        }, function() {
+            element.textContent = "The map couldn’t be loaded.";
         });
     }
 
