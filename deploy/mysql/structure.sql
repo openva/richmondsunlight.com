@@ -1158,7 +1158,7 @@ CREATE TABLE `terms` (
   `date_ended` date DEFAULT NULL,
   `sbe_id` varchar(11) DEFAULT NULL,
   `email` varchar(128) DEFAULT NULL,
-  `url` varchar(64) DEFAULT NULL,
+  `url` varchar(255) DEFAULT NULL,
   `rss_url` varchar(64) DEFAULT NULL,
   `place` varchar(64) DEFAULT NULL COMMENT 'District office location',
   `partisanship` tinyint(3) unsigned NOT NULL,
