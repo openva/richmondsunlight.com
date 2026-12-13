@@ -44,14 +44,15 @@ test('a bill that failed does not say it passed', async ({ page }) => {
   expect(data.legislationPassedBy).toBeUndefined();
 });
 
+// In the fixtures, Creigh Deeds is the legislator with a Bluesky handle (as in legislator-social.spec.js).
 test('a current legislator’s page gives their job, party, and Bluesky profile', async ({ page }) => {
-  const [data] = await structuredData(page, '/legislator/jaward/');
+  const [data] = await structuredData(page, '/legislator/rcdeeds/');
   expect(data['@type']).toBe('Person');
-  expect(data.name).toBe('Jeion Ward');
-  expect(data.jobTitle).toBe('Delegate, District 87');
-  expect(data.worksFor.name).toBe('Virginia House of Delegates');
+  expect(data.name).toBe('Creigh Deeds');
+  expect(data.jobTitle).toMatch(/^Senator, District \d+$/);
+  expect(data.worksFor.name).toBe('Senate of Virginia');
   expect(data.affiliation.name).toBe('Democratic Party');
-  expect(data.sameAs).toContain('https://bsky.app/profile/jeionward.bsky.social');
+  expect(data.sameAs).toContain('https://bsky.app/profile/senatordeeds.bsky.social');
 });
 
 test('a former legislator’s page gives no job', async ({ page }) => {
