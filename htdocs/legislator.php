@@ -434,7 +434,8 @@ if (($legislator['age'] != date('Y')) && !empty($legislator['age'])) {
 		<div class="content">' . $legislator['age'] . '</div>
         </div>';
 }
-if (!empty($legislator['website'])) {
+// Former legislators' websites aren't shown: most are lapsed campaign sites, many now someone else's.
+if (!empty($legislator['website']) && empty($legislator['date_ended'])) {
     $page_body .= '<div class="pair">
 		<div class="label">Website</div>
 		<div class="content"><a href="' . $legislator['website'] . '">' . $legislator['website_name'] . '</a></div>
