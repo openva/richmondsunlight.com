@@ -285,6 +285,22 @@ class Page
     }
 
     /**
+     * Structured data (https://schema.org/) for a page's head, as a JSON-LD script. JSON_HEX_TAG
+     * keeps any "</script>" in the data from ending the script early.
+     *
+     * @param array<string, mixed> $data Without its "@context," which is added.
+     */
+    public static function json_ld(array $data): string
+    {
+        return "\n" . '<script type="application/ld+json">'
+            . json_encode(
+                ['@context' => 'https://schema.org'] + $data,
+                JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG
+            )
+            . '</script>';
+    }
+
+    /**
      * A page's description, made fit for a meta description: plain text on one line, no longer
      * than search engines show (about 155 characters), cut at a word, with an ellipsis, if it's
      * longer.

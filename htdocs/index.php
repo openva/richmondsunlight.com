@@ -430,19 +430,46 @@ if (LEGISLATIVE_SEASON == true) {
     }
 }
 
-$html_head .= '
-<script type="application/ld+json">
-{
-   "@context": "http://schema.org",
-   "@type": "WebSite",
-   "url": "https://www.richmondsunlight.com/",
-   "potentialAction": {
-     "@type": "SearchAction",
-     "target": "https://www.richmondsunlight.com/search/?q={search_term_string}",
-     "query-input": "required name=search_term_string"
-   }
-}
-</script>';
+// Who publishes the site, and the site itself, with its search (https://schema.org/WebSite).
+$html_head .= Page::json_ld([
+    '@graph' => [
+        [
+            '@type' => 'Organization',
+            '@id' => 'https://www.richmondsunlight.com/#organization',
+            'name' => 'Richmond Sunlight',
+            'url' => 'https://www.richmondsunlight.com/',
+            'logo' => 'https://www.richmondsunlight.com/images/favicons/192.png',
+            'description' => 'A free, non-partisan record of the Virginia General Assembly.',
+            'parentOrganization' => [
+                '@type' => 'Organization',
+                'name' => 'Open Virginia',
+                'url' => 'http://www.openva.com/',
+            ],
+            'founder' => [
+                '@type' => 'Person',
+                'name' => 'Waldo Jaquith',
+                'url' => 'https://waldo.jaquith.org/',
+            ],
+            'sameAs' => [
+                'https://bsky.app/profile/richmondsunlight.com',
+                'https://github.com/openva/richmondsunlight.com',
+            ],
+        ],
+        [
+            '@type' => 'WebSite',
+            '@id' => 'https://www.richmondsunlight.com/#website',
+            'name' => 'Richmond Sunlight',
+            'url' => 'https://www.richmondsunlight.com/',
+            'inLanguage' => 'en-US',
+            'publisher' => ['@id' => 'https://www.richmondsunlight.com/#organization'],
+            'potentialAction' => [
+                '@type' => 'SearchAction',
+                'target' => 'https://www.richmondsunlight.com/search/?q={search_term_string}',
+                'query-input' => 'required name=search_term_string',
+            ],
+        ],
+    ],
+]);
 
 // OUTPUT THE PAGE
 $page = new Page();

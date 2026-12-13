@@ -66,6 +66,39 @@ $html_head .= '<meta name="twitter:card" content="summary" />
         . ' District ' . $legislator['district'] . ', including ' . $legislator['district_description'] . ', '
         . 'since ' . date('Y', strtotime($legislator['date_started'])) . '." />';
 
+// Describe the legislator for search engines (https://schema.org/Person): their job, for those
+// serving now, and their party.
+$person = [
+    '@type' => 'Person',
+    'name' => $legislator['name'],
+    'url' => 'https://www.richmondsunlight.com/legislator/' . $legislator['shortname'] . '/',
+];
+if (file_exists(__DIR__ . '/images/legislators/large/' . $legislator['shortname'] . '.jpg')) {
+    $person['image'] = 'https://www.richmondsunlight.com/images/legislators/large/' . $legislator['shortname'] . '.jpg';
+}
+if (empty($legislator['date_ended'])) {
+    $is_delegate = $legislator['chamber'] === 'house';
+    $person['jobTitle'] = ($is_delegate ? 'Delegate' : 'Senator') . ', District ' . $legislator['district'];
+    $person['worksFor'] = [
+        '@type' => 'GovernmentOrganization',
+        'name' => $is_delegate ? 'Virginia House of Delegates' : 'Senate of Virginia',
+    ];
+}
+if (in_array($legislator['party_name'] ?? '', ['Democratic', 'Republican'], true)) {
+    $person['affiliation'] = ['@type' => 'Organization', 'name' => $legislator['party_name'] . ' Party'];
+}
+$same_as = [];
+if (!empty($legislator['bluesky'])) {
+    $same_as[] = 'https://bsky.app/profile/' . $legislator['bluesky'];
+}
+if (!empty($legislator['website']) && empty($legislator['date_ended'])) {
+    $same_as[] = $legislator['website'];
+}
+if ($same_as !== []) {
+    $person['sameAs'] = $same_as;
+}
+$html_head .= Page::json_ld($person);
+
 // PAGE SIDEBAR
 $page_sidebar = '';
 

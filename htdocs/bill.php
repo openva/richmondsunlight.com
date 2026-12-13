@@ -183,6 +183,41 @@ if ($bill_description === '') {
     }
 }
 
+// Describe the bill for search engines (https://schema.org/Legislation). It doesn't say whether a
+// bill has the force of law (legislationLegalForce): signing it doesn't settle that, since a law
+// can take effect later, need reenacting, or be repealed.
+$legislation_types = ['b' => 'Bill', 'j' => 'Joint Resolution', 'r' => 'Resolution'];
+$legislation = [
+    '@type' => 'Legislation',
+    'name' => mb_strtoupper($bill['number']) . ': ' . $catch_line,
+    'url' => $bill['url'],
+    'legislationIdentifier' => mb_strtoupper($bill['number']),
+    'legislationType' => $legislation_types[substr($bill['number'], 1, 1)] ?? 'Bill',
+    'legislationJurisdiction' => ['@type' => 'State', 'name' => 'Virginia'],
+    'description' => Page::meta_description($bill_description),
+    'image' => $preview_image_url,
+    'inLanguage' => 'en-US',
+];
+if (!empty($bill['date_introduced'])) {
+    $legislation['legislationDate'] = $bill['date_introduced'];
+}
+if (!empty($bill['patron_shortname']) && !empty($bill['patron_name_formatted'])) {
+    // "Del. Chad Green (R-Newport News)" is Chad Green.
+    $patron_name = preg_replace('/^(Del|Sen)\.\s+|\s+\([^)]*\)$/', '', strip_tags($bill['patron_name_formatted']));
+    $legislation['creator'] = [
+        '@type' => 'Person',
+        'name' => $patron_name,
+        'url' => 'https://www.richmondsunlight.com/legislator/' . $bill['patron_shortname'] . '/',
+    ];
+}
+if (($bill['outcome'] ?? null) === 'passed') {
+    $legislation['legislationPassedBy'] = [
+        '@type' => 'GovernmentOrganization',
+        'name' => 'Virginia General Assembly',
+    ];
+}
+$html_head .= Page::json_ld(array_filter($legislation, fn ($value) => $value !== null));
+
 // PAGE SIDEBAR
 $page_sidebar = '';
 
