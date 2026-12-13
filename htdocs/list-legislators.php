@@ -73,31 +73,21 @@ if (MEMCACHED_SERVER != '') {
 }
 if ($all_legislators === null) {
     $legislators_json = get_content(API_URL . '1.1/legislators.json');
-    $all_legislators = ($legislators_json !== false) ? json_decode($legislators_json, true) : array();
+    $all_legislators = ($legislators_json !== false) ? json_decode($legislators_json, true) : [];
     if (MEMCACHED_SERVER != '' && !empty($all_legislators)) {
         $mc->set('legislators-list-json', serialize($all_legislators), 3600);
     }
 }
 $now = date('Y-m-d');
-$current_legislators = array_filter($all_legislators, function ($leg) use ($now) {
-    return empty($leg['date_ended']) || $leg['date_ended'] > $now;
-});
+$current_legislators = array_filter($all_legislators, fn($leg) => empty($leg['date_ended']) || $leg['date_ended'] > $now);
 
 # Split into chambers.
-$house = array_filter($current_legislators, function ($leg) {
-    return $leg['chamber'] === 'house';
-});
-$senate = array_filter($current_legislators, function ($leg) {
-    return $leg['chamber'] === 'senate';
-});
+$house = array_filter($current_legislators, fn($leg) => $leg['chamber'] === 'house');
+$senate = array_filter($current_legislators, fn($leg) => $leg['chamber'] === 'senate');
 
 # Sort each chamber by name.
-usort($house, function ($a, $b) {
-    return strcmp($a['name'], $b['name']);
-});
-usort($senate, function ($a, $b) {
-    return strcmp($a['name'], $b['name']);
-});
+usort($house, fn($a, $b) => strcmp($a['name'], $b['name']));
+usort($senate, fn($a, $b) => strcmp($a['name'], $b['name']));
 
 if (count($house) > 0) {
     $page_body .= '
@@ -148,16 +138,16 @@ $sql = 'SELECT
             districts.chamber,
             districts.number';
 $result = mysqli_query($GLOBALS['db'], $sql);
-$districts = array(
-    'house' => array(
+$districts = [
+    'house' => [
         'type' => 'FeatureCollection',
-        'features' => array()
-    ),
-    'senate' => array(
+        'features' => []
+    ],
+    'senate' => [
         'type' => 'FeatureCollection',
-        'features' => array()
-    )
-);
+        'features' => []
+    ]
+];
 // The map needs a Mapbox token, which development and testing may not have.
 if (MAPBOX_TOKEN === '') {
     $page_body .= '<p>The map of districts isn’t available.</p>';
@@ -174,13 +164,13 @@ if (MAPBOX_TOKEN === '') {
 
         $feature = $boundary['features'][0];
         // Replace any existing properties with simpler identifying data.
-        $feature['properties'] = array(
+        $feature['properties'] = [
             'name' => $row['name_formatted'],
             'chamber' => $row['chamber'],
             'number' => $row['number'],
             'shortname' => $row['shortname'],
             'party' => $row['party']
-        );
+        ];
 
         $districts[$row['chamber']]['features'][] = $feature;
     }

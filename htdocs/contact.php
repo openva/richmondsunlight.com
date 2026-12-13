@@ -120,8 +120,8 @@ if (isset($_POST['form_data'])) {
     $form_data['name'] = preg_replace("/\n/", "", $form_data['name']);
 
     # Limit the string length and strip slashes; the former being to, again, block injection attacks.
-    $form_data = array_map('stripslashes_nullsafe', $form_data);
-    $form_data = array_map('trim', $form_data);
+    $form_data = array_map(stripslashes_nullsafe(...), $form_data);
+    $form_data = array_map(trim(...), $form_data);
     $form_data['subject'] = mb_substr($form_data['subject'], 0, 80);
     $form_data['name'] = mb_substr($form_data['name'], 0, 80);
     $form_data['email'] = mb_substr($form_data['email'], 0, 50);
@@ -165,7 +165,7 @@ if (isset($_POST['form_data'])) {
         /*
          * In which we reinvent Bayesian filtering but, like...badly.
          */
-        $spam_strings = array(
+        $spam_strings = [
             'explainer video' => 3,
             'click here' => 5,
             'guest post' => 5,
@@ -196,7 +196,7 @@ if (isset($_POST['form_data'])) {
             'marketing plan' => 5,
             'marketing messages' => 5,
             'manifestation' => 4,
-        );
+        ];
 
         /*
          * Tally the message's spam score, to see if it exceeds the threshold of 5 points.
