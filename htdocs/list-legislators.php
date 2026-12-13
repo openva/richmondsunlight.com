@@ -25,6 +25,9 @@ resume_session();
 
 # PAGE METADATA
 $page_title = 'Legislators';
+$browser_title = 'Members of the Virginia General Assembly';
+$description = 'The 140 members of the Virginia General Assembly, its 100 delegates and 40 senators, with their parties, '
+    . 'districts, and a map of their districts.';
 $site_section = 'legislators';
 $html_head = '';
 
@@ -368,6 +371,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

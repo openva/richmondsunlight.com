@@ -162,15 +162,25 @@ $html_head .= '
         . $bill['session_lis_id'] . '+ful+' . mb_strtoupper($bill['number']) . '+pdf" title="PDF of '
         . strtoupper($bill['number']) . '" />';
 
-// Come up with a meta description.
-if (!empty($bill['summary'])) {
-    $tmp = str_replace("\n", ' ', $bill['summary']);
-    $tmp = html_entity_decode(strip_tags($tmp), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    $tmp = str_replace($bill['catch_line'], '', $tmp);
-    $tmp = htmlspecialchars(trim($tmp));
-    $html_head .= '
-        <meta property="og:description" content="' . $tmp . '" />
-		<meta name="description" content="' . $tmp . '" />';
+// Describe the bill with its summary, which often starts with its catch line, already in the
+// title. A bill without a summary is described with what's known of it. Page shortens it.
+$catch_line = html_entity_decode((string) $bill['catch_line'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+$bill_description = html_entity_decode(strip_tags((string) $bill['summary']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+$bill_description = trim(preg_replace('/\s+/u', ' ', $bill_description));
+$catch_line_bare = rtrim($catch_line, '.');
+if ($catch_line_bare !== '' && str_starts_with($bill_description, $catch_line_bare)) {
+    $bill_description = ltrim(mb_substr($bill_description, mb_strlen($catch_line_bare)), ' .;:');
+}
+if ($bill_description === '') {
+    $bill_description = mb_strtoupper($bill['number']) . ', introduced in ' . $bill['year'];
+    if (!empty($bill['patron_name_formatted'])) {
+        $bill_description .= ' by ' . strip_tags($bill['patron_name_formatted']);
+    }
+    $bill_description .= ': ' . $catch_line;
+    $status_text = !empty($bill['outcome']) ? $bill['outcome'] : ($bill['status'] ?? '');
+    if (!empty($status_text)) {
+        $bill_description = rtrim($bill_description, '.') . '. Status: ' . ucfirst(strip_tags($status_text)) . '.';
+    }
 }
 
 // PAGE SIDEBAR
@@ -1542,6 +1552,7 @@ foreach ([
         $page->{$prop} = ${$prop};
     }
 }
+$page->description = $bill_description;
 $debug_timing['contents prepped for output'] = microtime(true);
 $page->process();
 

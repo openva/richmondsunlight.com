@@ -25,6 +25,9 @@ resume_session();
 
 # PAGE METADATA
 $page_title = 'Committees';
+$browser_title = 'Virginia General Assembly Committees';
+$description = 'The committees of the Virginia House of Delegates and Senate, and their subcommittees, with each '
+    . 'one’s members, bills, and meetings.';
 $site_section = 'committees';
 
 # PAGE SIDEBAR
@@ -130,6 +133,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

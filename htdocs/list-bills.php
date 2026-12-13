@@ -67,6 +67,8 @@ if (!empty($tag)) {
         $page_title .= ' That ' . ucfirst($status);
     }
 }
+# "2025 Virginia General Assembly Bills That Passed." (A committee's list is titled below.)
+$browser_title = preg_replace('/ Bills\b/', ' Virginia General Assembly Bills', $page_title, 1);
 $site_section = 'bills';
 
 # PAGE CONTENT
@@ -466,6 +468,20 @@ if (!empty($committee) && !empty($chamber)) {
     }
 }
 
+if (is_array($committee ?? null)) {
+    $description = 'Bills referred to the Virginia ' . ($committee['chamber'] == 'house' ? 'House' : 'Senate') . ' '
+        . $committee['name'] . ' Committee, with each one’s status.';
+} elseif (!empty($tag)) {
+    $description = 'Bills of the ' . SESSION_YEAR . ' Virginia General Assembly session tagged “' . ucwords($tag)
+        . '”, with each one’s status.';
+} elseif (!empty($status)) {
+    $description = 'Bills of the ' . $year . ' Virginia General Assembly session that ' . $status
+        . ', in the House and the Senate.';
+} else {
+    $description = 'Every bill of the ' . $year . ' Virginia General Assembly session, in the House and the Senate, '
+        . 'with each one’s status.';
+}
+
 // OUTPUT THE PAGE
 $page = new Page();
 foreach ([
@@ -477,6 +493,7 @@ foreach ([
     'html_head',
     'body_tag',
     'session_year',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

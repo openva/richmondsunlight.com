@@ -16,6 +16,9 @@
 
     # PAGE METADATA
     $page_title = 'API v1.1';
+    $browser_title = 'Richmond Sunlight API v1.1';
+    $description = 'Richmond Sunlight’s free API: JSON about the Virginia General Assembly’s bills, legislators, and votes, '
+        . 'and about video by section of the Code of Virginia.';
     $site_section = 'about';
 
     # SIDEBAR CONTENT
@@ -406,6 +409,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

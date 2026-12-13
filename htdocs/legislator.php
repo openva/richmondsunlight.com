@@ -49,10 +49,7 @@ $legislator['id'] = $legislator['rs_id'];
 // Get every video clip of this legislator speaking.
 $video_clips = Video::cached_person_clips((int) $legislator['id']);
 
-// Gin up a meta description for search engines.
-$html_head = '<meta name="description" content="Information about ' . $legislator['name_formatted']
-    . ', including a list of ' . $legislator['possessive'] . ' bills, ' . $legislator['possessive']
-    . ' full voting record, contact information, donors, recent media coverage, and more." />';
+$html_head = '';
 
 // PAGE METADATA
 $page_title = $legislator['name_formatted'];
@@ -880,6 +877,16 @@ if (isset($legislator['bills']) && count($legislator['bills']) > 0) {
     $page_body .= '</div>';
 }
 
+// The title and the description say what's on the page, which people look for as a legislator's
+// "voting record."
+$has_bills = isset($legislator['bills']) && count($legislator['bills']) > 0;
+$browser_title = $legislator['name_formatted'] . ': ' . ($has_bills ? 'Bills and Voting Record' : 'Voting Record');
+$description = $legislator['name_formatted'] . ': ' . $legislator['possessive'] . ' '
+    . ($has_bills ? 'bills, voting record' : 'voting record') . ', committees, and contact information'
+    . (empty($legislator['date_ended']) ? ', recent news coverage' : '')
+    . (count($video_clips) > 0 ? ', and video of ' . $legislator['possessive'] . ' remarks in the General Assembly' : '')
+    . '.';
+
 // OUTPUT THE PAGE
 $page = new Page();
 foreach ([
@@ -890,6 +897,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

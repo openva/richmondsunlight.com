@@ -18,6 +18,10 @@ class Page
     # complete and found. A page about a session that's long over may be cached for much longer.
     public $session_year;
 
+    # A sentence or two about the page, as plain text, for search engines' results and for links
+    # to it shared elsewhere. See meta_description().
+    public $description;
+
     protected $output;
 
     /**
@@ -158,6 +162,17 @@ class Page
                 $this->html_head .= "\n" . '<link rel="canonical" href="' . htmlspecialchars($canonical) . '">';
             }
         }
+        # Describe the page, unless it has described itself in its own HTML.
+        $description = self::meta_description($this->description);
+        if ($description !== null) {
+            $description = htmlspecialchars($description);
+            if (stripos((string) $this->html_head, 'name="description"') === false) {
+                $this->html_head .= "\n" . '<meta name="description" content="' . $description . '">';
+            }
+            if (stripos((string) $this->html_head, 'property="og:description"') === false) {
+                $this->html_head .= "\n" . '<meta property="og:description" content="' . $description . '">';
+            }
+        }
         $page = str_replace('%html_head%', (string) $this->html_head, $page);
         $page = str_replace('%asset_version%', self::asset_version(), $page);
         $page = str_replace('%account%', $account, $page);
@@ -267,6 +282,38 @@ class Page
         }
 
         return 'https://www.richmondsunlight.com' . $path;
+    }
+
+    /**
+     * A page's description, made fit for a meta description: plain text on one line, no longer
+     * than search engines show (about 155 characters), cut at a word, with an ellipsis, if it's
+     * longer.
+     *
+     * @param string|null $text The description, which may have HTML in it, and line breaks.
+     * @return string|null The description, not yet escaped for HTML, or null if there's none.
+     */
+    public static function meta_description(?string $text): ?string
+    {
+        $text = html_entity_decode(strip_tags((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = trim(preg_replace('/\s+/u', ' ', $text));
+        if ($text === '') {
+            return null;
+        }
+
+        $limit = 155;
+        if (mb_strlen($text) <= $limit) {
+            return $text;
+        }
+
+        // Cut at the last space that leaves room for the ellipsis, and drop any punctuation that
+        // the cut leaves at the end.
+        $cut = mb_substr($text, 0, $limit);
+        $space = mb_strrpos($cut, ' ');
+        if ($space !== false && $space > $limit / 2) {
+            $cut = mb_substr($cut, 0, $space);
+        }
+
+        return rtrim($cut, " ,;:.-–—(") . '…';
     }
 
     /**

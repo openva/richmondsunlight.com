@@ -35,6 +35,8 @@ if (!empty($_GET['year'])) {
 
 # PAGE METADATA
 $page_title = $year . ' Bills by Topic';
+$description = 'Bills of the ' . $year . ' Virginia General Assembly session, by topic: each topic’s bills, as tagged by '
+    . 'Richmond Sunlight’s readers.';
 if (!empty($party)) {
     $page_title .= ', Introduced by ' . ucfirst($party);
 }
@@ -105,6 +107,7 @@ foreach ([
     'html_head',
     'body_tag',
     'session_year',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

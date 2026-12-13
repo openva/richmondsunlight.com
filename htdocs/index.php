@@ -24,6 +24,8 @@ $database->connect_mysqli();
 # PAGE METADATA
 $page_title = 'Welcome to Richmond Sunlight';
 $browser_title = 'Tracking the Virginia General Assembly';
+$description = 'Follow the Virginia General Assembly: every bill since 2006, how each legislator voted, video of '
+    . 'floor sessions and committee meetings, and what happened each day. Free, from the legislature’s own records.';
 $site_section = 'home';
 
 // Initialize variables
@@ -501,6 +503,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

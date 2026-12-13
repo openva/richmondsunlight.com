@@ -30,6 +30,7 @@ if (isset($_POST['form_data'])) {
 
 # PAGE METADATA
 $page_title = 'Contact';
+$description = 'How to get in touch with Richmond Sunlight.';
 $site_section = '';
 
 # PAGE CONTENT
@@ -272,6 +273,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

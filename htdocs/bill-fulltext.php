@@ -210,6 +210,10 @@ $session_year = $bill['year'];
 
 # PAGE METADATA
 $page_title = mb_strtoupper($bill['number']) . ': ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES);
+$browser_title = 'Full Text of ' . mb_strtoupper($bill['number']) . ' (' . $bill['year'] . '): '
+    . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES);
+$description = 'The full text of ' . mb_strtoupper($bill['number']) . ', introduced in the ' . $bill['year']
+    . ' General Assembly session: ' . html_entity_decode((string) $bill['catch_line'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
 $site_section = 'bills';
 
 # PAGE SIDEBAR
@@ -283,6 +287,7 @@ foreach ([
     'html_head',
     'body_tag',
     'session_year',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

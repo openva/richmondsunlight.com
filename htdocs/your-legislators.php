@@ -15,6 +15,9 @@ resume_session();
 
 # PAGE METADATA
 $page_title = 'Your Legislators';
+$browser_title = 'Who Are My Virginia Legislators? Find Your Delegate and Senator';
+$description = 'Who represents you in the Virginia General Assembly? Find your delegate and your state senator by '
+    . 'your address or your location.';
 $site_section = 'legislators';
 
 # PAGE CONTENT
@@ -244,6 +247,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};
