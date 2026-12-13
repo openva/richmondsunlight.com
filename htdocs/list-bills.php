@@ -115,7 +115,7 @@ elseif (!empty($committee)) {
 			WHERE sessions.id = bills.session_id
 			AND committees.shortname = "' . $committee . '"
 			AND committees.chamber = "' . $chamber . '"
-			AND committees.date_ended IS NOT NULL
+			AND committees.date_ended IS NULL
 			AND sessions.year = ' . SESSION_YEAR . '
 			AND bills.status != "failed" AND bills.status != "passed ' . $chamber . '" AND
 			bills.status != "passed committee" AND bills.status != "failed committee"
@@ -460,11 +460,12 @@ if (!empty($committee) && !empty($chamber)) {
 			FROM committees
 			WHERE shortname="' . $committee . '"
 			AND chamber="' . $chamber . '"
-			AND date_ended IS NOT NULL';
+			AND date_ended IS NULL';
     $result = mysqli_query($GLOBALS['db'], $sql);
     if (mysqli_num_rows($result) > 0) {
         $committee = mysqli_fetch_array($result);
         $page_title = ucfirst($committee['chamber']) . ' ' . $committee['name'] . ' Bills';
+        $browser_title = 'Bills in the Virginia ' . ucfirst($committee['chamber']) . ' ' . $committee['name'] . ' Committee';
     }
 }
 
