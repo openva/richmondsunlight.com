@@ -18,6 +18,10 @@ class Page
     # complete and found. A page about a session that's long over may be cached for much longer.
     public $session_year;
 
+    # A sentence or two about the page, as plain text, for search engines' results and for links
+    # to it shared elsewhere. See meta_description().
+    public $description;
+
     protected $output;
 
     /**
@@ -108,9 +112,7 @@ class Page
         # Mark the body tag with the ID corresponding to the current site section. (This is used by
         # the CSS to highlight the current section in the menu.)
         if (!empty($this->site_section)) {
-            if (!isset($this->body_tag)) {
-                $this->body_tag = '';
-            }
+            $this->body_tag ??= '';
             $this->body_tag .= ' id="body-' . $this->site_section . '"';
         }
 
@@ -150,6 +152,26 @@ class Page
             $page = str_replace('%page_sidebar%', '', $page);
         } else {
             $page = str_replace('%page_sidebar%', $this->page_sidebar, $page);
+        }
+        # Give every page a canonical URL, unless it has named its own (as day, video, and places
+        # pages do), so that search engines index each page at one address. A page that isn't
+        # found doesn't get one.
+        if (stripos((string) $this->html_head, 'rel="canonical"') === false && http_response_code() === 200) {
+            $canonical = self::canonical_url($_SERVER['REQUEST_URI'] ?? null);
+            if ($canonical !== null) {
+                $this->html_head .= "\n" . '<link rel="canonical" href="' . htmlspecialchars($canonical) . '">';
+            }
+        }
+        # Describe the page, unless it has described itself in its own HTML.
+        $description = self::meta_description($this->description);
+        if ($description !== null) {
+            $description = htmlspecialchars($description);
+            if (stripos((string) $this->html_head, 'name="description"') === false) {
+                $this->html_head .= "\n" . '<meta name="description" content="' . $description . '">';
+            }
+            if (stripos((string) $this->html_head, 'property="og:description"') === false) {
+                $this->html_head .= "\n" . '<meta property="og:description" content="' . $description . '">';
+            }
         }
         $page = str_replace('%html_head%', (string) $this->html_head, $page);
         $page = str_replace('%asset_version%', self::asset_version(), $page);
@@ -232,6 +254,85 @@ class Page
     }
 
     /**
+     * The canonical URL of a page requested at this URI: on the production host, whichever host
+     * it was requested from (so staging's pages name production's), with a trailing slash, and
+     * without a query string. Every page's URL ends in a slash, and none of them is a different
+     * page with a query string (those that use one, like the address lookup or a video's start
+     * time, show the same page, or a personal one). The path is already lowercase: .htaccess
+     * redirects any that isn't.
+     *
+     * @param string|null $request_uri The request's URI, as in $_SERVER['REQUEST_URI'].
+     * @return string|null The URL, or null for a request that wasn't for a rewritten page URL
+     *     (such as /vote.php?...), whose canonical URL can't be known from the request alone.
+     */
+    public static function canonical_url(?string $request_uri): ?string
+    {
+        $path = parse_url((string) $request_uri, PHP_URL_PATH);
+        if (!is_string($path) || $path === '' || $path[0] !== '/' || str_contains($path, '//')) {
+            return null;
+        }
+
+        // A file name, rather than a page's URL.
+        if (preg_match('/\.[^\/]*$/', $path)) {
+            return null;
+        }
+
+        if (!str_ends_with($path, '/')) {
+            $path .= '/';
+        }
+
+        return 'https://www.richmondsunlight.com' . $path;
+    }
+
+    /**
+     * Structured data (https://schema.org/) for a page's head, as a JSON-LD script. JSON_HEX_TAG
+     * keeps any "</script>" in the data from ending the script early.
+     *
+     * @param array<string, mixed> $data Without its "@context," which is added.
+     */
+    public static function json_ld(array $data): string
+    {
+        return "\n" . '<script type="application/ld+json">'
+            . json_encode(
+                ['@context' => 'https://schema.org'] + $data,
+                JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG
+            )
+            . '</script>';
+    }
+
+    /**
+     * A page's description, made fit for a meta description: plain text on one line, no longer
+     * than search engines show (about 155 characters), cut at a word, with an ellipsis, if it's
+     * longer.
+     *
+     * @param string|null $text The description, which may have HTML in it, and line breaks.
+     * @return string|null The description, not yet escaped for HTML, or null if there's none.
+     */
+    public static function meta_description(?string $text): ?string
+    {
+        $text = html_entity_decode(strip_tags((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = trim(preg_replace('/\s+/u', ' ', $text));
+        if ($text === '') {
+            return null;
+        }
+
+        $limit = 155;
+        if (mb_strlen($text) <= $limit) {
+            return $text;
+        }
+
+        // Cut at the last space that leaves room for the ellipsis, and drop any punctuation that
+        // the cut leaves at the end.
+        $cut = mb_substr($text, 0, $limit);
+        $space = mb_strrpos($cut, ' ');
+        if ($space !== false && $space > $limit / 2) {
+            $cut = mb_substr($cut, 0, $space);
+        }
+
+        return rtrim($cut, " ,;:.-–—(") . '…';
+    }
+
+    /**
      * A version for the URLs of the site's stylesheets and its own scripts (those in js/, not
      * js/vendor/), which changes whenever one of them changes. Browsers cache them (see
      * .htaccess), so this makes them fetch them again after a deploy changes them. It's a hash of
@@ -246,6 +347,6 @@ class Page
             glob($root . '/css/new/*.css') ?: [],
             glob($root . '/js/*.js') ?: []
         );
-        return substr(md5(implode(',', array_map('filemtime', $files))), 0, 8);
+        return substr(md5(implode(',', array_map(filemtime(...), $files))), 0, 8);
     }
 }

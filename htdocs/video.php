@@ -125,6 +125,30 @@ if ($playable) {
         }
         $schema['transcript'] = trim(mb_substr(preg_replace('/\s+/', ' ', $text), 0, 5000));
     }
+    # Each bill's part of the video, where its chyron was on the screen (which is recorded, not
+    # estimated), so that a search engine can link straight to it.
+    $clips = [];
+    foreach ($video['bills'] ?? [] as $clip) {
+        if (empty($clip['number']) || !isset($clip['start'])) {
+            continue;
+        }
+        $part = [
+            '@type' => 'Clip',
+            'name' => mb_strtoupper($clip['number'])
+                . (!empty($clip['catch_line'])
+                    ? ': ' . html_entity_decode($clip['catch_line'], ENT_QUOTES | ENT_HTML5, 'UTF-8')
+                    : ''),
+            'startOffset' => (int) floor($clip['start']),
+            'url' => $video['url'] . '?t=' . (int) floor($clip['start']),
+        ];
+        if (isset($clip['end']) && $clip['end'] > $clip['start']) {
+            $part['endOffset'] = (int) ceil($clip['end']);
+        }
+        $clips[] = $part;
+    }
+    if ($clips !== []) {
+        $schema['hasPart'] = $clips;
+    }
     $html_head .= '
 	<script type="application/ld+json">' . json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>
 	<script src="/js/video-player.js" defer></script>';

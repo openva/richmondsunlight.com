@@ -40,6 +40,9 @@ $committee->members();
 
 # PAGE METADATA
 $page_title = ucfirst($chamber) . ' ' . $committee->name . ' Committee';
+$browser_title = 'Virginia ' . $page_title;
+$description = 'The Virginia ' . ($chamber == 'house' ? 'House of Delegates' : 'Senate') . ' ' . $committee->name
+    . ' Committee: its members and subcommittees, its meeting schedule, and the bills referred to it.';
 $site_section = 'committees';
 
 # PAGE SIDEBAR
@@ -369,6 +372,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

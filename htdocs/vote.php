@@ -29,7 +29,7 @@ $lis_id = mb_strtoupper((string) ($_GET['lis_id'] ?? ''));
 $year = (string) ($_GET['year'] ?? '');
 $bill = strtolower((string) ($_GET['bill'] ?? ''));
 if (
-    !preg_match('/^[A-Z0-9]{6,8}$/', $lis_id)
+    !preg_match('/^[A-Z0-9]{3,8}$/', $lis_id)
     || !preg_match('/^[0-9]{4}$/', $year)
     || !preg_match('/^[hs][bjr]{1,2}[0-9]{1,4}$/', $bill)
 ) {
@@ -54,10 +54,10 @@ $sql = 'SELECT bills.id, bills.number, bills.session_id, bills.chamber, bills.ca
 		DATE_FORMAT("%m/%d/%Y", bills_status.date) AS status_line_date,
 		terms.party AS patron_party, terms.chamber AS patron_chamber,
 		people.shortname AS patron_shortname, committees.name AS committee_name,
-		committees.shortname AS committee_shortname
+		committees.shortname AS committee_shortname, votes.lis_id AS vote_lis_id
 		FROM bills
 		LEFT JOIN votes
-			ON bills.id=votes.bill_id
+			ON bills.id=votes.bill_id AND votes.lis_id = ? AND votes.session_id = bills.session_id
 		LEFT JOIN sessions
 			ON sessions.id=bills.session_id
 		LEFT JOIN people
@@ -66,18 +66,23 @@ $sql = 'SELECT bills.id, bills.number, bills.session_id, bills.chamber, bills.ca
 		LEFT JOIN districts
 			ON terms.district_id=districts.id
 		LEFT JOIN bills_status
-			ON bills_status.lis_vote_id=votes.lis_id
+			ON bills_status.lis_vote_id=votes.lis_id AND bills_status.bill_id = bills.id
 		LEFT JOIN committees
 			ON votes.committee_id=committees.id
-        WHERE bills.number = ? AND sessions.year = ?';
-$result = mysqli_execute_query($GLOBALS['db'], $sql, [$bill, $year]);
-if (mysqli_num_rows($result) == 0) {
+        WHERE bills.number = ? AND sessions.year = ?
+        LIMIT 1';
+$result = mysqli_execute_query($GLOBALS['db'], $sql, [$lis_id, $bill, $year]);
+
+# A bill that doesn't exist, or that doesn't have this vote, isn't found. (Vote::get_aggregate()
+# would otherwise end the page with only "No such vote found.")
+$row = mysqli_num_rows($result) > 0 ? mysqli_fetch_assoc($result) : null;
+if ($row === null || empty($row['vote_lis_id'])) {
     http_response_code(404);
     include '404.php';
     exit();
 }
 
-$bill = mysqli_fetch_assoc($result);
+$bill = $row;
 $bill = array_map(stripslashes_nullsafe(...), $bill);
 $bill = array_map(trim(...), $bill);
 $session_year = $bill['year'];
@@ -128,6 +133,7 @@ if (mysqli_num_rows($result) > 0) {
         # If we've found this vote in the status history, save it for use in the page text.
         elseif ($status['lis_vote_id'] == $lis_id) {
             $vote_description = trim(preg_replace('/\((.+)\)/', '', $status['status']));
+            $vote_date = $status['date_raw'];
         }
 
         $bill['status_history'] = '<li' . ($status['lis_vote_id'] == $lis_id ? ' class="highlight"' : '') . '>' . $status['date'] . ' ' . $status['status'] . '</li>' . $bill['status_history'];
@@ -142,6 +148,33 @@ if (mysqli_num_rows($result) > 0) {
 
 
 $page_title = mb_strtoupper($bill['number']) . ': ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES);
+
+# A bill has many votes, so each one's title says which this is: where it was held, when, and
+# the tally, such as "SB1466: Senate Courts of Justice Committee vote, January 27, 2025 (9–3)."
+$vote_where = ucfirst($vote['chamber']);
+if (!empty($bill['committee_name'])) {
+    $vote_where .= ' ' . $bill['committee_name'] . ' Committee';
+}
+$vote_when = !empty($vote_date) ? ', ' . date('F j, Y', strtotime($vote_date)) : '';
+$vote_tally = str_replace('-', '–', (string) $vote['tally']);
+$browser_title = mb_strtoupper($bill['number']) . ': ' . $vote_where . ' vote' . $vote_when
+    . ($vote_tally !== '' ? ' (' . $vote_tally . ')' : '');
+
+if (!empty($bill['committee_name'])) {
+    $voters = 'member of the ' . $vote_where;
+} elseif ($vote['chamber'] == 'house') {
+    $voters = 'delegate';
+} else {
+    $voters = 'senator';
+}
+# The tally and the date come first, since a search engine shows only about 155 characters.
+$description = 'How each ' . $voters . ' voted'
+    . ($vote_tally !== '' ? ', ' . $vote_tally . ',' : '')
+    . ' on ' . mb_strtoupper($bill['number'])
+    . ' (' . rtrim(html_entity_decode((string) $bill['catch_line'], ENT_QUOTES | ENT_HTML5, 'UTF-8'), '.') . ')'
+    . ($vote_when !== '' ? ' on' . substr($vote_when, 1) : '')
+    . (isset($vote_description) ? ': “' . rtrim($vote_description, '.') . '.”' : '.');
+
 $page_body = '<p>';
 if (!empty($bill['committee_name'])) {
     $page_body .= 'This vote on <a href="/bill/' . $year . '/' . $bill['number'] . '/">' . mb_strtoupper($bill['number']) . '</a>
@@ -339,6 +372,7 @@ foreach ([
     'html_head',
     'body_tag',
     'session_year',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

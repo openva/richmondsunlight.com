@@ -16,6 +16,8 @@
 
     # PAGE METADATA
     $page_title = 'About the Site';
+    $description = 'What Richmond Sunlight is, where its information about the Virginia General Assembly comes from, and '
+        . 'how often it’s updated.';
     $site_section = 'about';
 
     # PAGE CONTENT
@@ -96,6 +98,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

@@ -56,7 +56,10 @@ if ($year !== null) {
 $session_year = $year;
 
 # PAGE METADATA
-$page_title = 'Daily » ' . $year;
+$page_title = 'The General Assembly, Day by Day, ' . $year;
+$browser_title = 'Virginia General Assembly Day by Day, ' . $year;
+$description = 'What the Virginia General Assembly did each day of ' . $year
+    . ': the bills voted on, the committee meetings, and video of them.';
 $site_section = 'day';
 
 # Whether a day is yet to happen. (The API says so, but the date does too.)
@@ -204,6 +207,8 @@ foreach ([
     'site_section',
     'html_head',
     'session_year',
+    'browser_title',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

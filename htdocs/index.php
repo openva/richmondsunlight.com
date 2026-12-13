@@ -24,6 +24,8 @@ $database->connect_mysqli();
 # PAGE METADATA
 $page_title = 'Welcome to Richmond Sunlight';
 $browser_title = 'Tracking the Virginia General Assembly';
+$description = 'Follow the Virginia General Assembly: every bill since 2006, how each legislator voted, video of '
+    . 'floor sessions and committee meetings, and what happened each day. Free, from the legislature’s own records.';
 $site_section = 'home';
 
 // Initialize variables
@@ -171,58 +173,11 @@ if (MAPBOX_TOKEN !== '' && mysqli_num_rows($result) > 0) {
     ];
     $geojson = json_encode($geojson);
 
-    // Try to get boundaries from Memcached first
-    $memcached = new Memcached();
-    $memcached->addServer(MEMCACHED_SERVER, MEMCACHED_PORT);
-    $cache_key = 'municipal_boundaries_geojson_v2';
-    $boundaries_geojson = $memcached->get($cache_key);
-
-    if ($boundaries_geojson === false) {
-        // Not in cache, query from database
-        // Counties and independent cities link to their places pages, but towns don't
-        $boundaries_sql = "SELECT name, ST_AsGeoJSON(boundaries) as geometry,
-                               (municipality IS NULL OR municipality = CONCAT(name, ' (city)')) AS is_locality
-                           FROM gazetteer
-                           WHERE boundaries IS NOT NULL";
-        $boundaries_result = mysqli_query($GLOBALS['db'], $boundaries_sql);
-
-        $boundaries_features = [];
-        if ($boundaries_result && mysqli_num_rows($boundaries_result) > 0) {
-            while ($boundary = mysqli_fetch_array($boundaries_result, MYSQLI_ASSOC)) {
-                $boundaries_features[] = [
-                    'type' => 'Feature',
-                    'geometry' => json_decode($boundary['geometry'], true),
-                    'properties' => [
-                        'name' => $boundary['name'],
-                        'url' => $boundary['is_locality'] ? '/places/' . Places::slug($boundary['name']) . '/' : null,
-                    ]
-                ];
-            }
-        }
-
-        $boundaries_geojson = json_encode([
-            'type' => 'FeatureCollection',
-            'features' => $boundaries_features
-        ]);
-
-        // Store in Memcached for 365 days
-        $memcached->set($cache_key, $boundaries_geojson, 31536000);
-    }
-
-    $html_head .= '<script src="/js/vendor/mapbox-gl/dist/mapbox-gl.js"></script>
-    <link href="/js/vendor/mapbox-gl/dist/mapbox-gl.css" rel="stylesheet" />';
-
     $page_body .= '<h2>Places Mentioned in Bills</h2>
 	<script>
 		
-		$( document ).ready(function() {
+		$(function() { whenMapNear("map", function() {
 			mapboxgl.accessToken = "' . MAPBOX_TOKEN . '";
-            if (mapboxgl.config && typeof mapboxgl.config === "object") {
-                mapboxgl.config.EVENTS_URL = null;
-            }
-            if (typeof mapboxgl.setTelemetryEnabled === "function") {
-                mapboxgl.setTelemetryEnabled(false);
-            }
 			
 			var markers = ' . $geojson . '
 
@@ -267,12 +222,10 @@ if (MAPBOX_TOKEN !== '' && mysqli_num_rows($result) > 0) {
 
 			map.on("load", function () {
 
-				// Add municipal boundaries
-				var boundaries = ' . $boundaries_geojson . ';
-
+				// Add municipal boundaries (see class.MapData.php)
 				map.addSource("boundaries", {
 					"type": "geojson",
-					"data": boundaries
+					"data": "/map/localities.json"
 				});
 
 				map.addLayer({
@@ -379,7 +332,7 @@ if (MAPBOX_TOKEN !== '' && mysqli_num_rows($result) > 0) {
 				});
 
 			});
-		});
+		}); });
 	</script>
 	<div id="map" style="height:400px; width: 100%;"></div>';
 }
@@ -477,19 +430,46 @@ if (LEGISLATIVE_SEASON == true) {
     }
 }
 
-$html_head .= '
-<script type="application/ld+json">
-{
-   "@context": "http://schema.org",
-   "@type": "WebSite",
-   "url": "https://www.richmondsunlight.com/",
-   "potentialAction": {
-     "@type": "SearchAction",
-     "target": "https://www.richmondsunlight.com/search/?q={search_term_string}",
-     "query-input": "required name=search_term_string"
-   }
-}
-</script>';
+// Who publishes the site, and the site itself, with its search (https://schema.org/WebSite).
+$html_head .= Page::json_ld([
+    '@graph' => [
+        [
+            '@type' => 'Organization',
+            '@id' => 'https://www.richmondsunlight.com/#organization',
+            'name' => 'Richmond Sunlight',
+            'url' => 'https://www.richmondsunlight.com/',
+            'logo' => 'https://www.richmondsunlight.com/images/favicons/192.png',
+            'description' => 'A free, non-partisan record of the Virginia General Assembly.',
+            'parentOrganization' => [
+                '@type' => 'Organization',
+                'name' => 'Open Virginia',
+                'url' => 'http://www.openva.com/',
+            ],
+            'founder' => [
+                '@type' => 'Person',
+                'name' => 'Waldo Jaquith',
+                'url' => 'https://waldo.jaquith.org/',
+            ],
+            'sameAs' => [
+                'https://bsky.app/profile/richmondsunlight.com',
+                'https://github.com/openva/richmondsunlight.com',
+            ],
+        ],
+        [
+            '@type' => 'WebSite',
+            '@id' => 'https://www.richmondsunlight.com/#website',
+            'name' => 'Richmond Sunlight',
+            'url' => 'https://www.richmondsunlight.com/',
+            'inLanguage' => 'en-US',
+            'publisher' => ['@id' => 'https://www.richmondsunlight.com/#organization'],
+            'potentialAction' => [
+                '@type' => 'SearchAction',
+                'target' => 'https://www.richmondsunlight.com/search/?q={search_term_string}',
+                'query-input' => 'required name=search_term_string',
+            ],
+        ],
+    ],
+]);
 
 // OUTPUT THE PAGE
 $page = new Page();
@@ -501,6 +481,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

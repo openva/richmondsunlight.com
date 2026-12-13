@@ -33,6 +33,8 @@ if (empty($days)) {
 
 # PAGE METADATA
 $page_title = 'Bill Activity in Past ' . $days . ' Days';
+$description = 'Every step taken by bills in the Virginia General Assembly in the past ' . $days
+    . ' days: introduced, referred, voted on, passed, and signed.';
 $site_section = 'bills';
 
 # PAGE CONTENT
@@ -152,6 +154,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

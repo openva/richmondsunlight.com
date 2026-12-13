@@ -16,6 +16,9 @@
 
     # PAGE METADATA
     $page_title = 'Downloads';
+    $browser_title = 'Downloads: Virginia General Assembly Data';
+    $description = 'Bulk downloads of data about the Virginia General Assembly: bills, their text, legislators, and '
+        . 'committees, free to reuse under a Creative Commons Zero license.';
     $site_section = '';
 
     # INITIALIZE SESSION
@@ -227,6 +230,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

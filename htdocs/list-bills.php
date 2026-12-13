@@ -67,6 +67,8 @@ if (!empty($tag)) {
         $page_title .= ' That ' . ucfirst($status);
     }
 }
+# "2025 Virginia General Assembly Bills That Passed." (A committee's list is titled below.)
+$browser_title = preg_replace('/ Bills\b/', ' Virginia General Assembly Bills', $page_title, 1);
 $site_section = 'bills';
 
 # PAGE CONTENT
@@ -113,7 +115,7 @@ elseif (!empty($committee)) {
 			WHERE sessions.id = bills.session_id
 			AND committees.shortname = "' . $committee . '"
 			AND committees.chamber = "' . $chamber . '"
-			AND committees.date_ended IS NOT NULL
+			AND committees.date_ended IS NULL
 			AND sessions.year = ' . SESSION_YEAR . '
 			AND bills.status != "failed" AND bills.status != "passed ' . $chamber . '" AND
 			bills.status != "passed committee" AND bills.status != "failed committee"
@@ -458,12 +460,27 @@ if (!empty($committee) && !empty($chamber)) {
 			FROM committees
 			WHERE shortname="' . $committee . '"
 			AND chamber="' . $chamber . '"
-			AND date_ended IS NOT NULL';
+			AND date_ended IS NULL';
     $result = mysqli_query($GLOBALS['db'], $sql);
     if (mysqli_num_rows($result) > 0) {
         $committee = mysqli_fetch_array($result);
         $page_title = ucfirst($committee['chamber']) . ' ' . $committee['name'] . ' Bills';
+        $browser_title = 'Bills in the Virginia ' . ucfirst($committee['chamber']) . ' ' . $committee['name'] . ' Committee';
     }
+}
+
+if (is_array($committee ?? null)) {
+    $description = 'Bills referred to the Virginia ' . ($committee['chamber'] == 'house' ? 'House' : 'Senate') . ' '
+        . $committee['name'] . ' Committee, with each one’s status.';
+} elseif (!empty($tag)) {
+    $description = 'Bills of the ' . SESSION_YEAR . ' Virginia General Assembly session tagged “' . ucwords($tag)
+        . '”, with each one’s status.';
+} elseif (!empty($status)) {
+    $description = 'Bills of the ' . $year . ' Virginia General Assembly session that ' . $status
+        . ', in the House and the Senate.';
+} else {
+    $description = 'Every bill of the ' . $year . ' Virginia General Assembly session, in the House and the Senate, '
+        . 'with each one’s status.';
 }
 
 // OUTPUT THE PAGE
@@ -477,6 +494,7 @@ foreach ([
     'html_head',
     'body_tag',
     'session_year',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

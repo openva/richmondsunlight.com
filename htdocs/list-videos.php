@@ -42,7 +42,10 @@ if ($year !== null) {
 }
 
 # PAGE METADATA
-$page_title = 'Video » ' . $year;
+$page_title = 'Video of the General Assembly, ' . $year;
+$browser_title = 'Virginia General Assembly Video and Transcripts, ' . $year;
+$description = 'Video of the Virginia General Assembly’s floor sessions and committee meetings in ' . $year
+    . ', with transcripts, and the bills taken up in each.';
 $site_section = 'day';
 
 # Group the videos by chamber, then by floor session or committee (subcommittees with their
@@ -131,6 +134,8 @@ foreach ([
     'page_body',
     'page_sidebar',
     'site_section',
+    'browser_title',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

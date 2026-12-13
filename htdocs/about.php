@@ -30,6 +30,8 @@ if (logged_in() === true) {
 
 # PAGE METADATA
 $page_title = 'About the General Assembly';
+$description = 'What the Virginia General Assembly is: its two chambers, the 100-member House of Delegates and the '
+    . '40-member Senate, and their members’ qualifications and salaries.';
 $site_section = 'about';
 
 # PAGE CONTENT
@@ -140,6 +142,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

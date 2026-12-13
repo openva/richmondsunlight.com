@@ -15,6 +15,9 @@ resume_session();
 
 # PAGE METADATA
 $page_title = 'Your Legislators';
+$browser_title = 'Who Are My Virginia Legislators? Find Your Delegate and Senator';
+$description = 'Who represents you in the Virginia General Assembly? Find your delegate and your state senator by '
+    . 'your address or your location.';
 $site_section = 'legislators';
 
 # PAGE CONTENT
@@ -40,10 +43,10 @@ if ($has_address || $has_coordinates) {
     if ($has_coordinates && is_numeric($_GET['latitude']) && is_numeric($_GET['longitude'])) {
         $location->latitude = (float)$_GET['latitude'];
         $location->longitude = (float)$_GET['longitude'];
-        $coordinates = array(
+        $coordinates = [
             'latitude' => $location->latitude,
             'longitude' => $location->longitude,
-        );
+        ];
     } elseif ($has_address) {
         $coordinates = $location->get_coordinates();
     }
@@ -52,7 +55,7 @@ if ($has_address || $has_coordinates) {
         $districts = $location->coords_to_districts();
 
         if ($districts != false) {
-            $district_ids = array();
+            $district_ids = [];
             if (isset($districts->house)) {
                 $house_district_id = (int)$districts->house;
                 $district_ids[] = $house_district_id;
@@ -83,7 +86,7 @@ if ($has_address || $has_coordinates) {
 					<p>Your two legislators have been identified. They are:</p>
 					<ul>';
                     while ($legislator = mysqli_fetch_assoc($result)) {
-                        $legislator = array_map('stripslashes_nullsafe', $legislator);
+                        $legislator = array_map(stripslashes_nullsafe(...), $legislator);
                         $page_body .= '<li><a href="/legislator/' . $legislator['shortname'] . '/">'
                             . $legislator['name'] . '</a></li>';
 
@@ -244,6 +247,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

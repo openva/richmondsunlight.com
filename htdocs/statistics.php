@@ -20,6 +20,9 @@ $database->connect_mysqli();
 
 # PAGE METADATA
 $page_title = 'Statistics';
+$browser_title = 'Virginia General Assembly Statistics';
+$description = 'Statistics about the Virginia General Assembly: bill actions and introductions each day, who files the '
+    . 'most bills, the most-viewed bills, and who copatrons whose bills.';
 $site_section = 'statistics';
 
 $html_head = '<style>
@@ -722,6 +725,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

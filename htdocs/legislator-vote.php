@@ -56,6 +56,8 @@ $session_year = $year ?? null;
 
 # Establish a more descriptive page title.
 $page_title = $legislator['prefix'] . ' ' . $legislator['name'] . '’s ' . $year . ' Voting Record';
+$description = 'How ' . $legislator['prefix'] . ' ' . $legislator['name'] . ' voted on every bill in the ' . $year
+    . ' session of the Virginia General Assembly, with a spreadsheet of them to download.';
 
 # Select the vote data from the database.
 $sql = 'SELECT bills.number AS bill_number, bills.catch_line, representatives_votes.vote,
@@ -145,6 +147,7 @@ foreach ([
     'html_head',
     'body_tag',
     'session_year',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

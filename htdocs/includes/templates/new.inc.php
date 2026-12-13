@@ -368,9 +368,12 @@
             /* Mentions of legislators. */
             $(canHover ? "a.legislator" : null).each(function() {
 
-                /* Use the URL to determine the bill year and number. */
+                /* Use the URL to determine the legislator. (Shortnames may have hyphens.) */
                 var url = $(this).attr("href");
-                var url_components = url.match(/legislator\/(\w+)\//);
+                var url_components = url.match(/legislator\/([a-z0-9-]+)\//);
+                if (!url_components) {
+                    return;
+                }
                 var legislator = url_components[1];
 
                 tooltip(this, {

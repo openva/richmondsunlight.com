@@ -198,10 +198,6 @@ if ($requested !== '') {
             }
         }
 
-        $html_head .= '
-        <script src="/js/vendor/mapbox-gl/dist/mapbox-gl.js"></script>
-        <link href="/js/vendor/mapbox-gl/dist/mapbox-gl.css" rel="stylesheet">';
-
         $page_body .= '
             <ul class="place-map-legend">
                 <li><span class="swatch house"></span> House districts</li>
@@ -210,14 +206,8 @@ if ($requested !== '') {
             <div id="place-map" style="height: 32em;" role="img" aria-label="' . htmlspecialchars('Map of ' . $name
                 . ' and the House and Senate districts that represent it') . '"></div>
             <script>
-                $(document).ready(function () {
+                $(function () { whenMapNear("place-map", function () {
                     mapboxgl.accessToken = ' . json_encode(MAPBOX_TOKEN) . ';
-                    if (mapboxgl.config && typeof mapboxgl.config === "object") {
-                        mapboxgl.config.EVENTS_URL = null;
-                    }
-                    if (typeof mapboxgl.setTelemetryEnabled === "function") {
-                        mapboxgl.setTelemetryEnabled(false);
-                    }
 
                     var colors = { house: "#1f5fbf", senate: "#c0392b" };
                     var shapes = ' . json_encode(['type' => 'FeatureCollection', 'features' => $features],
@@ -365,7 +355,7 @@ if ($requested !== '') {
                     map.on("mousemove", function (e) {
                         map.getCanvas().style.cursor = districtsAt(e.point).length > 0 ? "pointer" : "";
                     });
-                });
+                }); });
             </script>';
     }
 

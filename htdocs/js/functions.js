@@ -337,3 +337,76 @@ function slideOutTab(panel, handle) {
         }
     });
 }
+
+
+/* Maps. Mapbox GL JS is about 2 MB, so a page loads it only when a map is about to come into view
+   (a map on a hidden tab, when the tab is shown). whenMapNear(element, callback) loads Mapbox's
+   script and style sheet, turns off its telemetry, and then calls back, which sets the access
+   token and makes the map. With { turf: true }, it loads Turf, too. */
+var loadedAssets = {};
+
+function loadAsset(url) {
+    if (!loadedAssets[url]) {
+        loadedAssets[url] = new Promise(function(resolve, reject) {
+            var element;
+            if (/\.css$/.test(url)) {
+                element = document.createElement("link");
+                element.rel = "stylesheet";
+                element.href = url;
+            } else {
+                element = document.createElement("script");
+                element.src = url;
+            }
+            element.onload = resolve;
+            element.onerror = reject;
+            document.head.appendChild(element);
+        });
+    }
+    return loadedAssets[url];
+}
+
+function whenMapNear(element, options, callback) {
+    if (typeof options === "function") {
+        callback = options;
+        options = {};
+    }
+    if (typeof element === "string") {
+        element = document.getElementById(element);
+    }
+    if (!element) {
+        return;
+    }
+
+    function load() {
+        var assets = [
+            loadAsset("/js/vendor/mapbox-gl/dist/mapbox-gl.css"),
+            loadAsset("/js/vendor/mapbox-gl/dist/mapbox-gl.js")
+        ];
+        if (options.turf) {
+            assets.push(loadAsset("/js/vendor/@turf/turf/turf.min.js"));
+        }
+        Promise.all(assets).then(function() {
+            if (mapboxgl.config && typeof mapboxgl.config === "object") {
+                mapboxgl.config.EVENTS_URL = null;
+            }
+            if (typeof mapboxgl.setTelemetryEnabled === "function") {
+                mapboxgl.setTelemetryEnabled(false);
+            }
+            callback();
+        }, function() {
+            element.textContent = "The map couldn’t be loaded.";
+        });
+    }
+
+    if (!("IntersectionObserver" in window)) {
+        load();
+        return;
+    }
+    var observer = new IntersectionObserver(function(entries) {
+        if (entries.some(function(entry) { return entry.isIntersecting; })) {
+            observer.disconnect();
+            load();
+        }
+    }, { rootMargin: "400px" });
+    observer.observe(element);
+}

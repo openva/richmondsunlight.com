@@ -25,6 +25,9 @@ resume_session();
 
 # PAGE METADATA
 $page_title = 'Legislators';
+$browser_title = 'Members of the Virginia General Assembly';
+$description = 'The 140 members of the Virginia General Assembly, its 100 delegates and 40 senators, with their parties, '
+    . 'districts, and a map of their districts.';
 $site_section = 'legislators';
 $html_head = '';
 
@@ -70,31 +73,21 @@ if (MEMCACHED_SERVER != '') {
 }
 if ($all_legislators === null) {
     $legislators_json = get_content(API_URL . '1.1/legislators.json');
-    $all_legislators = ($legislators_json !== false) ? json_decode($legislators_json, true) : array();
+    $all_legislators = ($legislators_json !== false) ? json_decode($legislators_json, true) : [];
     if (MEMCACHED_SERVER != '' && !empty($all_legislators)) {
         $mc->set('legislators-list-json', serialize($all_legislators), 3600);
     }
 }
 $now = date('Y-m-d');
-$current_legislators = array_filter($all_legislators, function ($leg) use ($now) {
-    return empty($leg['date_ended']) || $leg['date_ended'] > $now;
-});
+$current_legislators = array_filter($all_legislators, fn($leg) => empty($leg['date_ended']) || $leg['date_ended'] > $now);
 
 # Split into chambers.
-$house = array_filter($current_legislators, function ($leg) {
-    return $leg['chamber'] === 'house';
-});
-$senate = array_filter($current_legislators, function ($leg) {
-    return $leg['chamber'] === 'senate';
-});
+$house = array_filter($current_legislators, fn($leg) => $leg['chamber'] === 'house');
+$senate = array_filter($current_legislators, fn($leg) => $leg['chamber'] === 'senate');
 
 # Sort each chamber by name.
-usort($house, function ($a, $b) {
-    return strcmp($a['name'], $b['name']);
-});
-usort($senate, function ($a, $b) {
-    return strcmp($a['name'], $b['name']);
-});
+usort($house, fn($a, $b) => strcmp($a['name'], $b['name']));
+usort($senate, fn($a, $b) => strcmp($a['name'], $b['name']));
 
 if (count($house) > 0) {
     $page_body .= '
@@ -125,67 +118,12 @@ $page_body .= '</div>';
 
 $page_body .= '<div id="districts">';
 
-// List all districts and their boundaries
-$sql = 'SELECT
-            terms.name_formatted,
-            people.shortname,
-            terms.party,
-            districts.boundaries,
-            districts.chamber,
-            districts.number
-        FROM terms
-        LEFT JOIN people
-            ON terms.person_id=people.id
-        LEFT JOIN districts
-            ON terms.district_id=districts.id
-        WHERE
-            terms.date_ended IS NULL OR
-            terms.date_ended > NOW()
-        ORDER BY
-            districts.chamber,
-            districts.number';
-$result = mysqli_query($GLOBALS['db'], $sql);
-$districts = array(
-    'house' => array(
-        'type' => 'FeatureCollection',
-        'features' => array()
-    ),
-    'senate' => array(
-        'type' => 'FeatureCollection',
-        'features' => array()
-    )
-);
-// The map needs a Mapbox token, which development and testing may not have.
+// A map of the districts, whose shapes come from /map/{chamber}-districts.json (see
+// class.MapData.php). The map needs a Mapbox token, which development and testing may not have.
 if (MAPBOX_TOKEN === '') {
     $page_body .= '<p>The map of districts isn’t available.</p>';
-} elseif (mysqli_num_rows($result) > 0) {
-    while ($row = mysqli_fetch_assoc($result)) {
-        if (empty($row['boundaries']) || !isset($districts[$row['chamber']])) {
-            continue;
-        }
-
-        $boundary = json_decode($row['boundaries'], true);
-        if (!isset($boundary['features'][0])) {
-            continue;
-        }
-
-        $feature = $boundary['features'][0];
-        // Replace any existing properties with simpler identifying data.
-        $feature['properties'] = array(
-            'name' => $row['name_formatted'],
-            'chamber' => $row['chamber'],
-            'number' => $row['number'],
-            'shortname' => $row['shortname'],
-            'party' => $row['party']
-        );
-
-        $districts[$row['chamber']]['features'][] = $feature;
-    }
-
-    $html_head .= '<script src="/js/vendor/mapbox-gl/dist/mapbox-gl.js"></script>
-    <link href="/js/vendor/mapbox-gl/dist/mapbox-gl.css" rel="stylesheet" />
-    <script src="/js/vendor/@turf/turf/turf.min.js"></script>
-    <style>
+} else {
+    $html_head .= '<style>
         #district_map { height: 300px; margin-top: 1em; }
         .map-toggle { margin-top: .5em; }
         .map-toggle button { margin-right: .25em; }
@@ -199,18 +137,20 @@ if (MAPBOX_TOKEN === '') {
     </div>
     <div id="district_map"></div>
     <script type="text/javascript">
-        $(function() {
-            var districtData = ' . json_encode($districts) . ';
+        $(function() { whenMapNear("district_map", function() {
+            var districtData = {};
             var current = "house";
             var map;
 
+            // Each chamber\'s districts, fetched the first time they\'re shown.
+            function districts(chamber) {
+                if (!districtData[chamber]) {
+                    districtData[chamber] = $.getJSON("/map/" + chamber + "-districts.json");
+                }
+                return districtData[chamber];
+            }
+
             mapboxgl.accessToken = "' . MAPBOX_TOKEN . '";
-            if (mapboxgl.config && typeof mapboxgl.config === "object") {
-                mapboxgl.config.EVENTS_URL = null;
-            }
-            if (typeof mapboxgl.setTelemetryEnabled === "function") {
-                mapboxgl.setTelemetryEnabled(false);
-            }
             map = new mapboxgl.Map({
                 container: "district_map",
                 style: "mapbox://styles/mapbox/streets-v11",
@@ -219,24 +159,22 @@ if (MAPBOX_TOKEN === '') {
             });
             map.addControl(new mapboxgl.NavigationControl());
 
-            function fitToData() {
-                var features = districtData[current].features;
-                if (!features.length) {
-                    return;
-                }
-                var bounds = new mapboxgl.LngLatBounds();
-                features.forEach(function(feature) {
-                    var bbox = turf.bbox(feature);
-                    bounds.extend([bbox[0], bbox[1]]);
-                    bounds.extend([bbox[2], bbox[3]]);
+            function show(chamber) {
+                districts(chamber).then(function(data) {
+                    if (chamber !== current) {
+                        return;
+                    }
+                    map.getSource("boundaries").setData(data);
+                    if (data.bbox) {
+                        map.fitBounds([[data.bbox[0], data.bbox[1]], [data.bbox[2], data.bbox[3]]], { padding: 20 });
+                    }
                 });
-                map.fitBounds(bounds, { padding: 20 });
             }
 
             map.on("load", function() {
                 map.addSource("boundaries", {
                     "type": "geojson",
-                    "data": districtData[current]
+                    "data": { "type": "FeatureCollection", "features": [] }
                 });
                 map.addLayer({
                     "id": "boundaries-fill",
@@ -266,7 +204,7 @@ if (MAPBOX_TOKEN === '') {
                     }
                 });
 
-                fitToData();
+                show(current);
             });
 
             $(".map-toggle button").on("click", function() {
@@ -278,81 +216,78 @@ if (MAPBOX_TOKEN === '') {
                 current = chamber;
                 $(".map-toggle button").removeClass("active");
                 $(this).addClass("active");
-
-                var source = map.getSource("boundaries");
-                if (source) {
-                    source.setData(districtData[current]);
-                    fitToData();
+                if (map.getSource("boundaries")) {
+                    show(current);
                 }
             });
 
             $("#tab_group_one").on("tabchange", function(event, ui) {
                 if (ui.newPanel.attr("id") === "districts" && map) {
                     map.resize();
-                    fitToData();
                 }
             });
-                var clickHandler = function(e) {
-                    if (!e.features || !e.features.length) {
-                        return;
-                    }
-                    var props = e.features[0].properties || {};
-                    if (props.shortname) {
-                        window.location = "/legislator/" + props.shortname + "/";
-                    }
-                };
-                map.on("click", "boundaries", clickHandler);
-                map.on("click", "boundaries-fill", clickHandler);
-                var popup = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, maxWidth: "300px" });
-                var popupShortname = null;
 
-                map.on("mouseenter", "boundaries-fill", function(e) {
-                    map.getCanvas().style.cursor = "pointer";
-                    if (!e.features || !e.features.length) return;
-                    var props = e.features[0].properties || {};
-                    if (!props.shortname) return;
+            var clickHandler = function(e) {
+                if (!e.features || !e.features.length) {
+                    return;
+                }
+                var props = e.features[0].properties || {};
+                if (props.shortname) {
+                    window.location = "/legislator/" + props.shortname + "/";
+                }
+            };
+            map.on("click", "boundaries", clickHandler);
+            map.on("click", "boundaries-fill", clickHandler);
+            var popup = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, maxWidth: "300px" });
+            var popupShortname = null;
 
-                    popupShortname = props.shortname;
-                    var label = (props.chamber === "house" ? "House" : "Senate") + " District " + props.number;
-                    popup.setLngLat(e.lngLat)
-                        .setHTML("<strong>" + (props.name || label) + "</strong><br>" + label + "<br><em>Loading…</em>")
-                        .addTo(map);
+            map.on("mouseenter", "boundaries-fill", function(e) {
+                map.getCanvas().style.cursor = "pointer";
+                if (!e.features || !e.features.length) return;
+                var props = e.features[0].properties || {};
+                if (!props.shortname) return;
 
-                    $.ajax({ url: "' . API_URL . '1.1/legislator/" + props.shortname + ".json" })
-                        .then(function(data) {
-                            if (popupShortname !== props.shortname) return;
-                            var html = "<img src=\"/images/legislators/thumbnails/" + props.shortname + ".jpg\" height=\"50\" style=\"float:left;margin:0 .5em .5em 0\" />"
-                                + "<strong>" + data.name_formatted + "</strong><br>"
-                                + label + "<br>"
-                                + "Represents: " + data.district_description + "<br>"
-                                + "Took Office: " + data.date_started;
-                            popup.setHTML(html);
-                        });
-                });
+                popupShortname = props.shortname;
+                var label = (props.chamber === "house" ? "House" : "Senate") + " District " + props.number;
+                popup.setLngLat(e.lngLat)
+                    .setHTML("<strong>" + (props.name || label) + "</strong><br>" + label + "<br><em>Loading…</em>")
+                    .addTo(map);
 
-                map.on("mousemove", "boundaries-fill", function(e) {
-                    if (e.features && e.features.length) {
-                        var props = e.features[0].properties || {};
-                        if (props.shortname !== popupShortname) {
-                            // Moved to a different district; trigger fresh popup
-                            map.fire("mouseenter", { features: e.features, lngLat: e.lngLat, point: e.point });
-                        } else {
-                            popup.setLngLat(e.lngLat);
-                        }
-                    }
-                });
-
-                map.on("mouseleave", "boundaries-fill", function() {
-                    map.getCanvas().style.cursor = "";
-                    popup.remove();
-                    popupShortname = null;
-                });
-
-                map.on("mousemove", function(e) {
-                    var features = map.queryRenderedFeatures(e.point, { layers: ["boundaries", "boundaries-fill"] });
-                    map.getCanvas().style.cursor = features.length ? "pointer" : "";
-                });
+                $.ajax({ url: "' . API_URL . '1.1/legislator/" + props.shortname + ".json" })
+                    .then(function(data) {
+                        if (popupShortname !== props.shortname) return;
+                        var html = "<img src=\"/images/legislators/thumbnails/" + props.shortname + ".jpg\" height=\"50\" style=\"float:left;margin:0 .5em .5em 0\" />"
+                            + "<strong>" + data.name_formatted + "</strong><br>"
+                            + label + "<br>"
+                            + "Represents: " + data.district_description + "<br>"
+                            + "Took Office: " + data.date_started;
+                        popup.setHTML(html);
+                    });
             });
+
+            map.on("mousemove", "boundaries-fill", function(e) {
+                if (e.features && e.features.length) {
+                    var props = e.features[0].properties || {};
+                    if (props.shortname !== popupShortname) {
+                        // Moved to a different district; trigger fresh popup
+                        map.fire("mouseenter", { features: e.features, lngLat: e.lngLat, point: e.point });
+                    } else {
+                        popup.setLngLat(e.lngLat);
+                    }
+                }
+            });
+
+            map.on("mouseleave", "boundaries-fill", function() {
+                map.getCanvas().style.cursor = "";
+                popup.remove();
+                popupShortname = null;
+            });
+
+            map.on("mousemove", function(e) {
+                var features = map.queryRenderedFeatures(e.point, { layers: ["boundaries", "boundaries-fill"] });
+                map.getCanvas().style.cursor = features.length ? "pointer" : "";
+            });
+        }); });
     </script>';
 }
 $page_body .= '</div>'; // end #districts
@@ -368,6 +303,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

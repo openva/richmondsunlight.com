@@ -162,16 +162,61 @@ $html_head .= '
         . $bill['session_lis_id'] . '+ful+' . mb_strtoupper($bill['number']) . '+pdf" title="PDF of '
         . strtoupper($bill['number']) . '" />';
 
-// Come up with a meta description.
-if (!empty($bill['summary'])) {
-    $tmp = str_replace("\n", ' ', $bill['summary']);
-    $tmp = html_entity_decode(strip_tags($tmp), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    $tmp = str_replace($bill['catch_line'], '', $tmp);
-    $tmp = htmlspecialchars(trim($tmp));
-    $html_head .= '
-        <meta property="og:description" content="' . $tmp . '" />
-		<meta name="description" content="' . $tmp . '" />';
+// Describe the bill with its summary, which often starts with its catch line, already in the
+// title. A bill without a summary is described with what's known of it. Page shortens it.
+$catch_line = html_entity_decode((string) $bill['catch_line'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+$bill_description = html_entity_decode(strip_tags((string) $bill['summary']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+$bill_description = trim(preg_replace('/\s+/u', ' ', $bill_description));
+$catch_line_bare = rtrim($catch_line, '.');
+if ($catch_line_bare !== '' && str_starts_with($bill_description, $catch_line_bare)) {
+    $bill_description = ltrim(mb_substr($bill_description, mb_strlen($catch_line_bare)), ' .;:');
 }
+if ($bill_description === '') {
+    $bill_description = mb_strtoupper($bill['number']) . ', introduced in ' . $bill['year'];
+    if (!empty($bill['patron_name_formatted'])) {
+        $bill_description .= ' by ' . strip_tags($bill['patron_name_formatted']);
+    }
+    $bill_description .= ': ' . $catch_line;
+    $status_text = !empty($bill['outcome']) ? $bill['outcome'] : ($bill['status'] ?? '');
+    if (!empty($status_text)) {
+        $bill_description = rtrim($bill_description, '.') . '. Status: ' . ucfirst(strip_tags($status_text)) . '.';
+    }
+}
+
+// Describe the bill for search engines (https://schema.org/Legislation). It doesn't say whether a
+// bill has the force of law (legislationLegalForce): signing it doesn't settle that, since a law
+// can take effect later, need reenacting, or be repealed.
+$legislation_types = ['b' => 'Bill', 'j' => 'Joint Resolution', 'r' => 'Resolution'];
+$legislation = [
+    '@type' => 'Legislation',
+    'name' => mb_strtoupper($bill['number']) . ': ' . $catch_line,
+    'url' => $bill['url'],
+    'legislationIdentifier' => mb_strtoupper($bill['number']),
+    'legislationType' => $legislation_types[substr($bill['number'], 1, 1)] ?? 'Bill',
+    'legislationJurisdiction' => ['@type' => 'State', 'name' => 'Virginia'],
+    'description' => Page::meta_description($bill_description),
+    'image' => $preview_image_url,
+    'inLanguage' => 'en-US',
+];
+if (!empty($bill['date_introduced'])) {
+    $legislation['legislationDate'] = $bill['date_introduced'];
+}
+if (!empty($bill['patron_shortname']) && !empty($bill['patron_name_formatted'])) {
+    // "Del. Chad Green (R-Newport News)" is Chad Green.
+    $patron_name = preg_replace(['/^(?:Del|Sen)\.\s+/', '/\s+\([^)]*\)$/'], '', strip_tags($bill['patron_name_formatted']));
+    $legislation['creator'] = [
+        '@type' => 'Person',
+        'name' => $patron_name,
+        'url' => 'https://www.richmondsunlight.com/legislator/' . $bill['patron_shortname'] . '/',
+    ];
+}
+if (($bill['outcome'] ?? null) === 'passed') {
+    $legislation['legislationPassedBy'] = [
+        '@type' => 'GovernmentOrganization',
+        'name' => 'Virginia General Assembly',
+    ];
+}
+$html_head .= Page::json_ld(array_filter($legislation, fn ($value) => $value !== null));
 
 // PAGE SIDEBAR
 $page_sidebar = '';
@@ -1105,57 +1150,43 @@ if (isset($bill['places']) && (count($bill['places']) > 0)) {
 
     // The map needs a Mapbox token, which development and testing may not have.
     if (MAPBOX_TOKEN !== '') {
-        $html_head .= '<script src="/js/vendor/mapbox-gl/dist/mapbox-gl.js"></script>
-        <link href="/js/vendor/mapbox-gl/dist/mapbox-gl.css" rel="stylesheet" />
-        <script src="/js/vendor/@turf/turf/turf.min.js"></script>
-        <style>
+        $markers = [];
+        foreach ($bill['places'] as $place) {
+            $markers[] = [(float) $place->longitude, (float) $place->latitude];
+        }
+
+        $html_head .= '<style>
             #map { height: 250px; width:100%; margin-bottom: 1.5em; }
         </style>
         <script>
-            $( document ).ready(function() {
+            $(function() {
+                whenMapNear("map", function() {
+                    mapboxgl.accessToken = "' . MAPBOX_TOKEN . '";
+                    var markers = ' . json_encode($markers) . ';
 
-                mapboxgl.accessToken = "' . MAPBOX_TOKEN . '";
-                if (mapboxgl.config && typeof mapboxgl.config === "object") {
-                    mapboxgl.config.EVENTS_URL = null;
-                }
-                if (typeof mapboxgl.setTelemetryEnabled === "function") {
-                    mapboxgl.setTelemetryEnabled(false);
-                }
-                var map = new mapboxgl.Map({
-                    container: "map",
-                    style: "mapbox://styles/mapbox/streets-v11",
-                    center: [-78.57,37.8],
-                    zoom: 5
-                });';
-
-        $markers = [];
-        foreach ($bill['places'] as $place) {
-            $place->lng = $place->longitude;
-            $place->lat = $place->latitude;
-            unset($place->longitude);
-            unset($place->latitude);
-            $markers[] = $place;
-        }
-        $markers_json = json_encode($markers);
-
-        $html_head .= '
-                var markers = ' . $markers_json . ';
-                map.on("load", function() {
-                
-                    markers.forEach(function(marker) {
-                        new mapboxgl.Marker()
-                            .setLngLat([marker.lng, marker.lat])
-                            .addTo(map);
+                    // Center the map between the places.
+                    var lngs = markers.map(function(marker) { return marker[0]; });
+                    var lats = markers.map(function(marker) { return marker[1]; });
+                    var map = new mapboxgl.Map({
+                        container: "map",
+                        style: "mapbox://styles/mapbox/streets-v11",
+                        center: [-78.57, 37.8],
+                        zoom: 5
                     });
 
-                    var center = turf.center(markers);
-                    map.flyTo({
-                        center: center.geometry.coordinates,
-                        essential: true
+                    map.on("load", function() {
+                        markers.forEach(function(marker) {
+                            new mapboxgl.Marker().setLngLat(marker).addTo(map);
+                        });
+                        map.flyTo({
+                            center: [
+                                (Math.min.apply(null, lngs) + Math.max.apply(null, lngs)) / 2,
+                                (Math.min.apply(null, lats) + Math.max.apply(null, lats)) / 2
+                            ],
+                            essential: true
+                        });
                     });
-            
                 });
-
             });
         </script>';
 
@@ -1542,6 +1573,7 @@ foreach ([
         $page->{$prop} = ${$prop};
     }
 }
+$page->description = $bill_description;
 $debug_timing['contents prepped for output'] = microtime(true);
 $page->process();
 

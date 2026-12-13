@@ -44,7 +44,7 @@ Header unset X-Powered-By
 Header always edit Set-Cookie (.*) "$1; SameSite=Strict"
 
 <IfModule mod_deflate.c>
-	AddOutputFilterByType DEFLATE text/text text/html text/plain text/xml text/css application/x-javascript application/javascript
+	AddOutputFilterByType DEFLATE text/text text/html text/plain text/xml text/css application/x-javascript application/javascript application/json
 </IfModule>
 
 <IfModule mod_expires.c>
@@ -94,6 +94,9 @@ RewriteRule .* - [F]
 # Bill preview images (must come before static asset bypass)
 RewriteRule ^bill/([0-9]{4})/([hs][bjr]{1,2}[0-9]{1,4})/preview\.png$ /bill-preview.php?year=$1&bill=$2 [QSA,L]
 
+# The maps' shapes (must come before static asset bypass)
+RewriteRule ^map/(house-districts|senate-districts|localities)\.json$ /map-data.php?set=$1 [L]
+
 # A portfolio's script, for showing it on another site (must come before static asset bypass), is
 # the same for every portfolio: it reads the portfolio's ID from its own address. (Real files, like
 # portfolio-notes.js, aren't portfolios.)
@@ -128,7 +131,7 @@ RewriteRule ^bill/([0-9]{4})/([hs][bjr]{1,2}[0-9]{1,4})?/?$ /bill.php?year=$1&bi
 RewriteRule ^bill/([0-9]{4})/([hs][bjr]{1,2}[0-9]{1,4})/preview\.png$ /bill-preview.php?year=$1&bill=$2 [QSA,L]
 RewriteRule ^bill/([0-9]{4})/([hs][bjr]{1,2}[0-9]{1,4})/fulltext?/?$ /bill-fulltext.php?year=$1&bill=$2 [QSA]
 RewriteRule ^bill/([0-9]{4})/([hs][bjr]{1,2}[0-9]{1,4})/history?/?$ /bill-history.php?year=$1&bill=$2 [QSA]
-RewriteRule ^bill/([0-9]{4})/([hs][bjr]{1,2}[0-9]{1,4})/([A-Za-z0-9]{6,8})?/?$ /vote.php?year=$1&bill=$2&lis_id=$3 [QSA]
+RewriteRule ^bill/([0-9]{4})/([hs][bjr]{1,2}[0-9]{1,4})/([A-Za-z0-9]{3,8})?/?$ /vote.php?year=$1&bill=$2&lis_id=$3 [QSA]
 
 # Bill Listing
 RewriteRule ^bills/topic/([0-9]{4})?/?([0-9]+)?/?$ /list-tags.php?year=$1&session_suffix=$2 [QSA]

@@ -37,6 +37,13 @@ test.describe('vote page', () => {
     expect(resp.status()).toBe(200);
   });
 
+  // Senate floor votes are numbered from SV1, so their IDs can be as short as three characters.
+  // SB738's vote SV125, in test-records.sql
+  test('shows a vote with a short ID', async ({ request }) => {
+    const resp = await request.get('/bill/2025/sb738/sv125/');
+    expect(resp.status()).toBe(200);
+  });
+
   for (const query of [
     'year=2025&bill=sb839"||1%23&lis_id=S07V270',
     'year=2025&bill=sb839&lis_id="||sleep(3)%23',

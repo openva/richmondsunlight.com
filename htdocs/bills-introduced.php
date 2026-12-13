@@ -40,6 +40,7 @@ $page_body = '';
 
 # PAGE METADATA
 $page_title = 'Bills Introduced in Past ' . $days . ' Days';
+$description = 'Every bill introduced in the Virginia General Assembly in the past ' . $days . ' days.';
 $site_section = 'bills';
 
 # PAGE CONTENT
@@ -120,6 +121,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

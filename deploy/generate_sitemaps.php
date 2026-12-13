@@ -22,11 +22,43 @@ if ($db === false) {
 }
 
 /*
+ * The version of the sitemaps' format, marked in each one. A sitemap in an older format is written
+ * again, even one for a year that's long over, which is otherwise never written again. Increase
+ * this whenever what's written changes.
+ */
+const SITEMAP_FORMAT = 2;
+$format_marker = '<!-- format ' . SITEMAP_FORMAT . ' -->';
+
+/*
+ * Whether a sitemap is up to date: it exists, in this format, and (if it can go out of date) it was
+ * written since $max_age ago, such as "-1 day".
+ */
+$is_current = function (string $filename, ?string $max_age = null) use ($format_marker): bool {
+    if (!file_exists($filename)) {
+        return false;
+    }
+    if ($max_age !== null && filemtime($filename) < strtotime($max_age)) {
+        return false;
+    }
+    $start = file_get_contents($filename, false, null, 0, 1024);
+
+    return $start !== false && str_contains($start, $format_marker);
+};
+
+/*
  * Sitemap XML header and footer, which we'll reuse repeatedly.
  */
 $sitemap_xml_header = '<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9 http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd" xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">';
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+' . $format_marker;
 $sitemap_xml_footer = '</urlset>';
+
+/*
+ * A <url> element, with its <lastmod> if there is one.
+ */
+$url_element = fn(string $loc, ?string $lastmod = null): string => '<url><loc>'
+    . htmlspecialchars($loc, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</loc>'
+    . (!empty($lastmod) ? '<lastmod>' . $lastmod . '</lastmod>' : '') . '</url>' . "\n";
 
 /*
  * Where the sitemaps go. These paths are relative to this script, not to the current directory,
@@ -54,44 +86,35 @@ if (!file_exists(filename: $sitemap_dir)) {
 $sitemap_list = [];
 
 /*
- * Fetch all representatives' shortnames to generate a sitemap
+ * Every legislator, once (a legislator who has served more than one term has more than one row in
+ * terms), with when any of their terms last changed. Only people with a term have a page.
  */
-$sql = 'SELECT
-            people.shortname,
-            DATE_FORMAT(terms.date_modified, "%Y-%m-%d") AS date_modified
-        FROM people
-        LEFT JOIN terms
-            ON people.id = terms.person_id
-        ORDER BY people.shortname ASC';
-$result = mysqli_query(mysql: $GLOBALS['db'], query: $sql);
-if ($result && mysqli_num_rows(result: $result) > 0) {
-    $filename = $sitemap_dir . '/legislators.xml';
-
-    // Create legislators.xml, if it doesn't already exist, or if it's old.
-    if (file_exists(filename: $filename) === false || filemtime(filename: $filename) < strtotime(datetime: '-7 day')) {
-        $sitemap_file = fopen(filename: $filename, mode: 'w');
-
-        // Write XML header.
-        fwrite(stream: $sitemap_file, data: $sitemap_xml_header . "\n");
-
-        // Write each legislator's URL.
-        while ($legislator = $result->fetch_assoc()) {
-            fwrite(stream: $sitemap_file, data: '<url><loc>https://www.richmondsunlight.com/legislator/'
-                . $legislator['shortname'] . '/</loc><lastmod>' . $legislator['date_modified']
-                . '</lastmod></url>' . "\n");
-        }
-
-        // Write XML footer.
-        fwrite(stream: $sitemap_file, data: $sitemap_xml_footer . "\n");
-
-        fclose(stream: $sitemap_file);
-
-        $log->put(message: 'Regenerated legislators sitemap', level: 3);
-    }
-
+$filename = $sitemap_dir . '/legislators.xml';
+if ($is_current($filename, '-7 day')) {
     $sitemap_list[] = 'legislators.xml';
 } else {
-    if ($result === false) {
+    $sql = 'SELECT people.shortname,
+                DATE_FORMAT(MAX(terms.date_modified), "%Y-%m-%d") AS date_modified
+            FROM people
+            INNER JOIN terms
+                ON people.id = terms.person_id
+            GROUP BY people.shortname
+            ORDER BY people.shortname ASC';
+    $result = mysqli_query(mysql: $GLOBALS['db'], query: $sql);
+    if ($result && mysqli_num_rows(result: $result) > 0) {
+        $sitemap_file = fopen(filename: $filename, mode: 'w');
+        fwrite(stream: $sitemap_file, data: $sitemap_xml_header . "\n");
+        while ($legislator = $result->fetch_assoc()) {
+            fwrite(stream: $sitemap_file, data: $url_element(
+                'https://www.richmondsunlight.com/legislator/' . $legislator['shortname'] . '/',
+                $legislator['date_modified']
+            ));
+        }
+        fwrite(stream: $sitemap_file, data: $sitemap_xml_footer . "\n");
+        fclose(stream: $sitemap_file);
+        $sitemap_list[] = 'legislators.xml';
+        $log->put(message: 'Regenerated legislators sitemap', level: 3);
+    } elseif ($result === false) {
         $log->put(
             message: 'Legislator sitemap query failed: ' . mysqli_error(mysql: $GLOBALS['db']),
             level: 6
@@ -102,74 +125,74 @@ if ($result && mysqli_num_rows(result: $result) > 0) {
 }
 
 /*
- * Generate one bills sitemap per year
+ * Generate one bills sitemap per year, with each bill's page and its full text. A year's bills can
+ * still change during the next year, so those two years' sitemaps are written again daily.
  */
+$bill_years = [];
 for ($year = 2006; $year <= SESSION_YEAR; $year++) {
-    /*
-    * Fetch all bills to generate a sitemap
-    *
-    * This is a really expensive query (it takes on the order of 10 seconds), but this runs so
-    * rarely that I'm not losing sleep over it.
-    */
-    $sql = 'SELECT bills.number,
-                (SELECT date
-                FROM bills_status
-                WHERE bill_id=bills.id AND
-                date IS NOT NULL
-                ORDER BY date DESC
-                LIMIT 1) AS date
-            FROM bills
-            LEFT JOIN sessions
-                ON bills.session_id = sessions.id
-            WHERE sessions.year = ' . $year . '
-            ORDER BY year ASC, number ASC';
-    $result = mysqli_query(mysql: $GLOBALS['db'], query: $sql);
-    if ($result && mysqli_num_rows(result: $result) > 0) {
-        $filename = $sitemap_dir . '/bills-' . $year . '.xml';
-        // Create bills-{year}.xml, if it doesn't already exist, or if it's from this year or last
-        // year (whose bills may have changed since it was last generated) and a day old.
-        if (
-                file_exists(filename: $filename) === false
-                ||
-                $year >= SESSION_YEAR - 1 && filemtime(filename: $filename) < strtotime(datetime: '-1 day')
-        ) {
-            $sitemap_file = fopen(filename: $filename, mode: 'w');
-
-            // Write XML header.
-            fwrite(stream: $sitemap_file, data: $sitemap_xml_header . "\n");
-
-            // Write the URL each bill and its full text link.
-            while ($bill = $result->fetch_assoc()) {
-                fwrite(stream: $sitemap_file, data: '<url><loc>https://www.richmondsunlight.com/bill/'
-                    . $year . '/' . $bill['number'] . '/</loc><lastmod>' . $bill['date'] . '</lastmod></url>' . "\n");
-                fwrite(stream: $sitemap_file, data: '<url><loc>https://www.richmondsunlight.com/bill/'
-                    . $year . '/' . $bill['number'] . '/fulltext/</loc></url>' . "\n");
-            }
-
-            // Write XML footer.
-            fwrite(stream: $sitemap_file, data: $sitemap_xml_footer . "\n");
-
-            fclose(stream: $sitemap_file);
-
-            $log->put(message: 'Regenerated bills sitemap for ' . $year, level: 3);
-        }
+    $filename = $sitemap_dir . '/bills-' . $year . '.xml';
+    if ($is_current($filename, $year >= SESSION_YEAR - 1 ? '-1 day' : null)) {
         $sitemap_list[] = 'bills-' . $year . '.xml';
-    } else {
-        if ($result === false) {
-            $log->put(
-                message: 'Bills sitemap query failed for year ' . $year . ': '
-                    . mysqli_error(mysql: $GLOBALS['db']),
-                level: 6
-            );
-            // Database error - exit entire script
-            exit(1);
-        } else {
-            $log->put(message: 'No bills found for year ' . $year . ' when generating sitemap -- '
-                . 'skipping this year', level: 4);
-            // No bills for this year - skip and continue to next year
-            continue;
+        $bill_years[] = $year;
+        continue;
+    }
+
+    /*
+     * Each bill, once, with the date of its latest action. A year's special sessions number their
+     * bills from 1 again, but those bills' pages share the regular session's URLs
+     * (/bill/2021/hb1/), so a number is listed once. A bill's full text page is listed only if
+     * it has some text, since the page is a 404 otherwise.
+     */
+    $sql = 'SELECT b.number,
+                DATE_FORMAT(MAX(bills_status.date), "%Y-%m-%d") AS date,
+                MAX(b.has_text) AS has_text
+            FROM (
+                SELECT bills.id, bills.number,
+                    EXISTS (
+                        SELECT 1
+                        FROM bills_full_text
+                        WHERE bills_full_text.bill_id = bills.id
+                            AND bills_full_text.text IS NOT NULL
+                    ) AS has_text
+                FROM bills
+                INNER JOIN sessions
+                    ON bills.session_id = sessions.id
+                WHERE sessions.year = ' . $year . '
+            ) AS b
+            LEFT JOIN bills_status
+                ON bills_status.bill_id = b.id
+            GROUP BY b.number
+            ORDER BY b.number ASC';
+    $result = mysqli_query(mysql: $GLOBALS['db'], query: $sql);
+    if ($result === false) {
+        $log->put(
+            message: 'Bills sitemap query failed for year ' . $year . ': ' . mysqli_error(mysql: $GLOBALS['db']),
+            level: 6
+        );
+        // Database error - exit entire script
+        exit(1);
+    }
+    if (mysqli_num_rows(result: $result) === 0) {
+        $log->put(message: 'No bills found for year ' . $year . ' when generating sitemap -- '
+            . 'skipping this year', level: 4);
+        continue;
+    }
+
+    $sitemap_file = fopen(filename: $filename, mode: 'w');
+    fwrite(stream: $sitemap_file, data: $sitemap_xml_header . "\n");
+    while ($bill = $result->fetch_assoc()) {
+        $url = 'https://www.richmondsunlight.com/bill/' . $year . '/' . $bill['number'] . '/';
+        fwrite(stream: $sitemap_file, data: $url_element($url, $bill['date']));
+        if ($bill['has_text']) {
+            fwrite(stream: $sitemap_file, data: $url_element($url . 'fulltext/'));
         }
     }
+    fwrite(stream: $sitemap_file, data: $sitemap_xml_footer . "\n");
+    fclose(stream: $sitemap_file);
+
+    $sitemap_list[] = 'bills-' . $year . '.xml';
+    $bill_years[] = $year;
+    $log->put(message: 'Regenerated bills sitemap for ' . $year, level: 3);
 }
 
 /*
@@ -206,16 +229,14 @@ if ($result && mysqli_num_rows(result: $result) > 0) {
  * video of committee meetings, in particular, can be found.
  */
 $video_xml_header = '<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">';
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
+' . $format_marker;
 $xml = fn($text) => htmlspecialchars((string) $text, ENT_XML1 | ENT_QUOTES, 'UTF-8');
 for ($year = 2009; $year <= (int) date('Y'); $year++) {
     $filename = $sitemap_dir . '/videos-' . $year . '.xml';
 
     // Videos of this year or last year may still be being processed, so regenerate those daily.
-    if (
-        file_exists(filename: $filename)
-        && ($year < (int) date('Y') - 1 || filemtime(filename: $filename) > strtotime(datetime: '-1 day'))
-    ) {
+    if ($is_current($filename, $year >= (int) date('Y') - 1 ? '-1 day' : null)) {
         $sitemap_list[] = 'videos-' . $year . '.xml';
         continue;
     }
@@ -227,6 +248,7 @@ for ($year = 2009; $year <= (int) date('Y'); $year++) {
 
     $sitemap_file = fopen(filename: $filename, mode: 'w');
     fwrite(stream: $sitemap_file, data: $video_xml_header . "\n");
+    fwrite(stream: $sitemap_file, data: $url_element('https://www.richmondsunlight.com/video/' . $year . '/'));
     foreach ($videos as $video) {
         fwrite(stream: $sitemap_file, data: '<url><loc>' . $xml($video['url']) . '</loc>');
 
@@ -263,10 +285,7 @@ for ($year = 2008; $year <= (int) date('Y'); $year++) {
     $filename = $sitemap_dir . '/days-' . $year . '.xml';
 
     // This year's and last year's days may still be filling in, so regenerate those daily.
-    if (
-        file_exists(filename: $filename)
-        && ($year < (int) date('Y') - 1 || filemtime(filename: $filename) > strtotime(datetime: '-1 day'))
-    ) {
+    if ($is_current($filename, $year >= (int) date('Y') - 1 ? '-1 day' : null)) {
         $sitemap_list[] = 'days-' . $year . '.xml';
         continue;
     }
@@ -278,9 +297,9 @@ for ($year = 2008; $year <= (int) date('Y'); $year++) {
 
     $sitemap_file = fopen(filename: $filename, mode: 'w');
     fwrite(stream: $sitemap_file, data: $sitemap_xml_header . "\n");
-    fwrite(stream: $sitemap_file, data: '<url><loc>https://www.richmondsunlight.com/day/' . $year . '/</loc></url>' . "\n");
+    fwrite(stream: $sitemap_file, data: $url_element('https://www.richmondsunlight.com/day/' . $year . '/'));
     foreach ($days as $day) {
-        fwrite(stream: $sitemap_file, data: '<url><loc>' . $xml($day['url']) . '</loc></url>' . "\n");
+        fwrite(stream: $sitemap_file, data: $url_element($day['url']));
     }
     fwrite(stream: $sitemap_file, data: $sitemap_xml_footer . "\n");
     fclose(stream: $sitemap_file);
@@ -288,6 +307,40 @@ for ($year = 2008; $year <= (int) date('Y'); $year++) {
     $sitemap_list[] = 'days-' . $year . '.xml';
     $log->put(message: 'Regenerated days sitemap for ' . $year, level: 3);
 }
+
+/*
+ * The site's other pages that lead to the rest: the home page, the lists of bills, legislators,
+ * committees, video, and days, each committee, and the pages about the site. It's small, so it's
+ * written every time.
+ */
+$pages = ['/', '/bills/', '/legislators/', '/committees/', '/video/', '/day/', '/your-legislators/',
+    '/about/', '/about/site/', '/about/api/', '/downloads/', '/statistics/'];
+foreach ($bill_years as $year) {
+    $pages[] = '/bills/' . $year . '/';
+}
+$sql = 'SELECT chamber, shortname
+        FROM committees
+        WHERE parent_id IS NULL AND date_ended IS NULL
+        ORDER BY chamber, shortname';
+$result = mysqli_query(mysql: $GLOBALS['db'], query: $sql);
+if ($result) {
+    while ($committee = $result->fetch_assoc()) {
+        $pages[] = '/committee/' . $committee['chamber'] . '/' . $committee['shortname'] . '/';
+    }
+} else {
+    $log->put(
+        message: 'Committees sitemap query failed: ' . mysqli_error(mysql: $GLOBALS['db']),
+        level: 5
+    );
+}
+$sitemap_file = fopen(filename: $sitemap_dir . '/pages.xml', mode: 'w');
+fwrite(stream: $sitemap_file, data: $sitemap_xml_header . "\n");
+foreach ($pages as $page) {
+    fwrite(stream: $sitemap_file, data: $url_element('https://www.richmondsunlight.com' . $page));
+}
+fwrite(stream: $sitemap_file, data: $sitemap_xml_footer . "\n");
+fclose(stream: $sitemap_file);
+array_unshift($sitemap_list, 'pages.xml');
 
 /*
  * Create a master sitemap.xml that refers to all the other sitemaps.

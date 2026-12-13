@@ -49,10 +49,7 @@ $legislator['id'] = $legislator['rs_id'];
 // Get every video clip of this legislator speaking.
 $video_clips = Video::cached_person_clips((int) $legislator['id']);
 
-// Gin up a meta description for search engines.
-$html_head = '<meta name="description" content="Information about ' . $legislator['name_formatted']
-    . ', including a list of ' . $legislator['possessive'] . ' bills, ' . $legislator['possessive']
-    . ' full voting record, contact information, donors, recent media coverage, and more." />';
+$html_head = '';
 
 // PAGE METADATA
 $page_title = $legislator['name_formatted'];
@@ -68,6 +65,39 @@ $html_head .= '<meta name="twitter:card" content="summary" />
 	<meta property="twitter:description" content="Representing Virginia ' . ucfirst($legislator['chamber'])
         . ' District ' . $legislator['district'] . ', including ' . $legislator['district_description'] . ', '
         . 'since ' . date('Y', strtotime($legislator['date_started'])) . '." />';
+
+// Describe the legislator for search engines (https://schema.org/Person): their job, for those
+// serving now, and their party.
+$person = [
+    '@type' => 'Person',
+    'name' => $legislator['name'],
+    'url' => 'https://www.richmondsunlight.com/legislator/' . $legislator['shortname'] . '/',
+];
+if (file_exists(__DIR__ . '/images/legislators/large/' . $legislator['shortname'] . '.jpg')) {
+    $person['image'] = 'https://www.richmondsunlight.com/images/legislators/large/' . $legislator['shortname'] . '.jpg';
+}
+if (empty($legislator['date_ended'])) {
+    $is_delegate = $legislator['chamber'] === 'house';
+    $person['jobTitle'] = ($is_delegate ? 'Delegate' : 'Senator') . ', District ' . $legislator['district'];
+    $person['worksFor'] = [
+        '@type' => 'GovernmentOrganization',
+        'name' => $is_delegate ? 'Virginia House of Delegates' : 'Senate of Virginia',
+    ];
+}
+if (in_array($legislator['party_name'] ?? '', ['Democratic', 'Republican'], true)) {
+    $person['affiliation'] = ['@type' => 'Organization', 'name' => $legislator['party_name'] . ' Party'];
+}
+$same_as = [];
+if (!empty($legislator['bluesky'])) {
+    $same_as[] = 'https://bsky.app/profile/' . $legislator['bluesky'];
+}
+if (!empty($legislator['website']) && empty($legislator['date_ended'])) {
+    $same_as[] = $legislator['website'];
+}
+if ($same_as !== []) {
+    $person['sameAs'] = $same_as;
+}
+$html_head .= Page::json_ld($person);
 
 // PAGE SIDEBAR
 $page_sidebar = '';
@@ -118,66 +148,54 @@ if (!empty($legislator['email'])) {
 
 if (MAPBOX_TOKEN !== '' && $legislator['district_boundaries'] != false) {
     /*
-     * Pull out the relevant bit from the GeoJSON
+     * Pull out the district's shape from the GeoJSON, simplified, and find its middle.
      */
-    $legislator['district_boundaries'] = json_decode($legislator['district_boundaries']);
-    unset($legislator['district_boundaries']->features[0]->properties);
-    $legislator['district_boundaries'] = $legislator['district_boundaries']->features[0];
-    $legislator['district_boundaries'] = json_encode($legislator['district_boundaries']);
+    $boundaries = json_decode((string) $legislator['district_boundaries'], true);
+    $polygons = MapData::shrink($boundaries['features'][0]['geometry'] ?? null);
+    $bounds = PlaceMap::bounds($polygons);
+    $district_feature = json_encode(PlaceMap::feature($polygons, []));
+    $district_center = $bounds === null
+        ? [-78.57, 37.48]
+        : [($bounds[0] + $bounds[2]) / 2, ($bounds[1] + $bounds[3]) / 2];
 
-    $html_head .= '<script src="/js/vendor/mapbox-gl/dist/mapbox-gl.js"></script>
-    <link href="/js/vendor/mapbox-gl/dist/mapbox-gl.css" rel="stylesheet" />
-    <script src="/js/vendor/@turf/turf/turf.min.js"></script>
-        <style>
+    $html_head .= '<style>
             #district_map { height: 250px; }
         </style>
         <script>
-            $( document ).ready(function() {
-
-                mapboxgl.accessToken = "' . MAPBOX_TOKEN . '";
-                if (mapboxgl.config && typeof mapboxgl.config === "object") {
-                    mapboxgl.config.EVENTS_URL = null;
-                }
-                if (typeof mapboxgl.setTelemetryEnabled === "function") {
-                    mapboxgl.setTelemetryEnabled(false);
-                }
-                var map = new mapboxgl.Map({
-                    container: "district_map",
-                    style: "mapbox://styles/mapbox/streets-v11",
-                    center: [-78.57,37.48],
-                    zoom: 7
-                });
-
-                var geojsonData = ' . $legislator['district_boundaries'] . '
-
-                map.on("load", function() {
-                    map.addSource("boundaries", {
-                        "type": "geojson",
-                        "data": geojsonData
-                        }
-                    );
-                    map.addLayer({
-                        "id": "boundaries",
-                        "type": "line",
-                        "source": "boundaries",
-                        "layout": {
-                            "line-join": "round",
-                            "line-cap": "round"
-                        },
-                        "paint": {
-                            "line-color": "#888",
-                            "line-width": 8
-                        }
+            $(function() {
+                whenMapNear("district_map", function() {
+                    mapboxgl.accessToken = "' . MAPBOX_TOKEN . '";
+                    var map = new mapboxgl.Map({
+                        container: "district_map",
+                        style: "mapbox://styles/mapbox/streets-v11",
+                        center: [-78.57,37.48],
+                        zoom: 7
                     });
 
-                    var center = turf.center(geojsonData);
-                    map.flyTo({
-                        center: center.geometry.coordinates,
-                        essential: true
+                    map.on("load", function() {
+                        map.addSource("boundaries", {
+                            "type": "geojson",
+                            "data": ' . $district_feature . '
+                        });
+                        map.addLayer({
+                            "id": "boundaries",
+                            "type": "line",
+                            "source": "boundaries",
+                            "layout": {
+                                "line-join": "round",
+                                "line-cap": "round"
+                            },
+                            "paint": {
+                                "line-color": "#888",
+                                "line-width": 8
+                            }
+                        });
+                        map.flyTo({
+                            center: ' . json_encode($district_center) . ',
+                            essential: true
+                        });
                     });
-                
                 });
-
             });
         </script>';
 
@@ -880,6 +898,16 @@ if (isset($legislator['bills']) && count($legislator['bills']) > 0) {
     $page_body .= '</div>';
 }
 
+// The title and the description say what's on the page, which people look for as a legislator's
+// "voting record."
+$has_bills = isset($legislator['bills']) && count($legislator['bills']) > 0;
+$browser_title = $legislator['name_formatted'] . ': ' . ($has_bills ? 'Bills and Voting Record' : 'Voting Record');
+$description = $legislator['name_formatted'] . ': ' . $legislator['possessive'] . ' '
+    . ($has_bills ? 'bills, voting record' : 'voting record') . ', committees, and contact information'
+    . (empty($legislator['date_ended']) ? ', recent news coverage' : '')
+    . (count($video_clips) > 0 ? ', and video of ' . $legislator['possessive'] . ' remarks in the General Assembly' : '')
+    . '.';
+
 // OUTPUT THE PAGE
 $page = new Page();
 foreach ([
@@ -890,6 +918,7 @@ foreach ([
     'browser_title',
     'html_head',
     'body_tag',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

@@ -35,6 +35,8 @@ if (!empty($_GET['year'])) {
 
 # PAGE METADATA
 $page_title = $year . ' Bills by Topic';
+$description = 'Bills of the ' . $year . ' Virginia General Assembly session, by topic: each topic’s bills, as tagged by '
+    . 'Richmond Sunlight’s readers.';
 if (!empty($party)) {
     $page_title .= ', Introduced by ' . ucfirst($party);
 }
@@ -60,7 +62,7 @@ if ($tag_count > 0) {
 	<div class="tags">';
     # Build up an array of tags, with the key being the tag and the value being the count.
     while ($tag = mysqli_fetch_array($result)) {
-        $tag = array_map('stripslashes_nullsafe', $tag);
+        $tag = array_map(stripslashes_nullsafe(...), $tag);
         $tags[$tag['tag']] = $tag['count'];
     }
 
@@ -105,6 +107,7 @@ foreach ([
     'html_head',
     'body_tag',
     'session_year',
+    'description',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};
