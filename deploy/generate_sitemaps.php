@@ -315,7 +315,7 @@ for ($year = 2008; $year <= (int) date('Y'); $year++) {
  * written every time.
  */
 $pages = ['/', '/bills/', '/legislators/', '/committees/', '/video/', '/day/', '/your-legislators/',
-    '/about/', '/about/site/', '/about/api/', '/downloads/', '/statistics/', '/bills/subject/'];
+    '/about/', '/about/how-a-bill-becomes-law/', '/about/site/', '/about/api/', '/downloads/', '/statistics/', '/bills/subject/'];
 foreach ($bill_years as $year) {
     $pages[] = '/bills/' . $year . '/';
 }

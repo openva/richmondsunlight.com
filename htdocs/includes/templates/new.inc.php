@@ -144,6 +144,7 @@
                             <li><a href="/about/#senate">Senate</a></li>
                             </ul>
                         </li>
+                        <li><a href="/about/how-a-bill-becomes-law/">How a Bill Becomes Law</a></li>
                         <li><a href="/about/site/">Richmond Sunlight</a></li>
                     </ul>
                     </li>

@@ -37,6 +37,11 @@ $site_section = 'about';
 # PAGE CONTENT
 $page_sidebar = '
 	<div class="box">
+		<h3>How It Works</h3>
+		<p>For how the General Assembly passes a bill, step by step, with real bills at each
+		step, see <a href="/about/how-a-bill-becomes-law/">how a bill becomes law</a>.</p>
+	</div>
+	<div class="box">
 		<h3>Authorship</h3>
 		<p>This description is from Wikipedia, reproduced under the GNU Free Documentation
 		License. For the most current version of this, see

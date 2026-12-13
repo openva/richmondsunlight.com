@@ -1680,6 +1680,23 @@ div#content .status-narrative-note {
 	color: #666;
 	font-size: .85em;
 }
+/* How a bill becomes law: real bills at each step */
+div#content .process-examples {
+	background-color: #f9f6f1;
+	border-left: 3px solid #dccbaf;
+	padding: .5em 1em;
+	margin: 0 0 1.25em;
+}
+	div#content .process-examples p {
+		margin: 0 0 .25em;
+		font-weight: bold;
+	}
+	div#content .process-examples ul {
+		margin: 0;
+	}
+div#content .process-tally {
+	font-size: 1.1em;
+}
 .day-filter {
 	display: flex;
 	flex-wrap: wrap;
