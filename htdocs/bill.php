@@ -203,7 +203,7 @@ if (!empty($bill['date_introduced'])) {
 }
 if (!empty($bill['patron_shortname']) && !empty($bill['patron_name_formatted'])) {
     // "Del. Chad Green (R-Newport News)" is Chad Green.
-    $patron_name = preg_replace('/^(Del|Sen)\.\s+|\s+\([^)]*\)$/', '', strip_tags($bill['patron_name_formatted']));
+    $patron_name = preg_replace(['/^(?:Del|Sen)\.\s+/', '/\s+\([^)]*\)$/'], '', strip_tags($bill['patron_name_formatted']));
     $legislation['creator'] = [
         '@type' => 'Person',
         'name' => $patron_name,
