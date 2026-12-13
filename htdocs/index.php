@@ -173,58 +173,11 @@ if (MAPBOX_TOKEN !== '' && mysqli_num_rows($result) > 0) {
     ];
     $geojson = json_encode($geojson);
 
-    // Try to get boundaries from Memcached first
-    $memcached = new Memcached();
-    $memcached->addServer(MEMCACHED_SERVER, MEMCACHED_PORT);
-    $cache_key = 'municipal_boundaries_geojson_v2';
-    $boundaries_geojson = $memcached->get($cache_key);
-
-    if ($boundaries_geojson === false) {
-        // Not in cache, query from database
-        // Counties and independent cities link to their places pages, but towns don't
-        $boundaries_sql = "SELECT name, ST_AsGeoJSON(boundaries) as geometry,
-                               (municipality IS NULL OR municipality = CONCAT(name, ' (city)')) AS is_locality
-                           FROM gazetteer
-                           WHERE boundaries IS NOT NULL";
-        $boundaries_result = mysqli_query($GLOBALS['db'], $boundaries_sql);
-
-        $boundaries_features = [];
-        if ($boundaries_result && mysqli_num_rows($boundaries_result) > 0) {
-            while ($boundary = mysqli_fetch_array($boundaries_result, MYSQLI_ASSOC)) {
-                $boundaries_features[] = [
-                    'type' => 'Feature',
-                    'geometry' => json_decode($boundary['geometry'], true),
-                    'properties' => [
-                        'name' => $boundary['name'],
-                        'url' => $boundary['is_locality'] ? '/places/' . Places::slug($boundary['name']) . '/' : null,
-                    ]
-                ];
-            }
-        }
-
-        $boundaries_geojson = json_encode([
-            'type' => 'FeatureCollection',
-            'features' => $boundaries_features
-        ]);
-
-        // Store in Memcached for 365 days
-        $memcached->set($cache_key, $boundaries_geojson, 31536000);
-    }
-
-    $html_head .= '<script src="/js/vendor/mapbox-gl/dist/mapbox-gl.js"></script>
-    <link href="/js/vendor/mapbox-gl/dist/mapbox-gl.css" rel="stylesheet" />';
-
     $page_body .= '<h2>Places Mentioned in Bills</h2>
 	<script>
 		
-		$( document ).ready(function() {
+		$(function() { whenMapNear("map", function() {
 			mapboxgl.accessToken = "' . MAPBOX_TOKEN . '";
-            if (mapboxgl.config && typeof mapboxgl.config === "object") {
-                mapboxgl.config.EVENTS_URL = null;
-            }
-            if (typeof mapboxgl.setTelemetryEnabled === "function") {
-                mapboxgl.setTelemetryEnabled(false);
-            }
 			
 			var markers = ' . $geojson . '
 
@@ -269,12 +222,10 @@ if (MAPBOX_TOKEN !== '' && mysqli_num_rows($result) > 0) {
 
 			map.on("load", function () {
 
-				// Add municipal boundaries
-				var boundaries = ' . $boundaries_geojson . ';
-
+				// Add municipal boundaries (see class.MapData.php)
 				map.addSource("boundaries", {
 					"type": "geojson",
-					"data": boundaries
+					"data": "/map/localities.json"
 				});
 
 				map.addLayer({
@@ -381,7 +332,7 @@ if (MAPBOX_TOKEN !== '' && mysqli_num_rows($result) > 0) {
 				});
 
 			});
-		});
+		}); });
 	</script>
 	<div id="map" style="height:400px; width: 100%;"></div>';
 }

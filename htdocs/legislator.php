@@ -115,66 +115,54 @@ if (!empty($legislator['email'])) {
 
 if (MAPBOX_TOKEN !== '' && $legislator['district_boundaries'] != false) {
     /*
-     * Pull out the relevant bit from the GeoJSON
+     * Pull out the district's shape from the GeoJSON, simplified, and find its middle.
      */
-    $legislator['district_boundaries'] = json_decode($legislator['district_boundaries']);
-    unset($legislator['district_boundaries']->features[0]->properties);
-    $legislator['district_boundaries'] = $legislator['district_boundaries']->features[0];
-    $legislator['district_boundaries'] = json_encode($legislator['district_boundaries']);
+    $boundaries = json_decode((string) $legislator['district_boundaries'], true);
+    $polygons = MapData::shrink($boundaries['features'][0]['geometry'] ?? null);
+    $bounds = PlaceMap::bounds($polygons);
+    $district_feature = json_encode(PlaceMap::feature($polygons, []));
+    $district_center = $bounds === null
+        ? [-78.57, 37.48]
+        : [($bounds[0] + $bounds[2]) / 2, ($bounds[1] + $bounds[3]) / 2];
 
-    $html_head .= '<script src="/js/vendor/mapbox-gl/dist/mapbox-gl.js"></script>
-    <link href="/js/vendor/mapbox-gl/dist/mapbox-gl.css" rel="stylesheet" />
-    <script src="/js/vendor/@turf/turf/turf.min.js"></script>
-        <style>
+    $html_head .= '<style>
             #district_map { height: 250px; }
         </style>
         <script>
-            $( document ).ready(function() {
-
-                mapboxgl.accessToken = "' . MAPBOX_TOKEN . '";
-                if (mapboxgl.config && typeof mapboxgl.config === "object") {
-                    mapboxgl.config.EVENTS_URL = null;
-                }
-                if (typeof mapboxgl.setTelemetryEnabled === "function") {
-                    mapboxgl.setTelemetryEnabled(false);
-                }
-                var map = new mapboxgl.Map({
-                    container: "district_map",
-                    style: "mapbox://styles/mapbox/streets-v11",
-                    center: [-78.57,37.48],
-                    zoom: 7
-                });
-
-                var geojsonData = ' . $legislator['district_boundaries'] . '
-
-                map.on("load", function() {
-                    map.addSource("boundaries", {
-                        "type": "geojson",
-                        "data": geojsonData
-                        }
-                    );
-                    map.addLayer({
-                        "id": "boundaries",
-                        "type": "line",
-                        "source": "boundaries",
-                        "layout": {
-                            "line-join": "round",
-                            "line-cap": "round"
-                        },
-                        "paint": {
-                            "line-color": "#888",
-                            "line-width": 8
-                        }
+            $(function() {
+                whenMapNear("district_map", function() {
+                    mapboxgl.accessToken = "' . MAPBOX_TOKEN . '";
+                    var map = new mapboxgl.Map({
+                        container: "district_map",
+                        style: "mapbox://styles/mapbox/streets-v11",
+                        center: [-78.57,37.48],
+                        zoom: 7
                     });
 
-                    var center = turf.center(geojsonData);
-                    map.flyTo({
-                        center: center.geometry.coordinates,
-                        essential: true
+                    map.on("load", function() {
+                        map.addSource("boundaries", {
+                            "type": "geojson",
+                            "data": ' . $district_feature . '
+                        });
+                        map.addLayer({
+                            "id": "boundaries",
+                            "type": "line",
+                            "source": "boundaries",
+                            "layout": {
+                                "line-join": "round",
+                                "line-cap": "round"
+                            },
+                            "paint": {
+                                "line-color": "#888",
+                                "line-width": 8
+                            }
+                        });
+                        map.flyTo({
+                            center: ' . json_encode($district_center) . ',
+                            essential: true
+                        });
                     });
-                
                 });
-
             });
         </script>';
 

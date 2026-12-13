@@ -1115,57 +1115,43 @@ if (isset($bill['places']) && (count($bill['places']) > 0)) {
 
     // The map needs a Mapbox token, which development and testing may not have.
     if (MAPBOX_TOKEN !== '') {
-        $html_head .= '<script src="/js/vendor/mapbox-gl/dist/mapbox-gl.js"></script>
-        <link href="/js/vendor/mapbox-gl/dist/mapbox-gl.css" rel="stylesheet" />
-        <script src="/js/vendor/@turf/turf/turf.min.js"></script>
-        <style>
+        $markers = [];
+        foreach ($bill['places'] as $place) {
+            $markers[] = [(float) $place->longitude, (float) $place->latitude];
+        }
+
+        $html_head .= '<style>
             #map { height: 250px; width:100%; margin-bottom: 1.5em; }
         </style>
         <script>
-            $( document ).ready(function() {
+            $(function() {
+                whenMapNear("map", function() {
+                    mapboxgl.accessToken = "' . MAPBOX_TOKEN . '";
+                    var markers = ' . json_encode($markers) . ';
 
-                mapboxgl.accessToken = "' . MAPBOX_TOKEN . '";
-                if (mapboxgl.config && typeof mapboxgl.config === "object") {
-                    mapboxgl.config.EVENTS_URL = null;
-                }
-                if (typeof mapboxgl.setTelemetryEnabled === "function") {
-                    mapboxgl.setTelemetryEnabled(false);
-                }
-                var map = new mapboxgl.Map({
-                    container: "map",
-                    style: "mapbox://styles/mapbox/streets-v11",
-                    center: [-78.57,37.8],
-                    zoom: 5
-                });';
-
-        $markers = [];
-        foreach ($bill['places'] as $place) {
-            $place->lng = $place->longitude;
-            $place->lat = $place->latitude;
-            unset($place->longitude);
-            unset($place->latitude);
-            $markers[] = $place;
-        }
-        $markers_json = json_encode($markers);
-
-        $html_head .= '
-                var markers = ' . $markers_json . ';
-                map.on("load", function() {
-                
-                    markers.forEach(function(marker) {
-                        new mapboxgl.Marker()
-                            .setLngLat([marker.lng, marker.lat])
-                            .addTo(map);
+                    // Center the map between the places.
+                    var lngs = markers.map(function(marker) { return marker[0]; });
+                    var lats = markers.map(function(marker) { return marker[1]; });
+                    var map = new mapboxgl.Map({
+                        container: "map",
+                        style: "mapbox://styles/mapbox/streets-v11",
+                        center: [-78.57, 37.8],
+                        zoom: 5
                     });
 
-                    var center = turf.center(markers);
-                    map.flyTo({
-                        center: center.geometry.coordinates,
-                        essential: true
+                    map.on("load", function() {
+                        markers.forEach(function(marker) {
+                            new mapboxgl.Marker().setLngLat(marker).addTo(map);
+                        });
+                        map.flyTo({
+                            center: [
+                                (Math.min.apply(null, lngs) + Math.max.apply(null, lngs)) / 2,
+                                (Math.min.apply(null, lats) + Math.max.apply(null, lats)) / 2
+                            ],
+                            essential: true
+                        });
                     });
-            
                 });
-
             });
         </script>';
 
