@@ -135,7 +135,7 @@ $actions_html = function (array $actions, bool $show_text = true, string $class 
         foreach ($bill['actions'] as $action) {
             $parts[] = ($show_text ? htmlspecialchars($action['text']) : '') . $vote_html($action['vote']);
         }
-        $parts = array_filter(array_map('trim', $parts));
+        $parts = array_filter(array_map(trim(...), $parts));
         if (count($parts) > 0) {
             $html .= '
 					<span class="day-action-text">' . implode('; ', $parts) . '</span>';
@@ -576,7 +576,7 @@ $page_sidebar = '
 		and how partisan its votes were, how long it was debated, whether it was in the news, and
 		how many people looked at it here. Each one says why it was chosen.</p>' . (!empty($day['brief']) ? '
 		<p>The account at the top of the page is written by a language model (OpenAI’s
-		' . htmlspecialchars($day['brief']['model']) . '), the morning after, from this day’s records
+		' . htmlspecialchars($day['brief']['model']) . '), that evening and again the morning after, from this day’s records
 		alone: its summary, its highlights, and the news about them. Before it’s shown, every bill and
 		every number in it is checked against those records. If anything doesn’t match, it isn’t
 		shown.</p>' : '') . '
@@ -591,7 +591,7 @@ $page_sidebar = '
 			<li><a href="/day/next/">What’s coming up</a></li>
 			<li><a href="/rss/days/">Get each day by RSS</a>, the morning after</li>
 		</ul>
-	</div>';
+	</div>' . DailyEmail::signup_form();
 
 # OUTPUT THE PAGE
 $page = new Page();

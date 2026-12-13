@@ -136,6 +136,12 @@ rs_define('IA_SECRET_KEY', '');
 # IDs in PORTFOLIO_EMAIL_ALLOWLIST, separated by commas), or "on" (send to everybody).
 rs_define('PORTFOLIO_EMAIL', 'on');
 
+# The daily email (rs-machine's daily_email task; see includes/class.DailyEmail.php). DAILY_EMAIL is
+# "off," "dry-run" (log who would get it, and send nothing), "allowlist" (send only to the user IDs
+# in DAILY_EMAIL_ALLOWLIST, separated by commas), or "on" (send to everybody who's signed up and
+# confirmed). It doesn't affect confirmation emails, which the website sends when people sign up.
+rs_define('DAILY_EMAIL', 'on');
+
 # The SMTP server that PhpMailerMailer (portfolio email) sends through, or '' to send with PHP's
 # mail(): SES, with the SMTP credentials that deploy/config_variables.sh fills in. (The web server
 # relays mail() to SES through Postfix, with the same credentials; rs-machine has no Postfix.)
@@ -156,8 +162,8 @@ rs_define('VIDEO_SQS_URL', 'https://sqs.us-east-1.amazonaws.com/947603853016/rs-
 define('YTDLP_COOKIES_BROWSER', 'chrome');
 
 # The list of words that, when used, will lead to instant blacklisting. They're rot 13ed here.
-$GLOBALS['banned_words'] = array('fuvg','shpx','nffubyr','chffl','phag','shpxre','zbgureshpxre',
-    'shpxvat','pbpxfhpxre','gjng','qvpxurnq');
+$GLOBALS['banned_words'] = ['fuvg','shpx','nffubyr','chffl','phag','shpxre','zbgureshpxre',
+    'shpxvat','pbpxfhpxre','gjng','qvpxurnq'];
 foreach ($GLOBALS['banned_words'] as &$word) {
     $word = str_rot13($word);
 }

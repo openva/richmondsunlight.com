@@ -676,6 +676,25 @@ CREATE TABLE `dashboard_watch_list_tags` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `daily_email`
+--
+
+DROP TABLE IF EXISTS `daily_email`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `daily_email` (
+  `user_id` int(10) unsigned NOT NULL,
+  `hash` char(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `requested` datetime DEFAULT NULL,
+  `sent` date DEFAULT NULL,
+  `date_created` datetime NOT NULL,
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `hash` (`hash`),
+  CONSTRAINT `daily_email_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `day_briefs`
 --
 
@@ -1151,6 +1170,8 @@ CREATE TABLE `users` (
   `representative_id` smallint(5) unsigned DEFAULT NULL COMMENT 'If this user is a legislator',
   `trusted` enum('y','n') CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT 'n',
   `mailing_list` enum('y','n') CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT 'n',
+  `daily_news` enum('y','n') CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT 'n',
+  `confirmed` enum('y','n') CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT 'n',
   `ip` varchar(39) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `notes` text CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL,
   `private_hash` char(8) CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL,
@@ -1160,7 +1181,8 @@ CREATE TABLE `users` (
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp(),
   `date_created` datetime NOT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `cookie_hash` (`cookie_hash`)
+  UNIQUE KEY `cookie_hash` (`cookie_hash`),
+  KEY `email` (`email`)
 ) ENGINE=InnoDB AUTO_INCREMENT=91765 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

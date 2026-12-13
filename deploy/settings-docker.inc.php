@@ -133,6 +133,13 @@ rs_define('OPENAI_KEY', '');
 rs_define('PORTFOLIO_EMAIL', 'dry-run');
 rs_define('PORTFOLIO_EMAIL_ALLOWLIST', '');
 
+# The daily email (rs-machine's daily_email task; see includes/class.DailyEmail.php). DAILY_EMAIL is
+# "off," "dry-run" (log who would get it, and send nothing), "allowlist" (send only to the user IDs
+# in DAILY_EMAIL_ALLOWLIST, separated by commas), or "on" (send to everybody who's signed up and
+# confirmed). It doesn't affect confirmation emails, which the website sends when people sign up.
+rs_define('DAILY_EMAIL', 'dry-run');
+rs_define('DAILY_EMAIL_ALLOWLIST', '');
+
 # The SMTP server that email is sent through, or '' to send with PHP's mail(). (In Docker, it's
 # Mailpit, which keeps what it's sent, for tests.)
 rs_define('SMTP_HOST', 'mailpit');
@@ -146,8 +153,8 @@ rs_define('AWS_ACCESS_KEY', '');
 rs_define('AWS_SECRET_KEY', '');
 
 # The list of words that, when used, will lead to instant blacklisting. They're rot 13ed here.
-$GLOBALS['banned_words'] = array('fuvg','shpx','nffubyr','chffl','phag','shpxre','zbgureshpxre',
-    'shpxvat','pbpxfhpxre','gjng','qvpxurnq');
+$GLOBALS['banned_words'] = ['fuvg','shpx','nffubyr','chffl','phag','shpxre','zbgureshpxre',
+    'shpxvat','pbpxfhpxre','gjng','qvpxurnq'];
 foreach ($GLOBALS['banned_words'] as &$word) {
     $word = str_rot13($word);
 }
