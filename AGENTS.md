@@ -119,6 +119,7 @@ Classes live in `htdocs/includes/class.*.php` and are autoloaded via SPL:
 - **Portfolio** - Portfolios (Photosynthesis): finding, saving, and filling them, and their API record
 - **PortfolioView** - The HTML of the owner's portfolio pages (forms and bill lists)
 - **PortfolioDigest** - The evening email about portfolios' bills (sent by rs-machine)
+- **BlueskyAccounts** - Finding legislators' Bluesky accounts (`people.bluesky`): by name, for `deploy/bluesky-candidates.php` (reviewed by hand), and on their own websites only, for rs-machine's legislators task (unattended)
 - **DailyEmail** - The daily email of each day's page: signing up (double opt-in), confirming, unsubscribing, and the email (sent by rs-machine)
 - **Video** - Legislative video interaction and metadata
 - **Vote** - Vote tallies and detailed voting records
