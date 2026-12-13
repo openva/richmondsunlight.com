@@ -134,9 +134,15 @@ RewriteRule ^bill/([0-9]{4})/([hs][bjr]{1,2}[0-9]{1,4})/history?/?$ /bill-histor
 RewriteRule ^bill/([0-9]{4})/([hs][bjr]{1,2}[0-9]{1,4})/([A-Za-z0-9]{3,8})?/?$ /vote.php?year=$1&bill=$2&lis_id=$3 [QSA]
 
 # Bill Listing
-RewriteRule ^bills/topic/([0-9]{4})?/?([0-9]+)?/?$ /list-tags.php?year=$1&session_suffix=$2 [QSA]
+# The old tag cloud, replaced by the subjects
+RewriteRule ^bills/topic(/.*)?$ /bills/subject/ [R=301,L]
 RewriteRule ^bills/activity/([0-9]*)?/?$ /bill-activity.php?days=$1
 RewriteRule ^bills/introduced/([0-9]*)?/?$ /bills-introduced.php?days=$1 [QSA]
+# Bills by subject (see class.Subjects.php), before the status listings, which would take "subject"
+RewriteRule ^bills/subject((?:/[a-z-]+)?(?:/[0-9]{4})?)$ /bills/subject$1/ [R=301,L]
+RewriteRule ^bills/subject/$ /subject.php [QSA,L]
+RewriteRule ^bills/subject/([a-z-]+)/$ /subject.php?subject=$1 [QSA,L]
+RewriteRule ^bills/subject/([a-z-]+)/([0-9]{4})/$ /subject.php?subject=$1&year=$2 [QSA,L]
 RewriteRule ^bills/([0-9]{4})?/?([a-z]+)?/?$ /list-bills.php?year=$1&status=$2 [QSA]
 RewriteRule ^bills/([0-9]{4})?/?([0-9]+)?/?$ /list-bills.php?year=$1&session_suffix=$2 [QSA]
 RewriteRule ^bills/tags/([A-Za-z0-9+]+)?/?$ /list-bills.php?tag=$1 [QSA]

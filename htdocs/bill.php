@@ -507,6 +507,24 @@ if ($poll->get_results() !== false) {
 }
 $page_sidebar .= '</div>';
 
+// Subjects, from the bill's tags (see class.Subjects.php)
+$bill_subjects = Subjects::for_tags(array_values((array) ($bill['tags'] ?? [])));
+if ($bill_subjects !== []) {
+    $subject_year = (int) $bill['year'] === (int) SESSION_YEAR ? '' : $bill['year'] . '/';
+    $page_sidebar .= '
+	<div class="box">
+		<h3>Subjects</h3>
+		<ul class="bill-subjects">';
+    foreach ($bill_subjects as $subject_slug) {
+        $page_sidebar .= '
+			<li><a href="/bills/subject/' . $subject_slug . '/' . $subject_year . '">'
+            . htmlspecialchars(Subjects::SUBJECTS[$subject_slug]['name']) . '</a></li>';
+    }
+    $page_sidebar .= '
+		</ul>
+	</div>';
+}
+
 // Tags
 $page_sidebar .= '
 	<div class="box">
@@ -1071,9 +1089,18 @@ if (!empty($bill['history'])) {
     $page_body .= '
 	<h2 id="history">History</h2>
 	<div id="status-history">
-		' . (!empty($bill['narrative']) ? '<div class="status-narrative">' . $bill['narrative'] . '</div>' : '') . '
+		' . (!empty($bill['narrative']) ? '<div class="status-narrative">' . $bill['narrative'] . '
+			<p class="status-narrative-note">Written automatically, by a language model, from the
+			history below, which is the record. <a href="/about/site/#how-its-made">How this is
+			made</a></p>
+		</div>' : '') . '
 		' . $bill['history'] . '
-	</div>';
+	</div>'
+    // How current the history is: this session's bills are checked for changes often.
+    . ($bill['session_id'] == SESSION_ID ? '
+	<p class="status-narrative-note">Richmond Sunlight checks the
+	<a href="https://lis.virginia.gov/">Legislative Information System</a> for changes to this history
+	every ten minutes, from 6 a.m. to 11 p.m. <a href="/about/site/#data">More about the data</a></p>' : '');
 }
 
 /*

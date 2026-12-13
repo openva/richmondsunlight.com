@@ -1,5 +1,6 @@
 User-agent: *
 Disallow: /bills/tags
+Disallow: /bills/*/tags/
 Disallow: /search
 Disallow: /process-tags.php
 Disallow: /process-comments.php

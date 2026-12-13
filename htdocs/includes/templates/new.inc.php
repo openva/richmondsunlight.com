@@ -76,7 +76,7 @@
                     <li id="t-bills"><a href="/bills/" accesskey="b">Bills</a>
                         <ul>
                             <li class="nav-section-link"><a href="/bills/">All Bills</a></li>
-                            <li><a href="/bills/topic/">By Topic</a></li>
+                            <li><a href="/bills/subject/">By Subject</a></li>
                             <li><a href="/bills/introduced/">Newest</a></li>
                             <li><a href="/bills/activity/">Activity</a></li>
                             <li><a href="/bills/#house">House</a></li>

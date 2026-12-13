@@ -5,6 +5,7 @@ require_once __DIR__ . '/../htdocs/includes/class.Database.php';
 require_once __DIR__ . '/../htdocs/includes/class.Legislator.php';
 require_once __DIR__ . '/../htdocs/includes/class.Log.php';
 require_once __DIR__ . '/../htdocs/includes/class.Places.php';
+require_once __DIR__ . '/../htdocs/includes/class.Subjects.php';
 require_once __DIR__ . '/../htdocs/includes/class.Video.php';
 require_once __DIR__ . '/../htdocs/includes/vendor/autoload.php';
 
@@ -314,9 +315,18 @@ for ($year = 2008; $year <= (int) date('Y'); $year++) {
  * written every time.
  */
 $pages = ['/', '/bills/', '/legislators/', '/committees/', '/video/', '/day/', '/your-legislators/',
-    '/about/', '/about/site/', '/about/api/', '/downloads/', '/statistics/'];
+    '/about/', '/about/site/', '/about/api/', '/downloads/', '/statistics/', '/bills/subject/'];
 foreach ($bill_years as $year) {
     $pages[] = '/bills/' . $year . '/';
+}
+// Each subject's bills (see class.Subjects.php): this session's, and each other year's that has some.
+foreach (Subjects::counts() as $slug => $years) {
+    $pages[] = '/bills/subject/' . $slug . '/';
+    foreach (array_keys($years) as $year) {
+        if ($year !== (int) SESSION_YEAR) {
+            $pages[] = '/bills/subject/' . $slug . '/' . $year . '/';
+        }
+    }
 }
 $sql = 'SELECT chamber, shortname
         FROM committees

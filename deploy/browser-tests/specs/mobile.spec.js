@@ -12,7 +12,7 @@ const pages = [
   '/',
   '/bills/',
   '/bill/2025/hb41/',
-  '/bills/topic/',
+  '/bills/subject/',
   '/bills/introduced/',
   '/legislators/',
   '/legislator/sgpekarsky/',

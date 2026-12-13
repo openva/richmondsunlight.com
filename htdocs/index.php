@@ -32,11 +32,18 @@ $site_section = 'home';
 $html_head = '';
 
 # PAGE CONTENT
+// What the site is, for anybody new to it.
+$introduction = '<p class="site-introduction">Richmond Sunlight is a free, non-partisan record of the '
+    . 'Virginia General Assembly: every bill since 2006, how each legislator voted, video of the floor '
+    . 'sessions and committee meetings, and <a href="/day/latest/">what the legislature did each day</a>, '
+    . 'all from its own records. <a href="/about/site/">It’s run by Open Virginia</a>, a not-for-profit '
+	. 'organization.</p>';
+
 if (strtotime(SESSION_START) < time() && strtotime(SESSION_END) > time()) {
     $page_body = '<p>The ' . SESSION_YEAR . ' Virginia General Assembly session began on '
         . date('F j', strtotime(SESSION_START)) . ', and is scheduled to continue until '
         . date('F j', strtotime(SESSION_END)) . '. Here you can read <a href="/bills/">the '
-        . 'bills are proposed</a>.</p>';
+        . 'bills that are proposed</a>.</p>';
 } elseif (strtotime(SESSION_START) > time()) {
     $page_body = '<p>The ' . SESSION_YEAR . ' Virginia General Assembly session will begin on '
         . date('F j', strtotime(SESSION_START)) . ', scheduled to continue until '
@@ -46,9 +53,11 @@ if (strtotime(SESSION_START) < time() && strtotime(SESSION_END) > time()) {
     $page_body = '<p>The ' . SESSION_YEAR . ' Virginia General Assembly session began on '
         . date('F j', strtotime(SESSION_START)) . ' and continued through '
         . date('F j', strtotime(SESSION_END)) . '. Here you can read <a href="/bills/">the '
-        . 'bills were proposed</a> and <a href="/bills/passed/">the bills that passed</a> into '
+        . 'bills that were proposed</a> and <a href="/bills/passed/">the bills that passed</a> into '
         . 'law.</p>';
 }
+
+$page_body = $introduction . $page_body;
 
 $sql = 'SELECT COUNT(*) AS count, tags.tag
 		FROM tags
@@ -444,16 +453,22 @@ $html_head .= Page::json_ld([
                 '@type' => 'Organization',
                 'name' => 'Open Virginia',
                 'url' => 'http://www.openva.com/',
+                'description' => 'A not-for-profit organization.',
             ],
-            'founder' => [
-                '@type' => 'Person',
-                'name' => 'Waldo Jaquith',
-                'url' => 'https://waldo.jaquith.org/',
-            ],
+            // He created the site, and pays for it.
+            'founder' => ['@id' => 'https://www.richmondsunlight.com/#founder'],
+            'funder' => ['@id' => 'https://www.richmondsunlight.com/#founder'],
+            'publishingPrinciples' => 'https://www.richmondsunlight.com/about/site/',
             'sameAs' => [
                 'https://bsky.app/profile/richmondsunlight.com',
                 'https://github.com/openva/richmondsunlight.com',
             ],
+        ],
+        [
+            '@type' => 'Person',
+            '@id' => 'https://www.richmondsunlight.com/#founder',
+            'name' => 'Waldo Jaquith',
+            'url' => 'https://waldo.jaquith.org/',
         ],
         [
             '@type' => 'WebSite',

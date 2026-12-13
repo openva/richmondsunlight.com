@@ -1675,7 +1675,8 @@ div#content .day-brief .day-summary {
 	margin-bottom: .25em;
 	padding-bottom: 0;
 }
-div#content .day-brief-note {
+div#content .day-brief-note,
+div#content .status-narrative-note {
 	color: #666;
 	font-size: .85em;
 }
