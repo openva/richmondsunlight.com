@@ -108,9 +108,7 @@ class Page
         # Mark the body tag with the ID corresponding to the current site section. (This is used by
         # the CSS to highlight the current section in the menu.)
         if (!empty($this->site_section)) {
-            if (!isset($this->body_tag)) {
-                $this->body_tag = '';
-            }
+            $this->body_tag ??= '';
             $this->body_tag .= ' id="body-' . $this->site_section . '"';
         }
 
@@ -150,6 +148,15 @@ class Page
             $page = str_replace('%page_sidebar%', '', $page);
         } else {
             $page = str_replace('%page_sidebar%', $this->page_sidebar, $page);
+        }
+        # Give every page a canonical URL, unless it has named its own (as day, video, and places
+        # pages do), so that search engines index each page at one address. A page that isn't
+        # found doesn't get one.
+        if (stripos((string) $this->html_head, 'rel="canonical"') === false && http_response_code() === 200) {
+            $canonical = self::canonical_url($_SERVER['REQUEST_URI'] ?? null);
+            if ($canonical !== null) {
+                $this->html_head .= "\n" . '<link rel="canonical" href="' . htmlspecialchars($canonical) . '">';
+            }
         }
         $page = str_replace('%html_head%', (string) $this->html_head, $page);
         $page = str_replace('%asset_version%', self::asset_version(), $page);
@@ -232,6 +239,37 @@ class Page
     }
 
     /**
+     * The canonical URL of a page requested at this URI: on the production host, whichever host
+     * it was requested from (so staging's pages name production's), with a trailing slash, and
+     * without a query string. Every page's URL ends in a slash, and none of them is a different
+     * page with a query string (those that use one, like the address lookup or a video's start
+     * time, show the same page, or a personal one). The path is already lowercase: .htaccess
+     * redirects any that isn't.
+     *
+     * @param string|null $request_uri The request's URI, as in $_SERVER['REQUEST_URI'].
+     * @return string|null The URL, or null for a request that wasn't for a rewritten page URL
+     *     (such as /vote.php?...), whose canonical URL can't be known from the request alone.
+     */
+    public static function canonical_url(?string $request_uri): ?string
+    {
+        $path = parse_url((string) $request_uri, PHP_URL_PATH);
+        if (!is_string($path) || $path === '' || $path[0] !== '/' || str_contains($path, '//')) {
+            return null;
+        }
+
+        // A file name, rather than a page's URL.
+        if (preg_match('/\.[^\/]*$/', $path)) {
+            return null;
+        }
+
+        if (!str_ends_with($path, '/')) {
+            $path .= '/';
+        }
+
+        return 'https://www.richmondsunlight.com' . $path;
+    }
+
+    /**
      * A version for the URLs of the site's stylesheets and its own scripts (those in js/, not
      * js/vendor/), which changes whenever one of them changes. Browsers cache them (see
      * .htaccess), so this makes them fetch them again after a deploy changes them. It's a hash of
@@ -246,6 +284,6 @@ class Page
             glob($root . '/css/new/*.css') ?: [],
             glob($root . '/js/*.js') ?: []
         );
-        return substr(md5(implode(',', array_map('filemtime', $files))), 0, 8);
+        return substr(md5(implode(',', array_map(filemtime(...), $files))), 0, 8);
     }
 }
