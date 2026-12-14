@@ -2072,7 +2072,7 @@ div#content ul.day-coming-up {
 		height: 2.2em;
 		padding: 0;
 		text-align: center;
-		color: #aaa;
+		color: #6b6b6b; /* a day without anything, which still has 4.5:1 contrast */
 		font-size: .9em;
 	}
 		.day-calendar td a {

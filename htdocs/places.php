@@ -203,7 +203,7 @@ if ($requested !== '') {
                 <li><span class="swatch house"></span> House districts</li>
                 <li><span class="swatch senate"></span> Senate districts</li>
             </ul>
-            <div id="place-map" style="height: 32em;" role="img" aria-label="' . htmlspecialchars('Map of ' . $name
+            <div id="place-map" style="height: 32em;" role="region" aria-label="' . htmlspecialchars('Map of ' . $name
                 . ' and the House and Senate districts that represent it') . '"></div>
             <script>
                 $(function () { whenMapNear("place-map", function () {
