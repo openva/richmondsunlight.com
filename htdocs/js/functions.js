@@ -68,6 +68,10 @@ function makeSortable(table) {
 
     $(headRow.cells).each(function(column) {
         var $cell = $(this);
+        // A column without a heading (one of buttons, say) isn't sorted: a link needs a name.
+        if ($.trim($cell.text()) === "") {
+            return;
+        }
         var $link = $('<a href="#" class="sortheader"></a>')
             .text($cell.text())
             .append('<span class="sortarrow">&nbsp;&nbsp;&nbsp;</span>')
