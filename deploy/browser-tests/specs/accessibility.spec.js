@@ -84,3 +84,64 @@ for (const [name, path, tab] of PAGES) {
     expect(results.violations.length, describe(results.violations)).toBe(0);
   });
 }
+
+// Pages as somebody logged in sees them (users from deploy/mysql/test-users.sql): the account,
+// Photosynthesis's portfolios, and a bill's page, which has more on it for somebody logged in, and
+// more again for a trusted user, who can delete tags.
+async function logIn(page, email) {
+  const response = await page.request.post('/account/login/', {
+    form: {
+      'form_data[email]': email,
+      'form_data[password]': 'password123',
+      submit: 'Log In',
+      'form_data[return_uri]': '/',
+    },
+    maxRedirects: 0,
+  });
+  const match = (response.headers()['set-cookie'] || '').match(/PHPSESSID=([^;]+)/);
+  if (!match) {
+    throw new Error(`Logging in as ${email} didn't return a PHPSESSID cookie`);
+  }
+  // secure: false, because the tests' site is HTTP.
+  await page.context().addCookies([{ name: 'PHPSESSID', value: match[1], domain: 'rs_web', path: '/', secure: false }]);
+}
+
+const USER = 'testuser@example.com';
+const TRUSTED = 'trusted@example.com';
+
+// The name, who's logged in, the page, and anything to do there first.
+const LOGGED_IN_PAGES = [
+  ['the account', USER, '/account/'],
+  ['portfolios', USER, '/portfolios/'],
+  ['portfolios, with a note being written', USER, '/portfolios/', async (page) => {
+    await page.locator('a.note-button').first().click();
+    await expect(page.locator('tr.notes textarea').first()).toBeVisible();
+  }],
+  // The page that the note's button goes to without JavaScript. Its address has the bill's place
+  // in the portfolio, which differs from one database to another, so it's found on the dashboard.
+  ['a bill’s note', USER, '/portfolios/', async (page) => {
+    const href = await page.locator('a.note-button').first().getAttribute('href');
+    const response = await page.goto(href);
+    expect(response.status(), `${href} should load`).toBe(200);
+  }],
+  ['creating a portfolio', USER, '/portfolios/create/'],
+  ['editing a portfolio', USER, '/portfolios/edit/pwt01/'],
+  ['one’s own public portfolio', USER, '/portfolios/pwtp1/'],
+  ['a bill, logged in', USER, '/bill/2025/hb41/'],
+  ['a bill, logged in as a trusted user', TRUSTED, '/bill/2025/hb41/'],
+];
+
+for (const [name, email, path, prepare] of LOGGED_IN_PAGES) {
+  test(`accessibility, logged in: ${name}`, async ({ page }) => {
+    await logIn(page, email);
+    const response = await page.goto(path);
+    expect(response.status(), `${path} should load`).toBe(200);
+    await expect(page.locator('a[href="/account/logout/"]').first(), 'should be logged in').toBeAttached();
+    if (prepare) {
+      await prepare(page);
+    }
+
+    const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(results.violations.length, describe(results.violations)).toBe(0);
+  });
+}
