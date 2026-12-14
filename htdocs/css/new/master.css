@@ -371,10 +371,10 @@ table.sortable span.sortarrow {
 	font-size: 1.5em;
 }
 	div.bill-outcome.failed {
-		color: #f00;
+		color: #c00;
 	}
 	div.bill-outcome.passed {
-		color: #0c0;
+		color: #007a00;
 	}
 /* News about the bill */
 body#body-bills div#news h3 {
