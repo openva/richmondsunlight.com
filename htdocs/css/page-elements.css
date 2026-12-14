@@ -336,7 +336,7 @@ a.balloon:hover {
 }
 
 span.dictionary {
-	border-bottom: 1px dotted #c6a952;
+	border-bottom: 1px dotted #8f6400;
 }
 
 /* ERRORS
@@ -507,7 +507,9 @@ div#public-portfolio .bill {
 				background-color: #ddd;
 			}
 	.tabs > div {
+		display: flow-root; /* contain floated columns, e.g. the legislators list's */
 		clear: left;
+		padding: .5em .75em;
 		border: 1px solid rgb(170, 170, 170);
 		margin-top: -1px; /* tuck under the tab border so the active tab looks attached */
 	}
@@ -1097,7 +1099,7 @@ meter {
 		margin: 0;
 		padding: .5em .75em;
 		background-color: #f4eee5;
-		border-top: 2px solid #c6a952;
+		border-top: 2px solid #8f6400;
 	}
 		.clip-player-notice button {
 			font: inherit;
@@ -1197,7 +1199,7 @@ meter {
 				vertical-align: .1em;
 			}
 			.video-timestamp:hover {
-				border-color: #c6a952;
+				border-color: #8f6400;
 			}
 			.video-speaker {
 				font-weight: bold;
@@ -1210,7 +1212,7 @@ meter {
 				border-radius: 2px;
 			}
 			.is-enhanced .video-transcript span[data-seek]:hover {
-				text-decoration: underline dotted #c6a952;
+				text-decoration: underline dotted #8f6400;
 			}
 			.video-transcript span.is-current {
 				background-color: #f6e6b4;
@@ -1439,8 +1441,8 @@ ul.place-legislators li,
 ul.legislator-cards li {
 	width: 15em;
 	padding: .5em;
-	border: 1px solid #c6a952;
-	border-left: 6px solid #c6a952;
+	border: 1px solid #8f6400;
+	border-left: 6px solid #8f6400;
 	background-color: #f4eee5;
 	overflow: hidden;
 }
@@ -1509,7 +1511,7 @@ ul.place-map-legend .swatch {
 #place-map {
 	max-height: 80vh;
 	margin-bottom: 1.5em;
-	border: 1px solid #c6a952;
+	border: 1px solid #8f6400;
 }
 ul.place-map-popup {
 	margin: 0;
@@ -2070,7 +2072,7 @@ div#content ul.day-coming-up {
 		height: 2.2em;
 		padding: 0;
 		text-align: center;
-		color: #aaa;
+		color: #6b6b6b; /* a day without anything, which still has 4.5:1 contrast */
 		font-size: .9em;
 	}
 		.day-calendar td a {
@@ -2120,9 +2122,6 @@ div#content ul.day-coming-up {
 		font-family: Verdana, Arial, sans-serif;
 		font-size: 1em;
 	}
-	.tabs-ready a {
-		color: #333;
-	}
 .tabs-nav {
 	border: 1px solid #dccbaf;
 	background: #dccbaf;
@@ -2168,9 +2167,6 @@ div#content ul.day-coming-up {
 	border-bottom-left-radius: 5px;
 	border-bottom-right-radius: 5px;
 }
-	.tabs-panel a {
-		color: #333;
-	}
 
 /* Search: each kind of result is a section of the page. */
 #body-search .search-section {
@@ -2183,7 +2179,7 @@ div#content ul.day-coming-up {
 #body-search #search-video {
 	margin-top: 2em;
 	padding-top: 1em;
-	border-top: 1px solid #c6a952;
+	border-top: 1px solid #8f6400;
 }
 
 /* Search: the filters that narrow all of the videos. Each label's text sits above its field, and
@@ -2363,25 +2359,40 @@ ul.video-results li {
 }
 
 /*
- * On touch screens, links and buttons that stand alone (not in a sentence, whose links are
- * exempt) are at least 24 pixels tall, so that they're easy to tap (WCAG 2.5.8): the header's
- * account links, lists of links in the sidebar, tags, a bill's history, a day's videos and
- * meetings, and transcripts' timestamps.
+ * Links and buttons that stand alone (not in a sentence, whose links are exempt) are at least 24
+ * pixels tall, so that they're easy to click or tap (WCAG 2.5.8): the header's account links,
+ * lists of links in the sidebar, tags and tag clouds, a bill's history, a day's videos and
+ * meetings, transcripts' timestamps, the lists of legislators, committees, committees' members,
+ * and places, any other list of links alone (ul.link-list), the search page's checkboxes, and
+ * form fields and buttons.
  */
-@media (pointer: coarse) {
-	div#header div#date-status div#account a,
-	#sidebar .box li > a,
-	ul.tags li > a,
-	#status-history td > a,
-	ul.day-videos li > a,
-	.day-meeting h3 > a {
-		display: inline-block;
-		box-sizing: border-box;
-		min-height: 24px;
-		padding-top: 4px;
-		padding-bottom: 4px;
-	}
-	.video-timestamp {
-		min-height: 24px;
-	}
+div#header div#date-status div#account a,
+#sidebar .box li > a,
+#subjects > p > a,
+ul.tags li > a,
+div.tags a,
+#status-history td > a,
+ul.day-videos li > a,
+.day-meeting h3 > a,
+.left_side li > a,
+.right_side li > a,
+li > a.legislator,
+ul.place-list li > a,
+ul.link-list li > a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 24px;
+}
+.video-timestamp,
+#sidebar .search-options label,
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="url"],
+input[type="search"],
+input[type="submit"],
+button,
+select {
+	box-sizing: border-box;
+	min-height: 24px;
 }

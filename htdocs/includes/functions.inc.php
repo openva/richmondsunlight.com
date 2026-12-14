@@ -92,7 +92,7 @@ function search_form($q = '')
     $q = trim($q);
     $returned_data = '
 		<form method="get" action="/search/">
-		<input type="text" name="q" class="search" size="50" ';
+		<input type="text" name="q" class="search" aria-label="Search" size="50" ';
     if (!empty($q)) {
         $q = htmlspecialchars($q);
         $returned_data .= 'value="' . $q . '" ';

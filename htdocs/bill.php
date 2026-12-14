@@ -372,9 +372,9 @@ if ($poll_open) {
 		<div id="poll-vote">
 		<p>Do you think this bill should become law?</p>
 		<form method="post" action="/process-polls.php" id="poll-form">
-			<input type="radio" name="poll[vote]" value="y" />Yes<br />
-			<input type="radio" name="poll[vote]" value="n" />No<br />
-			<div style="display: none;"><input type="radio" name="poll[vote]" value="x" />I’m a Spammer<br /></div>
+			<label><input type="radio" name="poll[vote]" value="y" />Yes</label><br />
+			<label><input type="radio" name="poll[vote]" value="n" />No</label><br />
+			<div style="display: none;"><label><input type="radio" name="poll[vote]" value="x" />I’m a Spammer</label><br /></div>
 			<input type="hidden" name="poll[bill_id]" value="' . $bill['id'] . '">
 			<input type="hidden" name="poll[return_to]" value="' . htmlspecialchars($_SERVER['REQUEST_URI']) . '" />
 			' . $csrf_field . '
@@ -586,7 +586,7 @@ $html_head .= '
 $page_sidebar .= '
 			<form method="post" action="/process-tags.php">
 				<div class="tag-input">
-					<input type="text" id="tags" name="tags[tags]" size="25" maxlength="' . $maxlength . '"
+					<input type="text" id="tags" name="tags[tags]" aria-label="Add tags" size="25" maxlength="' . $maxlength . '"
 						autocomplete="off" data-suggest-url="' . API_URL . '1.1/tag-suggest/" required />
 				</div>
 				<input type="hidden" name="tags[bill_id]" value="' . $bill['id'] . '" id="bill_id" />
@@ -1486,6 +1486,7 @@ if (($bill['session_id'] == SESSION_ID)) {
 		<div class="comment-field"><input type="email" size="30" maxlength="50" name="comment[zip]" id="zip" value="' . (isset($user) ? $user['email'] : '') . '" required /> <label for="zip"><strong>Email</strong> <small>won’t be published, required</small></label></div>
 		<div class="comment-field"><input type="url" size="30" maxlength="50" name="comment[age]" id="age" value="' . (isset($user) ? $user['url'] : '') . '" /> <label for="age"><strong>Website</strong> <small>if you have one</small></label></div>
 		<div style="display: none;"><input type="text" size="2" maxlength="2" name="comment[state]" id="state" /> <label for="state">Leave this field empty</label><br /></div>
+		<label for="comment"><strong>Comment</strong> <small>required</small></label><br />
 		<textarea rows="16" cols="60" name="comment[comment]" id="comment" required></textarea><br />
 		<small>(Limited HTML is OK: &lt;a&gt;, &lt;em&gt;, &lt;strong&gt;, &lt;s&gt)</small><br />';
 

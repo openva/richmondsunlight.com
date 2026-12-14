@@ -10,9 +10,9 @@ use PHPUnit\Framework\TestCase;
 class PollVoteStatisticsTest extends TestCase
 {
     /** 2025's HB2049, and Sen. Creigh Deeds (people.id). */
-    private const BILL = 77600;
-    private const DEEDS = 269;
-    private const LIS_ID = 'TEST0001';
+    private const int BILL = 77600;
+    private const int DEEDS = 269;
+    private const string LIS_ID = 'TEST0001';
 
     private array $users = [];
 
@@ -120,8 +120,8 @@ class PollVoteStatisticsTest extends TestCase
 
     public function testAPollWithoutABill(): void
     {
-        $this->assertFalse((new Poll())->get_results());
-        $this->assertFalse((new Poll())->has_voted());
+        $this->assertFalse(new Poll()->get_results());
+        $this->assertFalse(new Poll()->has_voted());
     }
 
     public function testARecordedVote(): void
@@ -154,10 +154,26 @@ class PollVoteStatisticsTest extends TestCase
         $this->assertSame('N', $legislators[0]['vote']);
     }
 
+    public function testAVoteWithoutMembersVotesHasNobodyToList(): void
+    {
+        // A tally, but no record of how each member voted.
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'INSERT INTO votes SET lis_id = ?, bill_id = ?, chamber = "senate", session_id = ?, outcome = "pass",
+                tally = "30-9", date = "2025-02-01", date_created = NOW()',
+            [self::LIS_ID, self::BILL, SESSION_ID]
+        );
+
+        $vote = new Vote();
+        $vote->lis_id = self::LIS_ID;
+        $vote->session_id = SESSION_ID;
+        $this->assertFalse($vote->get_detailed());
+    }
+
     public function testAVoteIsNeededToLookUp(): void
     {
-        $this->assertFalse((new Vote())->get_aggregate());
-        $this->assertFalse((new Vote())->get_detailed());
+        $this->assertFalse(new Vote()->get_aggregate());
+        $this->assertFalse(new Vote()->get_detailed());
         $vote = new Vote();
         $vote->lis_id = 'TOO-LONG-FOR-AN-ID';
         $vote->session_id = SESSION_ID;
@@ -170,12 +186,12 @@ class PollVoteStatisticsTest extends TestCase
      */
     public function testALegislatorsVotesByDay(): void
     {
-        $before = (new Statistics())->legislator_activity(self::DEEDS);
+        $before = new Statistics()->legislator_activity(self::DEEDS);
         $this->vote('TEST0001', '2025-02-01', 'Y');
         $this->vote('TEST0002', '2025-02-01', 'N');
         $this->vote('TEST0003', '2025-02-03', 'Y');
 
-        $activity = (new Statistics())->legislator_activity(self::DEEDS);
+        $activity = new Statistics()->legislator_activity(self::DEEDS);
 
         $this->assertEquals(($before['2025-02-01'] ?? 0) + 2, $activity['2025-02-01']);
         $this->assertEquals(($before['2025-02-03'] ?? 0) + 1, $activity['2025-02-03']);

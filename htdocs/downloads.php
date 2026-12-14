@@ -66,7 +66,7 @@
 }</code></pre>
 
 		<h4>Links</h4>
-		<ul>
+		<ul class="link-list">
 			<li><a href="https://downloads.richmondsunlight.com/bills.csv">CSV</a></li>
 			<li><a href="https://downloads.richmondsunlight.com/bills.json">JSON</a></li>
 		</ul>
@@ -78,7 +78,7 @@
 		back to 2006. This is HTML, scraped straight from the legislature’s website.</p>
 
 		<h4>Links</h4>
-		<ul>
+		<ul class="link-list">
 			<li><a href="https://downloads.richmondsunlight.com/bills/2006.zip">2006</a></li>
 			<li><a href="https://downloads.richmondsunlight.com/bills/2007.zip">2007</a></li>
 			<li><a href="https://downloads.richmondsunlight.com/bills/2008.zip">2008</a></li>
@@ -110,7 +110,7 @@
 		Sunlight ID, and their State Board of Elections ID.</p>
 
 		<h3>Links</h3>
-		<ul>
+		<ul class="link-list">
 			<li><a href="https://downloads.richmondsunlight.com/legislators.csv">CSV</a></li>
 		</ul>
 
@@ -164,7 +164,7 @@
 </code></pre>
 
 		<h3>Links</h3>
-		<ul>
+		<ul class="link-list">
 			<li><a href="https://downloads.richmondsunlight.com/committees.json">JSON</a></li>
 		</ul>
 
@@ -214,7 +214,7 @@
 </code></pre>
 
 		<h3>Links</h3>
-		<ul>
+		<ul class="link-list">
 			<li><a href="https://downloads.richmondsunlight.com/video-index.json">JSON</a></li>
 		</ul>
 

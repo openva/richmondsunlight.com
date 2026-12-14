@@ -68,7 +68,7 @@ EOD;
 	All endpoints are served from <code>https://api.richmondsunlight.com/1.1/</code>.
 	All responses are JSON. The following endpoints are available:</p>
 
-	<ul>
+	<ul class="link-list">
 		<li><a href="#bills">List of bills</a></li>
 		<li><a href="#bill">Bill detail</a></li>
 		<li><a href="#legislators">List of legislators</a></li>

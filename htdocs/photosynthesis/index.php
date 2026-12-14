@@ -77,7 +77,7 @@ if (count($normal) > 0) {
     # If there are multiple portfolios, display them as a SELECT.
     else {
         $page_body .= '
-					<select name="portfolio" size="1">
+					<select name="portfolio" size="1" aria-label="Portfolio to add it to">
 					<option disabled>Select a Portfolio</option>';
         foreach ($normal as $portfolio) {
             $page_body .= '
@@ -102,7 +102,7 @@ $page_body .= '
 # All of the user's portfolios, each with a dialog for editing it.
 $dialogs = '';
 foreach (Portfolio::for_user((int) $user['id']) as $portfolio) {
-    $portfolio = array_map('stripslashes_nullsafe', $portfolio);
+    $portfolio = array_map(stripslashes_nullsafe(...), $portfolio);
     $hash = Portfolio::text($portfolio['hash']);
     $name = Portfolio::text($portfolio['name']);
     $public_url = SITE_BASE_URL . '/portfolios/' . $hash . '/';

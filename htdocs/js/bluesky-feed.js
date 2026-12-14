@@ -158,9 +158,12 @@
         switch (embed.$type) {
             case 'app.bsky.embed.images#view':
                 var images = el('div', 'bluesky-post-images');
-                embed.images.forEach(function (image) {
+                var count = embed.images.length;
+                embed.images.forEach(function (image, i) {
                     var a = link(safeUrl(image.fullsize) || postUrl(post), '');
-                    a.appendChild(img(image.thumb, image.alt));
+                    // Many posters don't describe their images, but each link needs a name.
+                    a.appendChild(img(image.thumb, image.alt
+                        || (count > 1 ? 'Image ' + (i + 1) + ' of ' + count : 'Image')));
                     images.appendChild(a);
                 });
                 parent.appendChild(images);

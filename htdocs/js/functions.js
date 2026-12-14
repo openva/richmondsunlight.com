@@ -68,6 +68,10 @@ function makeSortable(table) {
 
     $(headRow.cells).each(function(column) {
         var $cell = $(this);
+        // A column without a heading (one of buttons, say) isn't sorted: a link needs a name.
+        if ($.trim($cell.text()) === "") {
+            return;
+        }
         var $link = $('<a href="#" class="sortheader"></a>')
             .text($cell.text())
             .append('<span class="sortarrow">&nbsp;&nbsp;&nbsp;</span>')
@@ -238,7 +242,8 @@ tooltip.hideAll = function($except) {
 
    The container gets the class "tabs-ready", its list "tabs-nav", each item "tabs-tab" (and the
    chosen one "tabs-tab-active"), each link "tabs-anchor", and each section "tabs-panel", which
-   the site's CSS styles, and the ARIA attributes of tabs. */
+   the site's CSS styles, and the ARIA attributes of tabs. Each link, not its list item, is the
+   tab, and the one that's focused: a tab can't have a link inside it. */
 function makeTabs(container) {
     var $container = $(container);
     var $nav = $container.find("ul, ol").first();
@@ -256,9 +261,8 @@ function makeTabs(container) {
         var $a = $(this).children("a");
         var id = $a.attr("id") || "tab-" + (++makeTabs.count);
         var panel = document.getElementById($a.attr("href").slice(1));
-        $a.attr({ id: id, tabindex: "-1" }).addClass("tabs-anchor");
-        $(this).attr({ role: "tab", "aria-controls": $a.attr("href").slice(1), "aria-labelledby": id })
-            .addClass("tabs-tab");
+        $a.attr({ id: id, role: "tab", "aria-controls": $a.attr("href").slice(1) }).addClass("tabs-anchor");
+        $(this).attr("role", "presentation").addClass("tabs-tab");
         $(panel).attr({ role: "tabpanel", "aria-labelledby": id })
             .addClass("tabs-panel");
         $panels = $panels.add(panel);
@@ -270,14 +274,14 @@ function makeTabs(container) {
     function activate(index, focus) {
         $items.each(function(i) {
             var active = i === index;
-            $(this).toggleClass("tabs-tab-active", active)
-                .attr({ tabindex: active ? "0" : "-1", "aria-selected": active, "aria-expanded": active });
+            $(this).toggleClass("tabs-tab-active", active);
+            $(this).children("a").attr({ tabindex: active ? "0" : "-1", "aria-selected": active });
         });
         $panels.each(function(i) {
             $(this).attr("aria-hidden", i !== index).css("display", i === index ? "" : "none");
         });
         if (focus) {
-            $items.eq(index).trigger("focus");
+            $items.eq(index).children("a").trigger("focus");
         }
         $container.trigger("tabchange", [{ newTab: $items.eq(index), newPanel: $panels.eq(index) }]);
     }

@@ -60,12 +60,14 @@ class Vote
         }
 
         $vote = mysqli_fetch_assoc($result);
-        $vote = array_map('stripslashes_nullsafe', $vote);
+        $vote = array_map(stripslashes_nullsafe(...), $vote);
         return $vote;
     }
 
     /*
-     * Get detailed information about how individual legislators voted.
+     * Get detailed information about how individual legislators voted, or false if there's no
+     * record of how any of them did. (A vote can have a tally but no record of each member's
+     * vote, and a member's vote whose legislator isn't known can't be listed.)
      */
     public function get_detailed()
     {
@@ -103,9 +105,9 @@ class Vote
 				DATE_FORMAT(terms.date_started, "%Y") AS started,
 				districts.number AS district
 				FROM votes
-				LEFT JOIN representatives_votes
+				INNER JOIN representatives_votes
 					ON votes.id = representatives_votes.vote_id
-				LEFT JOIN people
+				INNER JOIN people
 					ON representatives_votes.representative_id = people.id'
                 . Legislator::termJoin('representatives_votes.representative_id', 'votes.date', 'votes.chamber') . '
 				LEFT JOIN districts
@@ -118,7 +120,7 @@ class Vote
         }
 
         # Store all of the resulting data in an array, since we have to reuse it a couple of times.
-        $legislators = array();
+        $legislators = [];
         while ($legislator = mysqli_fetch_assoc($result)) {
             $legislators[] = $legislator;
         }
