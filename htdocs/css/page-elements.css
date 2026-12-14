@@ -507,7 +507,9 @@ div#public-portfolio .bill {
 				background-color: #ddd;
 			}
 	.tabs > div {
+		display: flow-root; /* contain floated columns, e.g. the legislators list's */
 		clear: left;
+		padding: .5em .75em;
 		border: 1px solid rgb(170, 170, 170);
 		margin-top: -1px; /* tuck under the tab border so the active tab looks attached */
 	}
