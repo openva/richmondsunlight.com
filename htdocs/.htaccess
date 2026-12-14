@@ -28,7 +28,9 @@ php_value session.cookie_samesite "Strict"
 Header always set Permissions-Policy "push=(self), fullscreen=(self \"https://www.youtube.com\" \"https://www.youtube-nocookie.com\"), geolocation=(self), notifications=(self), autoplay=(self \"https://www.youtube.com\" \"https://www.youtube-nocookie.com\")"
 Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
 Header always set X-Frame-Options "SAMEORIGIN"
-Header always set X-Xss-Protection "1; mode=block"
+# X-XSS-Protection is obsolete: browsers have dropped the filter it controlled, whose blocking could
+# itself be abused. Current advice is to turn it off ("0") or leave it out.
+Header always set X-Xss-Protection "0"
 Header always set X-Content-Type-Options "nosniff"
 Header always set Referrer-Policy "strict-origin-when-cross-origin"
 # Other sites may embed our images and the like (as RSS readers do, and sites that show legislators'
