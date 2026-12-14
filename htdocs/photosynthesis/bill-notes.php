@@ -33,7 +33,8 @@ function notes_form($notes, $hash, $id)
     $returned_data =
     '<form method="post" action="/portfolios/notes/' . Portfolio::text($hash) . '-' . (int) $id . '/">
 		' . Csrf::field() . '
-		<textarea rows="10" cols="80" name="notes">' . Portfolio::text($notes['notes']) . '</textarea><br />
+		<label for="notes"><strong>Your note</strong></label><br />
+		<textarea rows="10" cols="80" name="notes" id="notes">' . Portfolio::text($notes['notes']) . '</textarea><br />
 		<small>(Limited HTML is OK: &lt;a&gt;, &lt;em&gt;, &lt;strong&gt;, &lt;blockquote&gt;,
 			&lt;ol&gt;, &lt;ul&gt;, &lt;li&gt;)</small><br />
 		<input type="submit" name="submit" value="Save" />
