@@ -303,7 +303,7 @@ $page_sidebar .= '<div class="box">
                 . '/member-information/'
                 . ($legislator['chamber'] == 'house' ? 'H' : 'S')
                 . str_pad(preg_replace('/[H,S]/', replacement: '',subject: $legislator['lis_id']), 4, '0', STR_PAD_LEFT)
-                . '/member-details">View on the Legislature’s Site</li>
+                . '/member-details">View on the Legislature’s Site</a></li>
             <li><a href="https://api.richmondsunlight.com/1.1/legislator/'
                 . $legislator['shortname'] . '.json">View as JSON</a></li>
         </ul>

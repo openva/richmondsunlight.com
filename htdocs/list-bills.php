@@ -294,21 +294,21 @@ if (!empty($year)) {
 			<li><a href="/bills/2010/">2010</a></li>
 			<li><a href="/bills/2011/">2011</a>
 				<ul>
-					<li><a href="/bills/2011/1/">General Session</li>
-					<li><a href="/bills/2011/2/">Redistricting Session</li>
+					<li><a href="/bills/2011/1/">General Session</a></li>
+					<li><a href="/bills/2011/2/">Redistricting Session</a></li>
 				</ul>
 			</li>
 			<li><a href="/bills/2012/">2012</a>
 				<ul>
-					<li><a href="/bills/2012/1/">General Session</li>
-					<li><a href="/bills/2012/2/">Budget Session</li>
+					<li><a href="/bills/2012/1/">General Session</a></li>
+					<li><a href="/bills/2012/2/">Budget Session</a></li>
 				</ul>
 			</li>
 			<li><a href="/bills/2013/">2013</a></li>
 			<li><a href="/bills/2014/">2014</a>
 				<ul>
-					<li><a href="/bills/2014/1/">General Session</li>
-					<li><a href="/bills/2014/2/">Budget Session</li>
+					<li><a href="/bills/2014/1/">General Session</a></li>
+					<li><a href="/bills/2014/2/">Budget Session</a></li>
 				</ul>
 			</li>
 			<li><a href="/bills/2015/">2015</a></li>
@@ -318,8 +318,8 @@ if (!empty($year)) {
 			<li><a href="/bills/2019/">2019</a></li>
 			<li><a href="/bills/2020/">2020</a>
 			<ul>
-				<li><a href="/bills/2020/1/">General Session</li>
-				<li><a href="/bills/2020/2/">Special Session</li>
+				<li><a href="/bills/2020/1/">General Session</a></li>
+				<li><a href="/bills/2020/2/">Special Session</a></li>
 			</ul>
 		</li>
 			<li><a href="/bills/2021/">2021</a></li>
