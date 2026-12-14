@@ -1,5 +1,14 @@
 <?php
 
+###
+# Your Legislators
+#
+# PURPOSE
+# /your-legislators/: who represents an address (or the browser's location) in the General
+# Assembly, by way of Open States (see class.Location.php), and what delegates and senators are.
+#
+###
+
 # INCLUDES
 # Include any files or libraries that are necessary for this specific page to function.
 include_once 'includes/settings.inc.php';
@@ -12,6 +21,25 @@ $database->connect_mysqli();
 
 # INITIALIZE SESSION
 resume_session();
+
+/**
+ * The date of the next general election (the Tuesday after the first Monday in November) of a
+ * chamber's members, from today on. The House is elected every odd-numbered year, and the Senate
+ * every four years, in the years after a presidential election (2023, 2027).
+ */
+function next_legislative_election(string $chamber): string
+{
+    $year = (int) date('Y');
+    while (true) {
+        if ($year % 2 === 1 && ($chamber === 'house' || $year % 4 === 3)) {
+            $election = date('Y-m-d', strtotime('first monday of november ' . $year . ' +1 day'));
+            if ($election >= date('Y-m-d')) {
+                return $election;
+            }
+        }
+        $year++;
+    }
+}
 
 # PAGE METADATA
 $page_title = 'Your Legislators';
@@ -66,7 +94,8 @@ if ($has_address || $has_coordinates) {
             }
 
             if (empty($district_ids)) {
-                $page_body .= '<p>Your legislators could not be identified.</p>';
+                $page_body .= '<p>Your legislators could not be identified. Try the General Assembly’s
+					<a href="https://whosmy.vga.virginia.gov/">official lookup</a>.</p>';
             } else {
                 $sql = 'SELECT people.shortname, terms.name_formatted AS name,
 					districts.number, districts.id AS district_id, terms.chamber
@@ -77,18 +106,24 @@ if ($has_address || $has_coordinates) {
 						ON terms.district_id=districts.id
 					WHERE terms.district_id IN (' . implode(',', $district_ids) . ')
 						AND terms.date_started <= CURDATE()
-						AND (terms.date_ended IS NULL OR terms.date_ended >= CURDATE())';
+						AND (terms.date_ended IS NULL OR terms.date_ended >= CURDATE())
+					ORDER BY terms.chamber = \'senate\'';
                 $result = mysqli_query($GLOBALS['db'], $sql);
                 if (mysqli_num_rows($result) == 0) {
-                    $page_body .= '<p>Your legislators could not be identified.</p>';
+                    $page_body .= '<p>Your legislators could not be identified. Try the General Assembly’s
+					<a href="https://whosmy.vga.virginia.gov/">official lookup</a>.</p>';
                 } else {
                     $page_body .= '
-					<p>Your two legislators have been identified. They are:</p>
-					<ul>';
+					<p>These are the legislators who represent that location in the General Assembly:</p>
+					<ul class="your-legislators">';
                     while ($legislator = mysqli_fetch_assoc($result)) {
                         $legislator = array_map(stripslashes_nullsafe(...), $legislator);
-                        $page_body .= '<li><a href="/legislator/' . $legislator['shortname'] . '/">'
-                            . $legislator['name'] . '</a></li>';
+                        $page_body .= '
+						<li><strong>' . ($legislator['chamber'] === 'house' ? 'Your delegate' : 'Your state senator')
+                            . ':</strong> <a href="/legislator/' . htmlspecialchars($legislator['shortname']) . '/">'
+                            . htmlspecialchars($legislator['name']) . '</a>, of '
+                            . ($legislator['chamber'] === 'house' ? 'House' : 'Senate') . ' District '
+                            . htmlspecialchars((string) $legislator['number']) . '</li>';
 
                         # Save this for updating the user's account.
                         if ($legislator['chamber'] == 'house') {
@@ -97,7 +132,12 @@ if ($has_address || $has_coordinates) {
                             $senate_district_id = $legislator['district_id'];
                         }
                     }
-                    $page_body .= '</ul>';
+                    $page_body .= '
+					</ul>
+					<p>Each one’s page has their bills, their votes, video of them speaking, and how to
+					contact them. To double-check, or to find your members of Congress, use the General
+					Assembly’s <a href="https://whosmy.vga.virginia.gov/">official lookup</a>.
+					<a href="/your-legislators/">Look up another address</a>.</p>';
 
                     # If this is a registered user, update his record to store his location and
                     # districts.
@@ -119,18 +159,27 @@ if ($has_address || $has_coordinates) {
             }
         } else {
             $page_body .= '<p>Your location could be identified, but we do not have a record of a Virginia
-				legislator for that location. So sorry!</p>';
+				legislator for that location. If it’s in Virginia, try the General Assembly’s
+				<a href="https://whosmy.vga.virginia.gov/">official lookup</a>.</p>';
         }
     } else {
         $page_body .= '<p>Your location could not be identified. If you entered an address, please make sure it
-			is correct, or try again with your browser\'s location.</p>';
+			is correct, or try again with your browser’s location, or use the General Assembly’s
+			<a href="https://whosmy.vga.virginia.gov/">official lookup</a>.</p>';
     }
 } else {
     $page_body = '
-		<p>“Who’s my legislator?", you may be wondering. Enter your address or let your browser share your location to find out who represents you in the Virginia House of Delegates and the Virginia Senate.</p>
+		<p>Everybody in Virginia is represented in the General Assembly by two legislators: a
+		delegate, in the House of Delegates, and a senator, in the Senate of Virginia. Enter your
+		address, or let your browser share your location, to find out who yours are.</p>
 		<style>
 			form.address label {
-				display: none;
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip: rect(0 0 0 0);
+				white-space: nowrap;
 			}
 			form.address fieldset {
 				width: 300px;
@@ -234,8 +283,45 @@ if ($has_address || $has_coordinates) {
 				});
 			})();
 		</script>
+
+		<h2>Your delegate</h2>
+		<p>The House of Delegates has 100 members, each elected from a district of about 86,000
+		people, for a two-year term. All of them are elected at once, every odd-numbered year; the
+		next election is on ' . date('F j, Y', strtotime(next_legislative_election('house'))) . '.</p>
+
+		<h2>Your state senator</h2>
+		<p>The Senate has 40 members, each elected from a district of about 216,000 people, for a
+		four-year term. All of them are elected at once, too, in the year after each presidential
+		election; the next election is on ' . date('F j, Y', strtotime(next_legislative_election('senate'))) . '.</p>
+
+		<p>The districts were drawn by the Supreme Court of Virginia, after the 2020 census, and were
+		first used in the 2023 elections. A delegate’s district and a senator’s don’t line up,
+		so neighbors can have the same senator but different delegates.</p>
+
+		<h2>Not your member of Congress</h2>
+		<p>Delegates and state senators make Virginia’s laws, in Richmond. Your members of the U.S.
+		House and Senate, in Washington, are different people, and aren’t listed here. The General
+		Assembly’s <a href="https://whosmy.vga.virginia.gov/">official lookup</a> lists them, too.</p>
 	';
 }
+
+# A lookup's page is about one address, which is in its URL.
+if ($has_address || $has_coordinates) {
+    $html_head = '
+	<meta name="robots" content="noindex">';
+}
+
+$page_sidebar = '
+	<div class="box">
+		<h3>The Official Lookup</h3>
+		<p>The General Assembly’s <a href="https://whosmy.vga.virginia.gov/">Who’s My
+		Legislator</a> finds your delegate, state senator, and members of Congress, by your
+		address or on a map.</p>
+	</div>
+	<div class="box">
+		<h3>All Legislators</h3>
+		<p>See <a href="/legislators/">all 140 legislators</a>: 100 delegates and 40 senators.</p>
+	</div>';
 
 // OUTPUT THE PAGE
 $page = new Page();
