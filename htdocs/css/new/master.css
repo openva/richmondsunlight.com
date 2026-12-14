@@ -22,6 +22,27 @@ a { text-decoration: underline; font-weight: bold; }
 	a:hover { color: #8f6400; }
 	a:visited { color: #8f6400; }
 
+/* Show where the keyboard's focus is (reset.css takes away browsers' outlines). Mouse clicks
+   don't show it. It's blue, or white on the header's dark menu and bar and the video player's
+   controls, to have 3:1 contrast with what's around it (WCAG 2.4.7 and 1.4.11). */
+:focus-visible {
+	outline: 2px solid #406e91;
+	outline-offset: 2px;
+}
+	#nav :focus-visible,
+	#nav-toggle:focus-visible,
+	#date-status :focus-visible,
+	.clip-player-controls :focus-visible {
+		outline-color: #fff;
+	}
+	/* These are as wide as the page, or in boxes that would cut off the outline, so it goes
+	   inside them. */
+	#nav-toggle:focus-visible,
+	#nav a:focus-visible,
+	.tabs-anchor:focus-visible {
+		outline-offset: -3px;
+	}
+
 h1 {
 	font: 200% Georgia, Times, serif;
 	padding-bottom: 0.667em;
