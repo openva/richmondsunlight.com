@@ -56,7 +56,7 @@
                     <form id="search" method="get" action="/search/">
                         <label for="search-box"><img src="/images/templates/new/search-label.gif"
                             width="56" height="20" alt="Search"></label>
-                        <input type="search" name="q" id="search-box" placeholder="Search bills and more">
+                        <input type="search" name="q" id="search-box" placeholder="Search bills and more" aria-label="Search">
                         <input type="image" src="/images/templates/new/go-search.gif" alt="Go">
                     </form>
                 </div>
