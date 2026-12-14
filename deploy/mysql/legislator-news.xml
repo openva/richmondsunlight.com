@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Posts from a legislator's website, for the News tab of Creigh Deeds's page (/legislator/rcdeeds/),
+  in place of his website's real feed, which the page would otherwise get every time it's loaded
+  (see zz-legislator-news.sql).
+-->
+<rss version="2.0">
+  <channel>
+    <title>Senator Creigh Deeds</title>
+    <link>http://www.senatordeeds.com/</link>
+    <description>News from Senator Creigh Deeds</description>
+    <item>
+      <title>Session Wrap-Up: What Passed This Year</title>
+      <link>http://www.senatordeeds.com/session-wrap-up/</link>
+      <pubDate>Mon, 16 Mar 2026 12:00:00 +0000</pubDate>
+      <description><![CDATA[<p>The General Assembly adjourned on Saturday. Here is what passed, and what comes next. Thank you to everybody who wrote, called, and visited. The post <a href="http://www.senatordeeds.com/session-wrap-up/">Session Wrap-Up</a> appeared first on Senator Creigh Deeds.</p>]]></description>
+    </item>
+    <item>
+      <title>Town Hall in Charlottesville</title>
+      <link>http://www.senatordeeds.com/town-hall/</link>
+      <pubDate>Sat, 10 Jan 2026 15:00:00 +0000</pubDate>
+      <description>Join me at the public library for a town hall before the session begins. Bring your questions.</description>
+    </item>
+  </channel>
+</rss>
