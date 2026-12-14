@@ -96,6 +96,9 @@ RewriteRule .* - [F]
 # Bill preview images (must come before static asset bypass)
 RewriteRule ^bill/([0-9]{4})/([hs][bjr]{1,2}[0-9]{1,4})/preview\.png$ /bill-preview.php?year=$1&bill=$2 [QSA,L]
 
+# The pictures on posts to Bluesky about bills (must come before static asset bypass)
+RewriteRule ^bluesky/([0-9]{1,10})\.png$ /bluesky-image.php?id=$1 [L]
+
 # The maps' shapes (must come before static asset bypass)
 RewriteRule ^map/(house-districts|senate-districts|localities)\.json$ /map-data.php?set=$1 [L]
 

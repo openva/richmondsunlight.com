@@ -98,6 +98,15 @@ repo's `htdocs/includes/class.Day.php`. See `docs/minutes-replacement.md`.
   by rs-machine's `day_post` task, which posts it and records it in `bluesky_posts`. If the model's
   post fails its checks, it's made from `Day::summary()`. `BLUESKY_POST` is `off`, `dry-run`, or
   `on`. See `docs/bluesky.md`.
+- Posts about single bills, during the day, are chosen by `class.BillPosts.php` (from what had
+  arrived by each run, as of then), and posted by rs-machine's `bill_posts` task, which stores every
+  candidate in `bluesky_posts`; `/admin/bluesky.php` shows them. Each post's link card has a picture
+  (`class.BillPostImage.php`), which the website draws at `/bluesky/{id}.png` and rs-machine uploads. `php deploy/bill-posts.php 2026-01-14..2026-03-14`
+  replays past days, but needs production's history, through a read-only connection.
+  What each bill would do ("a bill to create paid family and medical leave") is its clause, written
+  by a model when the bill is first about to be posted (`class.BillClause.php`), not ahead of time
+  for every bill, and stored with the post (`bluesky_posts.clause`); posts tag the patron by
+  `people.bluesky`.
 
 ## Search
 

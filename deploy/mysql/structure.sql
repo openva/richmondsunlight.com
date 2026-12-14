@@ -382,14 +382,22 @@ DROP TABLE IF EXISTS `bluesky_posts`;
 CREATE TABLE `bluesky_posts` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `kind` enum('day','bill') NOT NULL DEFAULT 'day' COMMENT 'About a whole day (DayPost), or one bill',
-  `date` date NOT NULL COMMENT 'The legislative day it''s about',
+  `date` date NOT NULL COMMENT 'The legislative day it''s about; for a post about one bill, the day of the run',
+  `run` datetime DEFAULT NULL COMMENT 'For a post about one bill, the run of bill_posts that chose it, or passed it over',
   `bill_id` mediumint(8) unsigned DEFAULT NULL COMMENT 'The bill it''s about, for a post about one bill',
+  `bills_status_id` int(10) unsigned DEFAULT NULL COMMENT 'For a post about one bill, the action it''s about',
+  `step` varchar(32) DEFAULT NULL COMMENT 'For a post about one bill, the step it''s about (a key of BillPosts::STEPS), so a bill''s step is posted once',
+  `score` decimal(8,2) DEFAULT NULL COMMENT 'For a post about one bill, its score (BillPosts::score())',
+  `why` varchar(64) DEFAULT NULL COMMENT 'For a candidate passed over (status skipped), why (from BillPosts::choose())',
+  `candidate` mediumtext DEFAULT NULL COMMENT 'For a post about one bill, the candidate as BillPosts::choose() gave it, as JSON: its bill, action, and the score''s reasons',
   `text` text NOT NULL COMMENT 'The post''s text, as posted (or as it would have been)',
+  `clause` varchar(255) DEFAULT NULL COMMENT 'For a post about one bill, what the bill would do, as the words after "a bill to" (see class.BillClause.php); NULL if none passed its checks',
+  `clause_hash` char(32) DEFAULT NULL COMMENT 'BillClause::hash() of the catch line and summary the clause was written from, so the bill''s later posts reuse it until they change; NULL if none was written',
   `source` enum('model','template') NOT NULL COMMENT 'Written by a language model, or made from the day''s summary',
   `model` varchar(64) DEFAULT NULL COMMENT 'The model that was asked, if one was',
   `draft` text DEFAULT NULL COMMENT 'What the model wrote, if it failed its checks and so wasn''t posted',
   `problems` text DEFAULT NULL COMMENT 'Why the draft failed its checks',
-  `status` enum('dry-run','posting','posted','failed') NOT NULL COMMENT 'dry-run: not posted, since BLUESKY_POST is dry-run; posting: being posted, or it stopped midway, and needs checking',
+  `status` enum('dry-run','posting','posted','failed','skipped') NOT NULL COMMENT 'dry-run: not posted, since BLUESKY_POST is dry-run; posting: being posted, or it stopped midway, and needs checking; skipped: a candidate for a bill post, passed over',
   `uri` varchar(255) DEFAULT NULL COMMENT 'The post''s AT Protocol URI, once posted',
   `cid` varchar(255) DEFAULT NULL COMMENT 'The post''s CID, once posted (a reply needs it)',
   `error` text DEFAULT NULL COMMENT 'Why posting failed',
@@ -397,7 +405,9 @@ CREATE TABLE `bluesky_posts` (
   `date_created` datetime NOT NULL,
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
-  KEY `date` (`date`,`kind`)
+  KEY `date` (`date`,`kind`),
+  KEY `bill_id` (`bill_id`),
+  KEY `run` (`kind`,`run`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Posts to Bluesky (see class.DayPost.php and docs/bluesky.md)';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
