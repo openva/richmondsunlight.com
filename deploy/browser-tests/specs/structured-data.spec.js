@@ -10,10 +10,15 @@ async function structuredData(page, path) {
 
 test('the home page says who publishes the site, and how to search it', async ({ page }) => {
   const [data] = await structuredData(page, '/');
-  const [organization, website] = data['@graph'];
-  expect(organization['@type']).toBe('Organization');
+  const node = (type) => data['@graph'].find((item) => item['@type'] === type);
+  const organization = node('Organization');
+  const website = node('WebSite');
   expect(organization.name).toBe('Richmond Sunlight');
   expect(organization.parentOrganization.name).toBe('Open Virginia');
+  // Waldo Jaquith created it, and pays for it.
+  expect(organization.founder['@id']).toBe(node('Person')['@id']);
+  expect(organization.funder['@id']).toBe(node('Person')['@id']);
+  expect(organization.publishingPrinciples).toBe('https://www.richmondsunlight.com/about/site/');
   expect(website['@type']).toBe('WebSite');
   expect(website.publisher['@id']).toBe(organization['@id']);
   expect(website.potentialAction.target).toContain('/search/?q={search_term_string}');

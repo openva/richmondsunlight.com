@@ -16,31 +16,78 @@
 
     # PAGE METADATA
     $page_title = 'About the Site';
-    $description = 'What Richmond Sunlight is, where its information about the Virginia General Assembly comes from, and '
-        . 'how often it’s updated.';
+    $description = 'Who runs Richmond Sunlight, where its information about the Virginia General Assembly comes from, '
+        . 'how often it’s updated, and which parts are made by software.';
     $site_section = 'about';
 
     # PAGE CONTENT
     $page_body = <<<EOD
 		<h2>Overview</h2>
-		<p>Richmond Sunlight is a non-partisan website that aggregates information about the General
-		Assembly, the lawmaking body that governs the state of Virginia. It is an independent,
-		volunteer-run website that is in no way affiliated with the Virginia General Assembly or the
-		state government.</p>
+		<p>Richmond Sunlight is a free, non-partisan record of the Virginia General Assembly: every
+		bill since 2006, with its text, its history, and its votes; how each legislator voted; video
+		of the floor sessions and committee meetings, with transcripts; and what the legislature did
+		each day. It is independent, and in no way affiliated with the General Assembly or the state
+		government.</p>
 
-		<h2>The Data</h2>
-		<p>All data about bills—titles, numbers, patrons, text, status, etc.—comes from the <a
-		href="https://lis.virginia.gov/">General Assembly's Legislative Information System</a>, which
-		is the General Assembly's own service.  Some of the data comes in bulk from their <a
-		href="https://lis.virginia.gov/data-files">data files</a> and
-		<a href="https://lis.virginia.gov/developers">their API</a>, which are provided for services
-		just such as Richmond Sunlight.  Most legislative data is updated hourly, but bill histories
-		(the bill's progress—votes and the like) are updated daily around
-		2:30pm, because that is when the General Assembly makes that data available.</p>
+		<h2>Who Runs It</h2>
+		<p>Richmond Sunlight is a program of <a href="http://www.openva.com/">Open Virginia</a>, a
+		not-for-profit organization. It was created, and is run, by
+		<a href="https://waldo.jaquith.org/">Waldo Jaquith</a>, as a volunteer, and he pays for it
+		out of his own pocket. It has no advertising, allows no third-party trackers, and
+		aggressively protects visitors’ privacy. Several years of legislative video were sponsored
+		by dozens of individual donors, back when video was only available by buying DVDs from the
+		General Assembly, and they are credited on the individual videos that they sponsored.
+		<a href="https://github.com/openva/richmondsunlight.com">The site’s source code is
+		public</a>.</p>
 
-		<p>The remainder of the data is gathered from a variety of resources. Election history
-		data comes from <a href="https://www.elections.virginia.gov">the State Board of
-		Elections</a>, and the remainder comes from a variety of resources.</p>
+		<h2 id="data">The Data</h2>
+		<p>All data about bills—titles, numbers, patrons, text, status, votes, and so on—comes from
+		the <a href="https://lis.virginia.gov/">General Assembly’s Legislative Information
+		System</a> (LIS), the legislature’s own service, through its
+		<a href="https://lis.virginia.gov/data-files">data files</a> and
+		<a href="https://lis.virginia.gov/developers">its API</a>. Between 6 a.m. and 11 p.m., the
+		site checks LIS for:</p>
+		<ul class="classic">
+			<li>bills’ histories (each action and vote), every ten minutes;</li>
+			<li>bills’ text, every twenty minutes;</li>
+			<li>new bills, their patrons, and their summaries, every hour;</li>
+			<li>committee meetings and dockets, several times a day;</li>
+			<li>votes, legislator by legislator, five times a day, after floor sessions are likely to
+			have ended; and</li>
+			<li>legislators and committees, once a day.</li>
+		</ul>
+		<p>Video, and everything made from it, arrives each evening. The clerks’ minutes of each
+		floor session arrive a day or so after it.</p>
+
+		<p>Election history comes from <a href="https://www.elections.virginia.gov/">the
+		Department of Elections</a>, and news coverage of bills from Virginia news sites, such as the
+		Virginia Mercury and Cardinal News.</p>
+
+		<h2 id="how-its-made">What’s Made by Software</h2>
+		<p>Some of what’s on the site isn’t from the legislature’s records as such, but is made from
+		them by software. All of it is made automatically, so any of it can be wrong. Please
+		<a href="/contact/">say so</a> when it is.</p>
+
+		<ul class="classic">
+			<li><strong>Transcripts</strong> of video come from the closed captions, which are
+			transcribed in real time, and so are far from perfect. A video without captions is
+			transcribed from its sound by speech recognition software (OpenAI’s Whisper). Each
+			transcript says which it is.</li>
+			<li><strong>Which bill is being taken up</strong> in a video, and <strong>who is
+			speaking</strong>, are read from the names and bill numbers shown on the screen, and
+			matched to the legislature’s records.</li>
+			<li><strong>A day’s highlights</strong> are chosen by a formula: from what was done to
+			each bill, how close and how partisan its votes were, how long it was debated, whether it
+			was in the news, and how many people looked at it here. Each says why it was
+			chosen.</li>
+			<li><strong>The account of each day</strong>, at the top of its page, is written by a
+			language model (from OpenAI), from that day’s records alone. Before it’s shown, every
+			bill and every number in it is checked against those records, and if anything doesn’t
+			match, it isn’t shown.</li>
+			<li><strong>The summary of a bill’s progress</strong>, above some bills’ histories, is
+			written by a language model (from OpenAI), from the bill’s history. It isn’t checked the
+			same way, so the history below it is the record.</li>
+		</ul>
 
 		<h2>Thanks To</h2>
 		<ul class="classic">
@@ -48,7 +95,8 @@
 			Open Government</a>, for inspiration</li>
 			<li>Bill Wilson and Bert Morton, of
 			<a href="https://dlas.virginia.gov">Division of Legislative Automated Systems</a>, for
-			going above and beyond traditional expectations of government responsiveness</li>
+			going above and beyond traditional expectations of government responsiveness when this
+			site was being built</li>
 			<li>David Poole, of <a href="http://www.vpap.org/">Virginia Public Access
 			Project</a>, for setting a good example, and</li>
 			<li>the nearly 100 people who alpha and beta tested the website, providing

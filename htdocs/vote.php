@@ -189,7 +189,11 @@ if (isset($vote_description)) {
     $page_body .= 'The vote was on this subject: “' . $vote_description . '”. ';
 }
 
-$page_body .= 'This vote ' . $vote['outcome'] . 'ed ' . $vote['tally'] . '.</p>';
+$page_body .= 'This vote ' . $vote['outcome'] . 'ed ' . $vote['tally']
+    . (!empty($vote_date)
+        ? ', on <a href="' . Day::page_path(substr($vote_date, 0, 10)) . '">' . date('F j, Y', strtotime($vote_date)) . '</a>'
+        : '')
+    . '.</p>';
 
 /*
  * Get detailed information about the vote -- who voted how.

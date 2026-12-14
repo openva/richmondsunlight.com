@@ -528,7 +528,7 @@ class Video
         if (!self::is_slug($slug)) {
             return null;
         }
-        $stmt = mysqli_prepare($GLOBALS['db'], self::summary_sql() . ' AND files.slug = ?');
+        $stmt = mysqli_prepare($GLOBALS['db'], self::summary_sql('files.caption_alignment') . ' AND files.slug = ?');
         if ($stmt === false) {
             return null;
         }
@@ -636,6 +636,11 @@ class Video
         $video['captions'] = count($video['transcript']) > 0
             ? 'https://api.richmondsunlight.com/1.1/video/' . $row['slug'] . '.vtt'
             : null;
+        // Where the transcript came from: the video's closed captions, or, for a video without
+        // them, speech recognition (OpenAI's Whisper), which rs-video-processor marks "whisper."
+        $video['transcript_source'] = count($video['transcript']) === 0
+            ? null
+            : ($row['caption_alignment'] === 'whisper' ? 'speech recognition' : 'captions');
 
         // The page about everything that happened that day, the chamber's minutes (which are on
         // that page), and the day's other videos.
@@ -937,8 +942,11 @@ class Video
 					<div class="video-player-scroll video-transcript">'
                 . self::transcript_html($turns) . '
 					</div>
-					<p class="video-player-note">This transcript comes from the closed captions, which are
-					written in real time, so it’s far from perfect.</p>
+					<p class="video-player-note">' . (($video['transcript_source'] ?? null) === 'speech recognition'
+                    ? 'This video has no closed captions, so this transcript was made from its sound by
+					speech recognition software. It’s far from perfect, especially with names.'
+                    : 'This transcript comes from the closed captions, which are written in real time, so
+					it’s far from perfect.') . ' <a href="/about/site/#how-its-made">How this is made</a>.</p>
 				</section>';
         }
 

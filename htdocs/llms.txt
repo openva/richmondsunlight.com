@@ -39,7 +39,8 @@ All API endpoints return JSON. Replace placeholders as described.
 ## Optional
 
 - [Bill activity](https://www.richmondsunlight.com/bills/activity/): Recently active bills.
-- [Bills by topic](https://www.richmondsunlight.com/bills/topic/): Bills organized by subject tag.
+- [How a bill becomes law](https://www.richmondsunlight.com/about/how-a-bill-becomes-law/): The steps of the legislative process in Virginia, with real bills at each one.
+- [Bills by subject](https://www.richmondsunlight.com/bills/subject/): Bills grouped into subjects, such as education or guns, from their tags.
 - [Committee minutes](https://www.richmondsunlight.com/minutes/): Committee meeting minutes.
 - [Statistics](https://www.richmondsunlight.com/statistics/): Session statistics and vote tallies.
 - [RSS feeds](https://www.richmondsunlight.com/about/rss/): Available RSS feeds for bills, legislators, and comments.

@@ -28,7 +28,9 @@ php_value session.cookie_samesite "Strict"
 Header always set Permissions-Policy "push=(self), fullscreen=(self \"https://www.youtube.com\" \"https://www.youtube-nocookie.com\"), geolocation=(self), notifications=(self), autoplay=(self \"https://www.youtube.com\" \"https://www.youtube-nocookie.com\")"
 Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
 Header always set X-Frame-Options "SAMEORIGIN"
-Header always set X-Xss-Protection "1; mode=block"
+# X-XSS-Protection is obsolete: browsers have dropped the filter it controlled, whose blocking could
+# itself be abused. Current advice is to turn it off ("0") or leave it out.
+Header always set X-Xss-Protection "0"
 Header always set X-Content-Type-Options "nosniff"
 Header always set Referrer-Policy "strict-origin-when-cross-origin"
 # Other sites may embed our images and the like (as RSS readers do, and sites that show legislators'
@@ -37,7 +39,7 @@ Header always set Cross-Origin-Resource-Policy "cross-origin"
 # Keep pages from other sites, opened from ours or opening ours, from reaching into our windows
 Header always set Cross-Origin-Opener-Policy "same-origin"
 
-Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.richmondsunlight.com https:; media-src 'self' https://*.richmondsunlight.com https://archive.org https://*.archive.org https://*.sliq.net https://archive-video.granicus.com https://*.youtube-nocookie.com https://*.youtube.com https://*.googlevideo.com https://i.ytimg.com; frame-src 'self' https://*.youtube-nocookie.com https://*.youtube.com https://*.richmondsunlight.com https://*.archive.org; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self';"
+Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.richmondsunlight.com https:; media-src 'self' https://*.richmondsunlight.com https://archive.org https://*.archive.org https://*.sliq.net https://archive-video.granicus.com https://*.youtube-nocookie.com https://*.youtube.com https://*.googlevideo.com https://i.ytimg.com; frame-src 'self' https://*.youtube-nocookie.com https://*.youtube.com https://*.richmondsunlight.com https://*.archive.org; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self';"
 # PHP adds this to the headers sent on success, which "always" alone doesn't reach
 Header always unset X-Powered-By
 Header unset X-Powered-By
@@ -134,9 +136,15 @@ RewriteRule ^bill/([0-9]{4})/([hs][bjr]{1,2}[0-9]{1,4})/history?/?$ /bill-histor
 RewriteRule ^bill/([0-9]{4})/([hs][bjr]{1,2}[0-9]{1,4})/([A-Za-z0-9]{3,8})?/?$ /vote.php?year=$1&bill=$2&lis_id=$3 [QSA]
 
 # Bill Listing
-RewriteRule ^bills/topic/([0-9]{4})?/?([0-9]+)?/?$ /list-tags.php?year=$1&session_suffix=$2 [QSA]
+# The old tag cloud, replaced by the subjects
+RewriteRule ^bills/topic(/.*)?$ /bills/subject/ [R=301,L]
 RewriteRule ^bills/activity/([0-9]*)?/?$ /bill-activity.php?days=$1
 RewriteRule ^bills/introduced/([0-9]*)?/?$ /bills-introduced.php?days=$1 [QSA]
+# Bills by subject (see class.Subjects.php), before the status listings, which would take "subject"
+RewriteRule ^bills/subject((?:/[a-z-]+)?(?:/[0-9]{4})?)$ /bills/subject$1/ [R=301,L]
+RewriteRule ^bills/subject/$ /subject.php [QSA,L]
+RewriteRule ^bills/subject/([a-z-]+)/$ /subject.php?subject=$1 [QSA,L]
+RewriteRule ^bills/subject/([a-z-]+)/([0-9]{4})/$ /subject.php?subject=$1&year=$2 [QSA,L]
 RewriteRule ^bills/([0-9]{4})?/?([a-z]+)?/?$ /list-bills.php?year=$1&status=$2 [QSA]
 RewriteRule ^bills/([0-9]{4})?/?([0-9]+)?/?$ /list-bills.php?year=$1&session_suffix=$2 [QSA]
 RewriteRule ^bills/tags/([A-Za-z0-9+]+)?/?$ /list-bills.php?tag=$1 [QSA]
@@ -163,6 +171,8 @@ RewriteRule ^rss/days/?$ /rss/days.php [QSA]
 RewriteRule ^search/(.*)$ /search.php?$1 [QSA]
 RewriteRule ^about?/?$ /about.php [QSA]
 RewriteRule ^about/site?/?$ /about-site.php [QSA]
+RewriteRule ^about/how-a-bill-becomes-law$ /about/how-a-bill-becomes-law/ [R=301,L]
+RewriteRule ^about/how-a-bill-becomes-law/$ /how-a-bill-becomes-law.php [QSA,L]
 RewriteRule ^about/api?/?$ /about-api.php [QSA]
 RewriteRule ^about/tos?/?$ /tos.php [QSA]
 RewriteRule ^about/rss?/?$ /about-rss.php [QSA]

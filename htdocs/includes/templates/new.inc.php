@@ -56,7 +56,7 @@
                     <form id="search" method="get" action="/search/">
                         <label for="search-box"><img src="/images/templates/new/search-label.gif"
                             width="56" height="20" alt="Search"></label>
-                        <input type="search" name="q" id="search-box" placeholder="Search bills and more">
+                        <input type="search" name="q" id="search-box" placeholder="Search bills and more" aria-label="Search">
                         <input type="image" src="/images/templates/new/go-search.gif" alt="Go">
                     </form>
                 </div>
@@ -76,7 +76,7 @@
                     <li id="t-bills"><a href="/bills/" accesskey="b">Bills</a>
                         <ul>
                             <li class="nav-section-link"><a href="/bills/">All Bills</a></li>
-                            <li><a href="/bills/topic/">By Topic</a></li>
+                            <li><a href="/bills/subject/">By Subject</a></li>
                             <li><a href="/bills/introduced/">Newest</a></li>
                             <li><a href="/bills/activity/">Activity</a></li>
                             <li><a href="/bills/#house">House</a></li>
@@ -144,6 +144,7 @@
                             <li><a href="/about/#senate">Senate</a></li>
                             </ul>
                         </li>
+                        <li><a href="/about/how-a-bill-becomes-law/">How a Bill Becomes Law</a></li>
                         <li><a href="/about/site/">Richmond Sunlight</a></li>
                     </ul>
                     </li>
@@ -347,6 +348,9 @@
                 /* Use the URL to determine the bill year and number. */
                 var url = $(this).attr("href");
                 var url_components = url.match(/bill\/(\d{4})\/(\w+)\//);
+                if (!url_components) {
+                    return;
+                }
                 var year = url_components[1];
                 var bill_number = url_components[2];
 
@@ -399,6 +403,9 @@
                 /* Use the URL to determine the section number. */
                 var url = $(this).attr("href");
                 var url_components = url.match(/https:\/\/vacode.org\/(.*)\//);
+                if (!url_components) {
+                    return;
+                }
                 var section_number = url_components[1];
 
                 tooltip(this, {

@@ -220,6 +220,8 @@ $description = ($upcoming ? 'What’s scheduled in the Virginia General Assembly
 
 # PAGE METADATA
 $page_title = ($upcoming ? 'Scheduled: ' : '') . $long_date;
+# The title in search results says what this is a day of.
+$browser_title = 'Virginia General Assembly' . ($upcoming ? ', Scheduled for ' : ': ') . $long_date;
 $site_section = 'day';
 
 $html_head = '
@@ -597,6 +599,7 @@ $page_sidebar = '
 $page = new Page();
 foreach ([
     'page_title',
+    'browser_title',
     'page_body',
     'page_sidebar',
     'site_section',

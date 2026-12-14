@@ -26,6 +26,19 @@ resume_session();
 # LOCALIZE VARIABLES
 if (!empty($_GET['tag'])) {
     $tag = mysqli_real_escape_string($GLOBALS['db'], urldecode($_GET['tag']));
+    // A tag's bills from one year: this session's, unless the URL names another
+    // (/bills/2024/tags/disabilities/).
+    $tag_year = !empty($_GET['year']) ? (int) $_GET['year'] : (int) SESSION_YEAR;
+    if ($tag_year < 2006 || $tag_year > (int) SESSION_YEAR) {
+        http_response_code(404);
+        include '404.php';
+        exit();
+    }
+    // This session's bills are at the tag's own URL.
+    if (!empty($_GET['year']) && $tag_year === (int) SESSION_YEAR) {
+        header('Location: https://www.richmondsunlight.com/bills/tags/' . urlencode(urldecode($_GET['tag'])) . '/', true, 301);
+        exit();
+    }
 } elseif (!empty($_GET['year'])) {
     $year = mysqli_real_escape_string($GLOBALS['db'], $_GET['year']);
 } elseif (!empty($_GET['committee']) && !empty($_GET['chamber'])) {
@@ -60,7 +73,7 @@ $page_body = '';
 
 # PAGE METADATA
 if (!empty($tag)) {
-    $page_title = SESSION_YEAR . ' Bills Tagged with “' . ucwords($tag) . '”';
+    $page_title = $tag_year . ' Bills Tagged with “' . ucwords($tag) . '”';
 } else {
     $page_title = $year . ' Bills';
     if (!empty($status)) {
@@ -93,7 +106,7 @@ if (!empty($tag)) {
         $sql .= ' AND tags.tag = "' . $tag . '"';
     }
     $sql .= '
-			AND sessions.id = ' . SESSION_ID . '
+			AND sessions.year = ' . $tag_year . '
 			ORDER BY bills.chamber DESC,
 			SUBSTRING(bills.number FROM 1 FOR 2) ASC,
 			CAST(LPAD(SUBSTRING(bills.number FROM 3), 4, "0") AS unsigned) ASC';
@@ -167,6 +180,13 @@ else {
 
 $result = mysqli_query($GLOBALS['db'], $sql);
 $num_results = mysqli_num_rows($result);
+
+// A past year's list of a tag's bills exists only if there are some.
+if (!empty($tag) && $num_results === 0 && $tag_year !== (int) SESSION_YEAR) {
+    http_response_code(404);
+    include '404.php';
+    exit();
+}
 if ($num_results > 0) {
     $session_year = $year;
 }
@@ -319,6 +339,24 @@ if (!empty($year)) {
 		</ul>
 	</div>';
 
+    // Each subject's bills (see class.Subjects.php), linked from this session's list.
+    if ((int) $year === (int) SESSION_YEAR && empty($status)) {
+        $subjects = Subjects::SUBJECTS;
+        uasort($subjects, fn ($a, $b) => strcmp($a['name'], $b['name']));
+        $page_sidebar .= '
+	<div class="box" id="subjects">
+		<h3>Bills by Subject</h3>
+		<ul class="subject-links">';
+        foreach ($subjects as $subject_slug => $subject) {
+            $page_sidebar .= '
+			<li><a href="/bills/subject/' . $subject_slug . '/">' . htmlspecialchars($subject['name']) . '</a></li>';
+        }
+        $page_sidebar .= '
+		</ul>
+		<p><a href="/bills/subject/">All subjects</a></p>
+	</div>';
+    }
+
     $page_sidebar .= '
 	<div class="box">
 		<h3>Explanation</h3>
@@ -410,8 +448,10 @@ if (!empty($tag)) {
 				ON tags.bill_id=tags2.bill_id
 			LEFT JOIN bills
 				ON tags2.bill_id = bills.id
+			LEFT JOIN sessions
+				ON bills.session_id = sessions.id
 			WHERE tags.tag="' . $tag . '" AND tags2.tag != "' . $tag . '"
-			AND bills.session_id = ' . SESSION_ID . '
+			AND sessions.year = ' . $tag_year . '
 			GROUP BY tags2.tag
 			ORDER BY tag ASC';
     $result = mysqli_query($GLOBALS['db'], $sql);
@@ -431,7 +471,8 @@ if (!empty($tag)) {
                 $font_size = '.75';
             }
             $page_sidebar .= '<span style="font-size: ' . $font_size . 'em;">
-				<a href="/bills/tags/' . urlencode($tags[$i]['tag']) . '/">' . $tags[$i]['tag'] . '</a>
+				<a href="/bills/' . ($tag_year === (int) SESSION_YEAR ? '' : $tag_year . '/') . 'tags/'
+                . urlencode($tags[$i]['tag']) . '/">' . $tags[$i]['tag'] . '</a>
 			</span>';
         }
         $page_sidebar .= '
@@ -439,6 +480,49 @@ if (!empty($tag)) {
 	</div>';
     }
 
+    // The other years with bills tagged with this, and how many.
+    $sql = 'SELECT sessions.year, COUNT(DISTINCT bills.number) AS count
+			FROM tags
+			INNER JOIN bills
+				ON tags.bill_id = bills.id
+			INNER JOIN sessions
+				ON bills.session_id = sessions.id
+			WHERE tags.tag = "' . $tag . '"
+			GROUP BY sessions.year
+			ORDER BY sessions.year DESC';
+    $result = mysqli_query($GLOBALS['db'], $sql);
+    if ($result && mysqli_num_rows($result) > 0) {
+        $page_sidebar .= '
+	<div class="box">
+		<h3>Other Years</h3>
+		<ul class="tag-years">';
+        while ($tag_year_row = mysqli_fetch_assoc($result)) {
+            $row_year = (int) $tag_year_row['year'];
+            $page_sidebar .= '
+			<li>' . ($row_year === $tag_year
+                ? '<strong>' . $row_year . '</strong>'
+                : '<a href="/bills/' . ($row_year === (int) SESSION_YEAR ? '' : $row_year . '/') . 'tags/'
+                    . urlencode($tag) . '/">' . $row_year . '</a>')
+                . ' (' . number_format((int) $tag_year_row['count']) . ')</li>';
+        }
+        $page_sidebar .= '
+		</ul>
+	</div>';
+    }
+
+    // The subjects that this tag is part of (see class.Subjects.php).
+    $tag_subjects = Subjects::for_tags([$tag]);
+    if ($tag_subjects !== []) {
+        $page_sidebar .= '
+	<div class="box">
+		<h3>Subject</h3>
+		<p>Bills tagged with this are part of ' . implode(' and ', array_map(
+            fn ($slug) => '<a href="/bills/subject/' . $slug . '/">'
+                . htmlspecialchars(Subjects::SUBJECTS[$slug]['name']) . '</a>',
+            $tag_subjects
+        )) . '.</p>
+	</div>';
+    }
 
     $page_sidebar .= '
 	<div class="box">

@@ -1184,7 +1184,8 @@ meter {
 				font: .9em Verdana, Arial, sans-serif;
 			}
 			.video-timestamp {
-				font: .8em Verdana, Arial, sans-serif;
+				/* No smaller than 12px, however small the text around it */
+				font: max(.8em, 12px) Verdana, Arial, sans-serif;
 				font-variant-numeric: tabular-nums;
 				color: #243a51;
 				background-color: #f4eee5;
@@ -1675,9 +1676,27 @@ div#content .day-brief .day-summary {
 	margin-bottom: .25em;
 	padding-bottom: 0;
 }
-div#content .day-brief-note {
+div#content .day-brief-note,
+div#content .status-narrative-note {
 	color: #666;
 	font-size: .85em;
+}
+/* How a bill becomes law: real bills at each step */
+div#content .process-examples {
+	background-color: #f9f6f1;
+	border-left: 3px solid #dccbaf;
+	padding: .5em 1em;
+	margin: 0 0 1.25em;
+}
+	div#content .process-examples p {
+		margin: 0 0 .25em;
+		font-weight: bold;
+	}
+	div#content .process-examples ul {
+		margin: 0;
+	}
+div#content .process-tally {
+	font-size: 1.1em;
 }
 .day-filter {
 	display: flex;
@@ -1793,7 +1812,8 @@ div#content ul.day-actions {
 	padding: 0 .4em;
 	border: 1px solid #dccbaf;
 	border-radius: 3px;
-	font-size: .9em;
+	/* No smaller than 12px, though a vote can be inside other small text */
+	font-size: max(.9em, 12px);
 }
 .day-close {
 	display: inline-block;
@@ -1801,7 +1821,7 @@ div#content ul.day-actions {
 	border-radius: 3px;
 	background-color: #fbf3dc;
 	color: #790806;
-	font-size: .85em;
+	font-size: max(.85em, 12px);
 	font-weight: bold;
 	white-space: nowrap;
 }
@@ -2340,4 +2360,28 @@ ul.video-results li {
 	color: #555;
 	font-size: .9em;
 	margin: 0;
+}
+
+/*
+ * On touch screens, links and buttons that stand alone (not in a sentence, whose links are
+ * exempt) are at least 24 pixels tall, so that they're easy to tap (WCAG 2.5.8): the header's
+ * account links, lists of links in the sidebar, tags, a bill's history, a day's videos and
+ * meetings, and transcripts' timestamps.
+ */
+@media (pointer: coarse) {
+	div#header div#date-status div#account a,
+	#sidebar .box li > a,
+	ul.tags li > a,
+	#status-history td > a,
+	ul.day-videos li > a,
+	.day-meeting h3 > a {
+		display: inline-block;
+		box-sizing: border-box;
+		min-height: 24px;
+		padding-top: 4px;
+		padding-bottom: 4px;
+	}
+	.video-timestamp {
+		min-height: 24px;
+	}
 }

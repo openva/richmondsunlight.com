@@ -15,6 +15,20 @@ class DayTest extends TestCase
         return $method->invoke(null, $a, $b);
     }
 
+    public function testKnowsWhichActionsDecidedSomething(): void
+    {
+        // Each of these days has a page (see Day::dates_sql()).
+        $this->assertTrue(Day::is_decisive('Read third time and passed House (97-Y 0-N 0-A)'));
+        $this->assertTrue(Day::is_decisive('Reported from Courts of Justice with substitute (12-Y 3-N)'));
+        $this->assertTrue(Day::is_decisive('Subcommittee recommends continuing to 2027 (Voice Vote)'));
+        $this->assertTrue(Day::is_decisive('Left in Finance'));
+        // Paperwork, which might be on a day without one.
+        $this->assertFalse(Day::is_decisive('Referred to Committee on Education'));
+        $this->assertFalse(Day::is_decisive('Fiscal Impact Statement from Department of Planning and Budget (HB176)'));
+        // LIS sometimes begins an action with a space, as the database's pattern requires too.
+        $this->assertFalse(Day::is_decisive(' Governor\'s recommendation adopted'));
+    }
+
     public function testRecognizesDates(): void
     {
         $this->assertTrue(Day::is_date('2026-01-26'));

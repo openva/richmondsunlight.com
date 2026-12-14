@@ -507,6 +507,24 @@ if ($poll->get_results() !== false) {
 }
 $page_sidebar .= '</div>';
 
+// Subjects, from the bill's tags (see class.Subjects.php)
+$bill_subjects = Subjects::for_tags(array_values((array) ($bill['tags'] ?? [])));
+if ($bill_subjects !== []) {
+    $subject_year = (int) $bill['year'] === (int) SESSION_YEAR ? '' : $bill['year'] . '/';
+    $page_sidebar .= '
+	<div class="box">
+		<h3>Subjects</h3>
+		<ul class="bill-subjects">';
+    foreach ($bill_subjects as $subject_slug) {
+        $page_sidebar .= '
+			<li><a href="/bills/subject/' . $subject_slug . '/' . $subject_year . '">'
+            . htmlspecialchars(Subjects::SUBJECTS[$subject_slug]['name']) . '</a></li>';
+    }
+    $page_sidebar .= '
+		</ul>
+	</div>';
+}
+
 // Tags
 $page_sidebar .= '
 	<div class="box">
@@ -796,6 +814,13 @@ if (isset($bill['status_history'])) {
         // Cast this object as an array.
         $status = (array) $status;
 
+        // The date of an action that decided something links to that day's page, which every
+        // such day has.
+        $date_cell = $status['date'];
+        if (!empty($status['date_raw']) && Day::is_decisive((string) $status['status'])) {
+            $date_cell = '<a href="' . Day::page_path(substr((string) $status['date_raw'], 0, 10)) . '">' . $status['date'] . '</a>';
+        }
+
         // Include a link to look at the vote, but only if there was a vote associated with this
         // action (obviously), and only if the LIS vote ID is 8 characters or less. That second
         // requirement is because longer IDs are for subcommittee votes, and subcommittee votes
@@ -812,7 +837,7 @@ if (isset($bill['status_history'])) {
         // (status_history is newest first, and the table oldest first.)
         $history_count++;
         $row_class = ($history_earlier && $history_count > $history_shown) ? ' class="earlier"' : '';
-        $bill['history'] = '<tr' . $row_class . '><td>' . $status['date'] . '</td><td>' . $status['status'] . '</td></tr>' . $bill['history'];
+        $bill['history'] = '<tr' . $row_class . '><td>' . $date_cell . '</td><td>' . $status['status'] . '</td></tr>' . $bill['history'];
 
         // Build up an array of status translations to use to create our checkbox list.
         if (!empty($status['translation'])) {
@@ -1071,9 +1096,18 @@ if (!empty($bill['history'])) {
     $page_body .= '
 	<h2 id="history">History</h2>
 	<div id="status-history">
-		' . (!empty($bill['narrative']) ? '<div class="status-narrative">' . $bill['narrative'] . '</div>' : '') . '
+		' . (!empty($bill['narrative']) ? '<div class="status-narrative">' . $bill['narrative'] . '
+			<p class="status-narrative-note">Written automatically, by a language model, from the
+			history below, which is the record. <a href="/about/site/#how-its-made">How this is
+			made</a></p>
+		</div>' : '') . '
 		' . $bill['history'] . '
-	</div>';
+	</div>'
+    // How current the history is: this session's bills are checked for changes often.
+    . ($bill['session_id'] == SESSION_ID ? '
+	<p class="status-narrative-note">Richmond Sunlight checks the
+	<a href="https://lis.virginia.gov/">Legislative Information System</a> for changes to this history
+	every ten minutes, from 6 a.m. to 11 p.m. <a href="/about/site/#data">More about the data</a></p>' : '');
 }
 
 /*

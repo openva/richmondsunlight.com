@@ -227,6 +227,9 @@ class Page
             $stale = (IN_SESSION == true) ? 600 : 86400;
             header('Cache-Control: public, max-age=0, s-maxage=600, stale-while-revalidate=' . $stale);
         }
+        # With an Expires header of its own, a page is left alone by mod_expires, which would
+        # otherwise add a second "max-age=0" to the Cache-Control header.
+        header('Expires: ' . gmdate('D, d M Y H:i:s') . ' GMT');
 
         # Send the completed page to the browser by clearing the buffer and echoing
         # its previously-saved contents.

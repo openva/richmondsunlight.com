@@ -19,11 +19,11 @@
 
 # The Content Security Policy (in htdocs/.htaccess) deliberately leaves scripts and styles loose,
 # because the site's pages use inline JavaScript and styles, and scripts and styles from other
-# sites. Tightening it is a bigger job than adding a header.
+# sites. Tightening it is a bigger job than adding a header. (It no longer allows unsafe-eval,
+# which nothing needs, so that isn't allowed here.)
 10055-4     CSP: Wildcard Directive (https: in script-src, style-src, img-src, and connect-src)
 10055-5     CSP: script-src unsafe-inline
 10055-6     CSP: style-src unsafe-inline
-10055-10    CSP: script-src unsafe-eval
 
 # Requiring cross-origin resources to opt in to being embedded would break the videos from YouTube
 # and the Internet Archive, which don't.
