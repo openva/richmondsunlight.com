@@ -336,7 +336,7 @@ a.balloon:hover {
 }
 
 span.dictionary {
-	border-bottom: 1px dotted #c6a952;
+	border-bottom: 1px dotted #8f6400;
 }
 
 /* ERRORS
@@ -1099,7 +1099,7 @@ meter {
 		margin: 0;
 		padding: .5em .75em;
 		background-color: #f4eee5;
-		border-top: 2px solid #c6a952;
+		border-top: 2px solid #8f6400;
 	}
 		.clip-player-notice button {
 			font: inherit;
@@ -1199,7 +1199,7 @@ meter {
 				vertical-align: .1em;
 			}
 			.video-timestamp:hover {
-				border-color: #c6a952;
+				border-color: #8f6400;
 			}
 			.video-speaker {
 				font-weight: bold;
@@ -1212,7 +1212,7 @@ meter {
 				border-radius: 2px;
 			}
 			.is-enhanced .video-transcript span[data-seek]:hover {
-				text-decoration: underline dotted #c6a952;
+				text-decoration: underline dotted #8f6400;
 			}
 			.video-transcript span.is-current {
 				background-color: #f6e6b4;
@@ -1441,8 +1441,8 @@ ul.place-legislators li,
 ul.legislator-cards li {
 	width: 15em;
 	padding: .5em;
-	border: 1px solid #c6a952;
-	border-left: 6px solid #c6a952;
+	border: 1px solid #8f6400;
+	border-left: 6px solid #8f6400;
 	background-color: #f4eee5;
 	overflow: hidden;
 }
@@ -1511,7 +1511,7 @@ ul.place-map-legend .swatch {
 #place-map {
 	max-height: 80vh;
 	margin-bottom: 1.5em;
-	border: 1px solid #c6a952;
+	border: 1px solid #8f6400;
 }
 ul.place-map-popup {
 	margin: 0;
@@ -2122,9 +2122,6 @@ div#content ul.day-coming-up {
 		font-family: Verdana, Arial, sans-serif;
 		font-size: 1em;
 	}
-	.tabs-ready a {
-		color: #333;
-	}
 .tabs-nav {
 	border: 1px solid #dccbaf;
 	background: #dccbaf;
@@ -2170,9 +2167,6 @@ div#content ul.day-coming-up {
 	border-bottom-left-radius: 5px;
 	border-bottom-right-radius: 5px;
 }
-	.tabs-panel a {
-		color: #333;
-	}
 
 /* Search: each kind of result is a section of the page. */
 #body-search .search-section {
@@ -2185,7 +2179,7 @@ div#content ul.day-coming-up {
 #body-search #search-video {
 	margin-top: 2em;
 	padding-top: 1em;
-	border-top: 1px solid #c6a952;
+	border-top: 1px solid #8f6400;
 }
 
 /* Search: the filters that narrow all of the videos. Each label's text sits above its field, and

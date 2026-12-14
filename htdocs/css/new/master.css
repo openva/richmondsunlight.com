@@ -18,9 +18,9 @@ body {
 }
 
 a { text-decoration: underline; font-weight: bold; }
-	a:link { color: #c6a952; }
-	a:hover { color: #c6a952; }
-	a:visited { color: #c6a952; }
+	a:link { color: #8f6400; }
+	a:hover { color: #8f6400; }
+	a:visited { color: #8f6400; }
 
 h1 {
 	font: 200% Georgia, Times, serif;
@@ -49,7 +49,7 @@ h4 {
 	}
 		h1 a:hover, h2 a:hover, h3 a:hover {
 			text-decoration: underline;
-			color: #c6a952;
+			color: #8f6400;
 		}
 
 
@@ -466,7 +466,7 @@ a.balloon div {
 
 /* The search page. */
 #body-search .results h2 {
-	color: #c6a952;
+	color: #8f6400;
 	font-size: 125%;
 }
 #body-search .excerpt {
