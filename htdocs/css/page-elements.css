@@ -2359,25 +2359,40 @@ ul.video-results li {
 }
 
 /*
- * On touch screens, links and buttons that stand alone (not in a sentence, whose links are
- * exempt) are at least 24 pixels tall, so that they're easy to tap (WCAG 2.5.8): the header's
- * account links, lists of links in the sidebar, tags, a bill's history, a day's videos and
- * meetings, and transcripts' timestamps.
+ * Links and buttons that stand alone (not in a sentence, whose links are exempt) are at least 24
+ * pixels tall, so that they're easy to click or tap (WCAG 2.5.8): the header's account links,
+ * lists of links in the sidebar, tags and tag clouds, a bill's history, a day's videos and
+ * meetings, transcripts' timestamps, the lists of legislators, committees, committees' members,
+ * and places, any other list of links alone (ul.link-list), the search page's checkboxes, and
+ * form fields and buttons.
  */
-@media (pointer: coarse) {
-	div#header div#date-status div#account a,
-	#sidebar .box li > a,
-	ul.tags li > a,
-	#status-history td > a,
-	ul.day-videos li > a,
-	.day-meeting h3 > a {
-		display: inline-block;
-		box-sizing: border-box;
-		min-height: 24px;
-		padding-top: 4px;
-		padding-bottom: 4px;
-	}
-	.video-timestamp {
-		min-height: 24px;
-	}
+div#header div#date-status div#account a,
+#sidebar .box li > a,
+#subjects > p > a,
+ul.tags li > a,
+div.tags a,
+#status-history td > a,
+ul.day-videos li > a,
+.day-meeting h3 > a,
+.left_side li > a,
+.right_side li > a,
+li > a.legislator,
+ul.place-list li > a,
+ul.link-list li > a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 24px;
+}
+.video-timestamp,
+#sidebar .search-options label,
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="url"],
+input[type="search"],
+input[type="submit"],
+button,
+select {
+	box-sizing: border-box;
+	min-height: 24px;
 }

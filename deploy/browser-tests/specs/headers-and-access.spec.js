@@ -1,7 +1,7 @@
 const { test, expect, devices } = require('@playwright/test');
 
 // Response headers, and things that make pages easier to use: the search box's name, and the size
-// of what's tapped on a phone.
+// of what's clicked or tapped, on a desktop and on a phone.
 
 test('pages send one Cache-Control max-age, no unsafe-eval, and turn off X-XSS-Protection', async ({ request }) => {
   const response = await request.get('/bills/');
@@ -15,6 +15,25 @@ test('pages send one Cache-Control max-age, no unsafe-eval, and turn off X-XSS-P
 test('the search box is named', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('searchbox', { name: 'Search' })).toHaveCount(1);
+});
+
+test('on a desktop, too, lists of links and form controls are at least 24 pixels tall', async ({ page }) => {
+  const selectors = {
+    '/legislators/': '.left_side li > a, .right_side li > a',
+    '/places/': 'ul.place-list li > a',
+    '/bills/': '#sidebar .box li > a',
+    '/downloads/': 'ul.link-list li > a',
+    '/search/?q=firearms': '#sidebar .search-options label, input[type="text"], input[type="submit"]',
+  };
+  for (const [path, selector] of Object.entries(selectors)) {
+    await page.goto(path);
+    const heights = await page.evaluate((s) => [...document.querySelectorAll(s)]
+      .map((a) => a.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => r.height), selector);
+    expect(heights.length, path).toBeGreaterThan(0);
+    for (const height of heights) {
+      expect(height, path).toBeGreaterThanOrEqual(23.5);
+    }
+  }
 });
 
 test.describe('On a phone', () => {
