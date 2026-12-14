@@ -54,27 +54,27 @@ function display_form($form_data)
 				<legend>Modify Your Account</legend>
 				<table>
 					<tr>
-						<th>Name</th>
+						<th><label for="account-name">Name</label></th>
 						<td>
-							<input type="text" name="form_data[name]" size="30" maxlength="60" value="' . $form_data['name'] . '" />
+							<input type="text" name="form_data[name]" id="account-name" size="30" maxlength="60" value="' . $form_data['name'] . '" />
 						</td>
 					</tr>
 					<tr>
-						<th>Group/Company</th>
+						<th><label for="account-organization">Group/Company</label></th>
 						<td>
-							<input type="text" name="form_data[organization]" size="30" maxlength="128" value="' . $form_data['organization'] . '" /><br />
+							<input type="text" name="form_data[organization]" id="account-organization" size="30" maxlength="128" value="' . $form_data['organization'] . '" /><br />
 							<small>If you do this stuff professionally.</small>
 						</td>
 					</tr>
 					<tr>
-						<th>E-Mail</th>
+						<th><label for="account-email">E-Mail</label></th>
 						<td>
-							<input type="text" name="form_data[email]" size="30" maxlength="60" value="' . $form_data['email'] . '" /><br />
+							<input type="text" name="form_data[email]" id="account-email" size="30" maxlength="60" value="' . $form_data['email'] . '" /><br />
 							<small>It’s our secret. No spam, ever.</small>
 						</td>
 					</tr>
 					<tr>
-						<th>Password</th>
+						<th><label for="password">Password</label></th>
 						<td>
 							<input type="password" name="form_data[password]" id="password" size="30" maxlength="60" />
 							<meter max="4" id="password-strength-meter"></meter>
@@ -82,30 +82,30 @@ function display_form($form_data)
 						</td>
 					</tr>
 					<tr>
-						<th>Password Again</th>
+						<th><label for="account-password-2">Password Again</label></th>
 						<td>
-							<input type="password" name="form_data[password_2]" size="30" maxlength="60" /><br />
+							<input type="password" name="form_data[password_2]" id="account-password-2" size="30" maxlength="60" /><br />
 							<small>Enter it twice to set a new one.</small>
 						</td>
 					</tr>
 					<tr>
-						<th>Website Address</th>
+						<th><label for="account-url">Website Address</label></th>
 						<td>
-							<input type="text" name="form_data[url]" size="30" maxlength="60" value="' . $form_data['url'] . '" /><br />
+							<input type="text" name="form_data[url]" id="account-url" size="30" maxlength="60" value="' . $form_data['url'] . '" /><br />
 							<small>Only, of course, if you have one.</small>
 						</td>
 					</tr>
 					<tr>
-						<th>ZIP</th>
+						<th><label for="account-zip">ZIP</label></th>
 						<td>
-							<input type="text" name="form_data[zip]" size="30" maxlength="5" value="' . $form_data['zip'] . '" /><br />
+							<input type="text" name="form_data[zip]" id="account-zip" size="30" maxlength="5" value="' . $form_data['zip'] . '" /><br />
 							<small>For site customization.</small>
 						</td>
 					</tr>
 					<tr>
-						<th>Mailing List</th>
+						<th><label for="account-mailing-list">Mailing List</label></th>
 						<td>
-							<input type="checkbox" name="form_data[mailing_list]" value="y" ' . (($form_data['mailing_list'] == 'y') ? 'checked="checked"' : '') . ' />
+							<input type="checkbox" name="form_data[mailing_list]" id="account-mailing-list" value="y" ' . (($form_data['mailing_list'] == 'y') ? 'checked="checked"' : '') . ' />
 							<small>May we e-mail you occasionally?</small>
 						</td>
 					</tr>
