@@ -100,12 +100,13 @@ $vote_html = function (?array $vote): string {
     if ($vote['voice']) {
         return ' <span class="day-vote">voice vote</span>';
     }
+    // A link's name starts with the tally as it's shown, so that people using voice control can
+    // say what they see (WCAG 2.5.3).
     $tally = $vote['yes'] . '–' . $vote['no'];
-    $label = $vote['yes'] . ' to ' . $vote['no'];
     $html = !empty($vote['url'])
         ? ' <a class="day-vote" href="' . htmlspecialchars(parse_url($vote['url'], PHP_URL_PATH)) . '" aria-label="'
-            . $label . ', the roll call">' . $tally . '</a>'
-        : ' <span class="day-vote" aria-label="' . $label . '">' . $tally . '</span>';
+            . $tally . ', the roll call">' . $tally . '</a>'
+        : ' <span class="day-vote">' . $tally . '</span>';
     if ($vote['close']) {
         $html .= ' <span class="day-close">close vote</span>';
     }
