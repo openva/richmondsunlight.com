@@ -814,6 +814,13 @@ if (isset($bill['status_history'])) {
         // Cast this object as an array.
         $status = (array) $status;
 
+        // The date of an action that decided something links to that day's page, which every
+        // such day has.
+        $date_cell = $status['date'];
+        if (!empty($status['date_raw']) && Day::is_decisive((string) $status['status'])) {
+            $date_cell = '<a href="' . Day::page_path(substr((string) $status['date_raw'], 0, 10)) . '">' . $status['date'] . '</a>';
+        }
+
         // Include a link to look at the vote, but only if there was a vote associated with this
         // action (obviously), and only if the LIS vote ID is 8 characters or less. That second
         // requirement is because longer IDs are for subcommittee votes, and subcommittee votes
@@ -830,7 +837,7 @@ if (isset($bill['status_history'])) {
         // (status_history is newest first, and the table oldest first.)
         $history_count++;
         $row_class = ($history_earlier && $history_count > $history_shown) ? ' class="earlier"' : '';
-        $bill['history'] = '<tr' . $row_class . '><td>' . $status['date'] . '</td><td>' . $status['status'] . '</td></tr>' . $bill['history'];
+        $bill['history'] = '<tr' . $row_class . '><td>' . $date_cell . '</td><td>' . $status['status'] . '</td></tr>' . $bill['history'];
 
         // Build up an array of status translations to use to create our checkbox list.
         if (!empty($status['translation'])) {

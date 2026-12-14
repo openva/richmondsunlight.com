@@ -95,6 +95,18 @@ class Day
     }
 
     /**
+     * Whether a bill action shows that something happened that day, so that the day has a page
+     * (see dates_sql()).
+     *
+     * @param string $status The action, as LIS words it (bills_status.status)
+     * @return bool
+     */
+    public static function is_decisive(string $status): bool
+    {
+        return preg_match('/' . self::DECISIVE_ACTION . '/i', $status) === 1;
+    }
+
+    /**
      * The address of a day's page on this site.
      *
      * @param string $date YYYY-MM-DD
