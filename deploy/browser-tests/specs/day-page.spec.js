@@ -260,6 +260,10 @@ test.describe('Links to a day’s page', () => {
 
     await page.goto('/bill/2026/hb176/hv0126/');
     await expect(page.locator(`#content a[href="${day}"]`)).toHaveText('January 26, 2026');
+    // The fixtures don't say how each member voted, which the page says, rather than listing
+    // an empty voter.
+    await expect(page.locator('#content a[href="/legislator//"]')).toHaveCount(0);
+    await expect(page.getByText('The legislature’s records don’t say how each member voted on this.')).toBeVisible();
   });
 
   test('a day’s title says what it’s a day of', async ({ page }) => {

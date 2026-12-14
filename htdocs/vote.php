@@ -198,7 +198,7 @@ $page_body .= 'This vote ' . $vote['outcome'] . 'ed ' . $vote['tally']
 /*
  * Get detailed information about the vote -- who voted how.
  */
-$legislators = $vote_info->get_detailed();
+$legislators = $vote_info->get_detailed() ?: [];
 
 # Step through the legislators data to establish which party voted which way, building up
 # an array of data.
@@ -318,6 +318,10 @@ if (count($graph) > 1) {
 }
 
 # Display the actual vote results.
+if ($legislators === []) {
+    $page_body .= '
+	<p>The legislature’s records don’t say how each member voted on this.</p>';
+}
 $page_body .= '<div>';
 foreach ($legislators as $legislator) {
     if (!isset($vote)) {
@@ -361,8 +365,8 @@ foreach ($legislators as $legislator) {
 			<li><a href="/legislator/' . $legislator['shortname'] . '/" class="balloon">' . pivot($legislator['name']) .
              balloon($legislator, 'legislator') . ' ' . $legislator['patron_suffix'] . '</a></li>';
 }
-$page_body .= '
-		</ul>
+$page_body .= ($legislators === [] ? '' : '
+		</ul>') . '
 	</div>';
 
 // OUTPUT THE PAGE
