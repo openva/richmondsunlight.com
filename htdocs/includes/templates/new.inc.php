@@ -348,6 +348,9 @@
                 /* Use the URL to determine the bill year and number. */
                 var url = $(this).attr("href");
                 var url_components = url.match(/bill\/(\d{4})\/(\w+)\//);
+                if (!url_components) {
+                    return;
+                }
                 var year = url_components[1];
                 var bill_number = url_components[2];
 
@@ -400,6 +403,9 @@
                 /* Use the URL to determine the section number. */
                 var url = $(this).attr("href");
                 var url_components = url.match(/https:\/\/vacode.org\/(.*)\//);
+                if (!url_components) {
+                    return;
+                }
                 var section_number = url_components[1];
 
                 tooltip(this, {
