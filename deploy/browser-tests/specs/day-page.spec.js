@@ -244,3 +244,26 @@ test.describe('The calendar of days', () => {
     await expect(page.locator('#t-daily > a')).toHaveAttribute('href', '/day/');
   });
 });
+
+// Other pages link to the day something happened: a bill's history (for actions that decided
+// something, whose days all have pages) and a vote. (Videos' links are tested in video-page.spec.js.)
+test.describe('Links to a day’s page', () => {
+  test('from a bill’s history and a vote', async ({ page }) => {
+    await page.goto('/bill/2026/hb176/');
+    const passed = page.locator('#status-history tr', { hasText: 'Read third time and passed House (97-Y 0-N 0-A)' });
+    await expect(passed.locator('td').first().locator('a')).toHaveAttribute('href', day);
+    // Paperwork doesn't decide anything, and its day might have no page.
+    const referred = page.locator('#status-history tr', { hasText: /^\S+\s*Referred to Committee/ });
+    if (await referred.count() > 0) {
+      await expect(referred.first().locator('td').first().locator('a')).toHaveCount(0);
+    }
+
+    await page.goto('/bill/2026/hb176/hv0126/');
+    await expect(page.locator(`#content a[href="${day}"]`)).toHaveText('January 26, 2026');
+  });
+
+  test('a day’s title says what it’s a day of', async ({ page }) => {
+    await page.goto(day);
+    await expect(page).toHaveTitle('Richmond Sunlight » Virginia General Assembly: Monday, January 26, 2026');
+  });
+});
