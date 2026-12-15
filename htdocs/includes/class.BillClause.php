@@ -107,11 +107,12 @@ class BillClause
 
     /**
      * The fingerprint of what a clause is written from, so that it's written again when that
-     * changes.
+     * changes. (Not a cryptographic hash, which this needn't be: 32 hex characters, like the md5 it
+     * replaced.)
      */
     public static function hash(array $input): string
     {
-        return md5($input['catch_line'] . "\n" . $input['summary']);
+        return hash('xxh128', $input['catch_line'] . "\n" . $input['summary']);
     }
 
     /**
