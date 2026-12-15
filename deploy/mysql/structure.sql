@@ -231,6 +231,8 @@ CREATE TABLE `bills_news` (
   `publication` varchar(100) NOT NULL,
   `date` date NOT NULL,
   `date_created` datetime NOT NULL,
+  `image` varchar(256) DEFAULT NULL COMMENT 'The URL of the article''s picture, as a card on bill pages shows it: a copy, on downloads.richmondsunlight.com (see rs-machine''s ArticleCards)',
+  `description` varchar(400) DEFAULT NULL COMMENT 'The article''s description, from its Open Graph tags or its feed',
   PRIMARY KEY (`id`),
   UNIQUE KEY `url_bill` (`url`,`bill_id`),
   KEY `bill_id` (`bill_id`)

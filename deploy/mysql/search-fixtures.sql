@@ -21,6 +21,10 @@
 --              words it now, and as it once did), none of which should be found. The words "wombat"
 --              and "dinglewort" are in HB 9950's own summary, but "dinglewort" in its fiscal impact
 --              summary too.
+-- quibbleton   HB 9960 (2025), about "geese", which a search for "quibbleton goose" finds, since
+--              words are indexed by their lemmas (deploy/manticore.conf), but "quibbleton =goose"
+--              doesn't. ("goose" is a real word, since the lemmatizer knows only those; "quibbleton"
+--              keeps any real bill about geese out of the results.)
 --
 -- Videos (files 9901 to 9903; their slugs come from zz-video-slugs.sql):
 --
@@ -107,6 +111,16 @@ SELECT 995120 + n, CONCAT('hb', 9920 + n), 31, 'house',
         ' is established.'),
     523, 'house', 'introduced', '2025-01-08', '2025-01-08 00:00:00'
 FROM seq;
+
+-- HB 9960: a word's other forms.
+INSERT IGNORE INTO `bills`
+    (`id`, `number`, `session_id`, `chamber`, `catch_line`, `summary`, `full_text`, `chief_patron_id`,
+     `current_chamber`, `status`, `date_introduced`, `date_created`)
+VALUES
+(995160,'hb9960',31,'house','Quibbleton farms; hunting season.',
+    'Sets a season for hunting geese on quibbleton farms.',
+    'Be it enacted by the General Assembly of Virginia: That geese may be hunted on quibbleton farms in November.',
+    523,'house','introduced','2025-01-08','2025-01-08 00:00:00');
 
 INSERT IGNORE INTO `tags` (`bill_id`, `tag`, `date_created`)
 VALUES

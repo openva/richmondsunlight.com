@@ -202,6 +202,28 @@ test.describe('Search', () => {
       expect(await numbers(page)).toEqual(['HB9909']);
     });
 
+    test('a word finds its other forms, in bold', async ({ page }) => {
+      // HB9960 says "geese" and "farms", never "goose" or "farm". (Words next to each other are in
+      // bold together: "<strong>geese on quibbleton</strong>".)
+      await search(page, { q: 'quibbleton goose' });
+      const [hb9960] = await results(page);
+      expect(await numbers(page)).toEqual(['HB9960']);
+      expect(hb9960.excerpt).toMatch(/<strong>[^<]*\bgeese\b/i);
+
+      await search(page, { q: 'quibbleton farm' });
+      expect(await numbers(page)).toEqual(['HB9960']);
+    });
+
+    test('=word finds only that form of it', async ({ page }) => {
+      await search(page, { q: 'quibbleton =goose' });
+      expect(await totalFound(page)).toBe(0);
+
+      await search(page, { q: 'quibbleton =geese' });
+      const [hb9960] = await results(page);
+      expect(hb9960.number).toBe('HB9960');
+      expect(hb9960.excerpt).toMatch(/<strong>[^<]*\bgeese\b/i);
+    });
+
     test('a word under three letters is ignored, not matched', async ({ page }) => {
       // min_word_len is 3, so "to" isn't indexed.
       await search(page, { q: 'to' });

@@ -614,7 +614,7 @@ class Bill2
              * terms are defined (e.g. "person of interest") rather than the broadest terms (e.g.
              * "person").
              */
-            usort($terms, 'sort_by_length');
+            usort($terms, sort_by_length(...));
 
             /*
              * One pattern of all the terms, for preg_replace_callback() and replace_terms(), which
@@ -630,12 +630,12 @@ class Bill2
              * otherwise make the pattern, and with it the marking of the bill's whole summary,
              * fail.
              */
-            $alternatives = array();
+            $alternatives = [];
             foreach ($terms as $term) {
                 $quoted = preg_quote($term, '/');
                 $alternatives[] = preg_match('/[A-Z]/', $term) === 1 ? $quoted : '(?i:' . $quoted . ')';
             }
-            $term_pcres = array('/(?<!\w)(?:' . implode('|', $alternatives) . ')(s?)(?!\w)(?![^<]*>)/u');
+            $term_pcres = ['/(?<!\w)(?:' . implode('|', $alternatives) . ')(s?)(?!\w)(?![^<]*>)/u'];
 
             /*
              * Make the PCREs available externally.
@@ -702,7 +702,7 @@ class Bill2
          * which bills' text begins since) says that sections are "amended and reenacted."
          */
         if (
-            mb_strpos(mb_substr($this->text, 0, 500), 'A BILL to amend and reenact') === false
+            !str_contains(mb_substr($this->text, 0, 500), 'A BILL to amend and reenact')
             && mb_stripos($this->text, 'amended and reenacted') === false
         ) {
             return false;
@@ -757,7 +757,7 @@ class Bill2
         }
         $law = mb_convert_encoding($law, 'UTF-8', 'UTF-8');
 
-        $this->changes = array();
+        $this->changes = [];
         foreach ($found as $change) {
             $start = $change['position'];
             $end = $start + ($change['type'] === 'delete' ? mb_strlen($change['text']) : 0);
@@ -914,7 +914,7 @@ class Bill2
      * records a signature as "Approved by Governor-Chapter 634", translated as "signed by
      * governor".
      */
-    private const PROGRESS_STEPS = [
+    private const array PROGRESS_STEPS = [
         'committee' => [['passed committee'], ['failed committee', 'failed subcommittee']],
         'house'     => [['passed house'], ['failed house']],
         'senate'    => [['passed senate'], ['failed senate']],
@@ -985,7 +985,9 @@ class Bill2
     /**
      * Retrieve third-party news articles that mention this bill.
      *
-     * @return array|false Array of news articles, or false when none exist.
+     * @return array|false Array of news articles (each one's publication, title, url, date, and
+     *                     the image and description that its card shows, either of which may be
+     *                     null; see NewsCards), or false when none exist.
      */
     public function news()
     {
@@ -998,7 +1000,7 @@ class Bill2
             return false;
         }
 
-        $sql = 'SELECT publication, title, url, date
+        $sql = 'SELECT publication, title, url, date, image, description
                 FROM bills_news
                 WHERE bill_id = :bill_id
                 ORDER BY date DESC';
@@ -1154,8 +1156,8 @@ class Bill2
      * How long to wait to connect to the Virginia Decoded API, in seconds. With no limit, curl
      * waits for minutes, and so does the request for the bill, which can't be answered until this is.
      */
-    private const TERMS_CONNECT_TIMEOUT = 2;
+    private const int TERMS_CONNECT_TIMEOUT = 2;
 
     /** The most seconds that the whole call to the Virginia Decoded API may take. */
-    private const TERMS_TIMEOUT = 5;
+    private const int TERMS_TIMEOUT = 5;
 } // end class "Bill2"

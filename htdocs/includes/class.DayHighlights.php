@@ -981,7 +981,8 @@ class DayHighlights
      *
      * @param string $date
      * @param array $bill_ids The bills that something was done to on that day
-     * @return array Each story's title, url, publication, date, and bills
+     * @return array Each story's title, url, publication, date, image and description (for its
+     *               card; see NewsCards), and bills
      */
     public static function news_for_api(string $date, array $bill_ids): array
     {
@@ -990,7 +991,7 @@ class DayHighlights
         }
         $stories = [];
         foreach (self::rows('SELECT bills_news.url, bills_news.title, bills_news.publication,
-                    bills_news.date, bills.number, bills.catch_line, sessions.year
+                    bills_news.date, bills_news.image, bills_news.description, bills.number, bills.catch_line, sessions.year
                 FROM bills_news
                 JOIN bills
                     ON bills.id = bills_news.bill_id
@@ -1004,6 +1005,8 @@ class DayHighlights
                 'url' => $row['url'],
                 'publication' => $row['publication'],
                 'date' => $row['date'],
+                'image' => $row['image'],
+                'description' => $row['description'],
                 'bills' => [],
             ];
             $stories[$row['url']]['bills'][] = self::bill($row);
