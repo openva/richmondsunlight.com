@@ -575,6 +575,7 @@ $page_sidebar = '
 		<p>A day’s records arrive over a day or two: votes during the day, video that evening, and
 		the minutes a day or so later.</p>
 	</div>
+    ' . DailyEmail::signup_form() . '
 	<div class="box">
 		<h3>More</h3>
 		<ul>
@@ -583,7 +584,7 @@ $page_sidebar = '
 			<li><a href="/day/next/">What’s coming up</a></li>
 			<li><a href="/rss/days/">Get each day by RSS</a>, the morning after</li>
 		</ul>
-	</div>' . DailyEmail::signup_form();
+	</div>';
 
 # OUTPUT THE PAGE
 $page = new Page();
