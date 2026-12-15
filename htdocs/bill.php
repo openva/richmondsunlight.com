@@ -414,7 +414,10 @@ if ($poll->get_results() !== false) {
                     var results = document.getElementById('poll-results');
                     var chart;
         
-                    // Show the poll's results: a pie chart of the yes and no votes, and how many there were.
+                    // Show the poll's results: a bar each for the yes and no votes, and how many there
+                    // were. The colors, the site's navy and a dark orange, differ in hue and in
+                    // lightness, so they stay distinct to people with any common color blindness;
+                    // each bar is labeled with its percentage too.
                     function showResults(total, yes) {
                         if (total < 1) {
                             return;
@@ -423,7 +426,9 @@ if ($poll->get_results() !== false) {
                         var noPercent = 100 - yesPercent;
                         var canvas = document.createElement('canvas');
                         canvas.width = 215;
-                        canvas.height = 115;
+                        canvas.height = 80;
+                        canvas.setAttribute('role', 'img');
+                        canvas.setAttribute('aria-label', 'Yes ' + yesPercent + '%, no ' + noPercent + '%');
                         var count = document.createElement('p');
                         count.textContent = total + ' vote' + (total > 1 ? 's' : '');
                         results.replaceChildren(canvas, count);
@@ -431,17 +436,45 @@ if ($poll->get_results() !== false) {
                             chart.destroy();
                         }
                         chart = new Chart(canvas.getContext('2d'), {
-                            type: 'pie',
+                            type: 'bar',
                             data: {
                                 labels: ['Yes ' + yesPercent + '%', 'No ' + noPercent + '%'],
                                 datasets: [{
                                     data: [yesPercent, noPercent],
-                                    backgroundColor: ['#4CAF50', '#F44336']
+                                    backgroundColor: ['#243a51', '#c56a00'],
+                                    barPercentage: 0.8,
+                                    categoryPercentage: 0.9
                                 }]
                             },
                             options: {
+                                indexAxis: 'y',
                                 responsive: true,
-                                maintainAspectRatio: true
+                                maintainAspectRatio: true,
+                                scales: {
+                                    x: {
+                                        min: 0,
+                                        max: 100,
+                                        ticks: {
+                                            stepSize: 50,
+                                            callback: function (value) {
+                                                return value + '%';
+                                            }
+                                        }
+                                    },
+                                    y: {
+                                        grid: { display: false }
+                                    }
+                                },
+                                plugins: {
+                                    legend: { display: false },
+                                    tooltip: {
+                                        callbacks: {
+                                            label: function (context) {
+                                                return context.parsed.x + '%';
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         });
                     }
@@ -1077,15 +1110,7 @@ elseif (isset($statuses)) {
  */
 if (!empty($bill['news'])) {
     $page_body .= '
-        <h2 id="news">News Coverage</h2>
-        <ul>';
-    foreach ($bill['news'] as $article) {
-        $article = (array) $article;
-        $page_body .= '<li><em>' . $article['publication'] . '</em>: “<a href="' . $article['url']
-            . '">' . $article['title'] . '</a>,” '
-            . date('M j, Y', strtotime($article['date'])) . '</li>';
-    }
-    $page_body .= '</ul>';
+        <h2 id="news">News Coverage</h2>' . NewsCards::html((array) $bill['news']);
 }
 
 /*
