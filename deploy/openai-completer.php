@@ -5,7 +5,7 @@
  * DayBrief::write() take it): a function that takes the messages and returns the model's text, or
  * null. In production, rs-machine's RsMachine\OpenAiChat does this, and also minds the spend limit.
  *
- *     $complete = require __DIR__ . '/openai-completer.php';
+ *     $complete = require_once __DIR__ . '/openai-completer.php';
  *     $text = $complete($messages);
  */
 

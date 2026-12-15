@@ -22,7 +22,7 @@ if (!preg_match('/^\d{4}$/', $year) || count($numbers) === 0) {
 
 $database = new Database();
 $database->connect_mysqli();
-$complete = require __DIR__ . '/openai-completer.php';
+$complete = require_once __DIR__ . '/openai-completer.php';
 
 // The regular session's bill, if a special session has one of the same number.
 $stmt = mysqli_prepare($GLOBALS['db'], 'SELECT bills.number, bills.catch_line, bills.summary

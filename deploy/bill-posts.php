@@ -67,7 +67,7 @@ if ($clauses_file !== null) {
         $clauses = json_decode((string) file_get_contents($clauses_file), true) ?: [];
     }
     BillClause::preset(array_filter($clauses));
-    $complete = require __DIR__ . '/openai-completer.php';
+    $complete = require_once __DIR__ . '/openai-completer.php';
 }
 
 /**
