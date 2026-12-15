@@ -59,7 +59,7 @@ test('the Social tab shows a legislator’s three latest posts, once it’s open
 
   await expect(posts.nth(0).locator('.bluesky-post-text')).toHaveText('Newest, about SB 1 — read it.');
   await expect(posts.nth(0).getByRole('link', { name: 'read it' })).toHaveAttribute('href', 'https://lis.virginia.gov/');
-  await expect(posts.nth(0).locator('time')).toHaveText('December 11, 2026');
+  await expect(posts.nth(0).locator('time')).toHaveText('Dec 11, 2026');
   await expect(posts.nth(0).locator('.bluesky-post-meta a'))
     .toHaveAttribute('href', 'https://bsky.app/profile/senatordeeds.bsky.social/post/one');
   await expect(posts.nth(1).locator('.bluesky-post-text')).toHaveText('Second newest.');

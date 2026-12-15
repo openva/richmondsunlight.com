@@ -2088,7 +2088,6 @@ div#content .day-updated {
 
 /* What people said about the day's bills here, and the news about them */
 div#content ul.day-comments,
-div#content ul.day-news,
 div#content ul.day-polls {
 	list-style: none;
 	margin: .25em 0 1em;
@@ -2096,7 +2095,6 @@ div#content ul.day-polls {
 	line-height: inherit;
 }
 	div#content .day-comments li,
-	div#content .day-news li,
 	div#content .day-polls li {
 		padding: .4em 0;
 	}
@@ -2119,10 +2117,10 @@ div#content ul.day-polls {
 		font-size: .92em;
 		color: #333;
 	}
-	div#content .day-news-source,
 	div#content .day-news-bills {
-		display: block;
-		color: #666;
+		margin: .3em 0 0;
+		padding: 0;
+		color: #555;
 		font-size: .9em;
 	}
 
@@ -2405,57 +2403,232 @@ ul.video-results li {
 	}
 }
 
-/* A legislator's recent Bluesky posts (see /js/bluesky-feed.js) */
+/*
+ * A legislator's recent Bluesky posts (see /js/bluesky-feed.js), each a card that looks roughly as
+ * it does on Bluesky: their picture beside a header of name, handle, and date, then the post, and
+ * its replies, reposts, and likes.
+ */
 .bluesky-posts {
 	list-style: none;
-	margin: 0;
+	margin: 0 0 1em;
 	padding: 0;
+	max-width: 600px;
 }
 .bluesky-post {
-	border-bottom: 1px solid #ddd;
-	padding: .75em 0;
+	display: flex;
+	gap: 12px;
+	margin: 0 0 12px;
+	padding: 12px 16px;
+	background: #fff;
+	border: 1px solid #d4dbe2;
+	border-radius: 12px;
+	color: #0b0f14;
+	font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+	font-size: 15px;
+	line-height: 1.4;
+}
+/* Not the site's spacing of paragraphs (#page p), or its bold links. */
+#page .bluesky-post p {
+	padding-bottom: 0;
+}
+#page .bluesky-post p.bluesky-post-host {
+	padding-top: 4px;
+}
+.bluesky-post a {
+	color: #0a6ed1;
+	font-weight: normal;
+	text-decoration: none;
+}
+.bluesky-post a:hover,
+.bluesky-post a:focus {
+	text-decoration: underline;
+}
+.bluesky-post-avatar,
+.bluesky-post-quote-avatar {
+	flex: none;
+	display: inline-block;
+	border-radius: 50%;
+	object-fit: cover;
+	background: #d4dbe2;
+}
+.bluesky-post-avatar {
+	width: 42px;
+	height: 42px;
+}
+.bluesky-post-quote-avatar {
+	width: 18px;
+	height: 18px;
+}
+.bluesky-post-avatar-blank {
+	color: #fff;
+	background: #1083fe;
+	font-weight: bold;
+	text-align: center;
+}
+.bluesky-post-avatar.bluesky-post-avatar-blank {
+	line-height: 42px;
+	font-size: 20px;
+}
+.bluesky-post-quote-avatar.bluesky-post-avatar-blank {
+	line-height: 18px;
+	font-size: 11px;
+}
+.bluesky-post-body {
+	flex: 1;
+	min-width: 0;
+}
+/* On one line: if it doesn't fit, the handle is shortened, and a long name, but never the date. */
+.bluesky-post-header,
+.bluesky-post-quote-author {
+	display: flex;
+	align-items: center;
+	gap: .3em;
+	margin: 0 0 2px;
+	white-space: nowrap;
+}
+.bluesky-post-name,
+.bluesky-post-handle {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+/* (Shrinking the name at all, even a fraction of a pixel, would cut it off with an ellipsis.) */
+.bluesky-post-name {
+	flex: none;
+	max-width: 60%;
+}
+.bluesky-post-handle {
+	flex: 0 1 auto;
+}
+.bluesky-post-meta {
+	flex: none;
+}
+.bluesky-post-name,
+.bluesky-post a.bluesky-post-name {
+	color: #0b0f14;
+	font-weight: bold;
+}
+.bluesky-post-handle,
+.bluesky-post-meta,
+.bluesky-post .bluesky-post-meta a {
+	color: #536471;
 }
 .bluesky-post-text {
+	margin: 0;
 	white-space: pre-line;
 	overflow-wrap: anywhere;
-	margin: 0 0 .5em;
 }
 .bluesky-post-images {
 	display: flex;
 	flex-wrap: wrap;
-	gap: .5em;
-	margin: 0 0 .5em;
+	gap: 4px;
+	margin: 8px 0 0;
+}
+.bluesky-post-images a {
+	display: block;
+	flex: 1 1 calc(50% - 2px);
+	max-width: 100%;
+}
+.bluesky-post-images a:only-child {
+	flex-grow: 0;
 }
 .bluesky-post-images img {
 	display: block;
-	max-width: 100%;
-	max-height: 150px;
-	border-radius: 4px;
+	width: 100%;
+	max-height: 300px;
+	object-fit: cover;
+	border-radius: 8px;
+	border: 1px solid #d4dbe2;
+	box-sizing: border-box;
 }
+.bluesky-post-images a:only-child img {
+	width: auto;
+	max-width: 100%;
+}
+/* A link's card: the whole card is its title's link, stretched over it. */
 .bluesky-post-card {
-	border: 1px solid #ddd;
-	border-radius: 4px;
-	padding: .5em .75em;
-	margin: 0 0 .5em;
+	position: relative;
+	margin: 8px 0 0;
+	border: 1px solid #d4dbe2;
+	border-radius: 8px;
+	overflow: hidden;
+}
+.bluesky-post-card:hover {
+	background: #f5f8fa;
+}
+.bluesky-post-card-thumb {
+	display: block;
+	width: 100%;
+	aspect-ratio: 1.91 / 1;
+	object-fit: cover;
+	border-bottom: 1px solid #d4dbe2;
+}
+.bluesky-post-card-text {
+	padding: 8px 12px;
+}
+.bluesky-post-card-title {
+	margin: 0;
+	font-weight: bold;
+}
+.bluesky-post .bluesky-post-card-title a {
+	color: #0b0f14;
+	font-weight: bold;
+}
+.bluesky-post-card-title a::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+}
+.bluesky-post-card-description {
+	margin: 2px 0 0;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	font-size: 14px;
 }
 .bluesky-post-host {
-	display: block;
-	color: #555;
-	font-size: .9em;
+	color: #536471;
+	font-size: 13px;
+	margin: 4px 0 0;
+	border-top: 1px solid #e6ebef;
 }
 .bluesky-post-quote {
-	border-left: 3px solid #ddd;
-	margin: 0 0 .5em;
-	padding: 0 0 0 .75em;
+	margin: 8px 0 0;
+	padding: 8px 12px;
+	border: 1px solid #d4dbe2;
+	border-radius: 8px;
+	font-size: 14px;
 }
-.bluesky-post-quote-author {
-	font-weight: bold;
-	margin: 0 0 .25em;
+.bluesky-post-stats {
+	display: flex;
+	gap: 2.5em;
+	margin: 8px 0 0;
+	color: #536471;
+	font-size: 14px;
 }
-.bluesky-post-meta {
-	color: #555;
-	font-size: .9em;
-	margin: 0;
+.bluesky-post-stat {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+}
+.bluesky-post-stat svg {
+	width: 18px;
+	height: 18px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+/* Read aloud ("3 replies"), but not shown: the icon says it. */
+.bluesky-post-stat-label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 /*
