@@ -1426,6 +1426,106 @@ ul.video-same-day small,
 	visibility: hidden;
 }
 
+/* News articles about bills, on bill pages and day pages (see NewsCards): the most recent as
+   cards, each with its picture (always 16:9, from rs-machine's ArticleCards), and the rest as a
+   list. The whole card is its headline's link, stretched over it; other links in a card (a day
+   page's bills) sit above that. */
+div#content ul.news-cards,
+div#content ul.news-more {
+	margin: .5em 0 1.25em;
+	padding: 0;
+	list-style: none;
+	line-height: inherit;
+}
+div#content li.news-card {
+	position: relative;
+	display: flex;
+	gap: .9em;
+	align-items: flex-start;
+	margin: 0 0 .75em;
+	padding: .6em;
+	border: 1px solid #dccbaf;
+	border-radius: 4px;
+	background-color: #fffdf9;
+}
+div#content li.news-card:hover,
+div#content li.news-card:focus-within {
+	background-color: #f4eee5;
+	border-color: #8f6400;
+}
+div#content .news-card-image {
+	flex: 0 0 200px;
+	width: 200px;
+	height: auto;
+	aspect-ratio: 16 / 9;
+	object-fit: cover;
+	border-radius: 2px;
+	background-color: #e8dfd0;
+}
+div#content .news-card-text {
+	flex: 1;
+	min-width: 0;
+}
+div#content .news-source {
+	margin: 0;
+	padding: 0;
+	color: #555;
+	font-size: .85em;
+}
+div#content .news-source time {
+	white-space: nowrap;
+}
+div#content li.news-card .news-source {
+	text-transform: uppercase;
+	letter-spacing: .04em;
+	font-size: .75em;
+}
+div#content h3.news-card-title {
+	margin: .15em 0 .25em;
+	padding: 0;
+	font-size: 1.05em;
+	line-height: 1.3;
+}
+div#content .news-card-title a::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+}
+div#content .news-card-description {
+	margin: 0;
+	padding: 0;
+	font-size: .92em;
+	line-height: 1.4;
+	color: #333;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+div#content li.news-card .day-news-bills a {
+	position: relative;
+	z-index: 1;
+}
+div#content ul.news-more li {
+	padding: .3em 0;
+}
+div#content ul.news-more .news-source {
+	display: block;
+}
+@media (max-width: 600px) {
+	div#content li.news-card {
+		gap: .6em;
+	}
+	div#content .news-card-image {
+		flex-basis: 96px;
+		width: 96px;
+	}
+	div#content .news-card-description {
+		display: none;
+	}
+}
+
 /* Legislators as cards, with their photos: a county's or city's (Places), and those that a search
    finds. */
 ul.place-legislators,

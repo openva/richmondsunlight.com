@@ -512,23 +512,12 @@ if (count($activity['comments']) + count($activity['polls']) + count($activity['
 if (count($day['news'] ?? []) > 0) {
     $page_body .= '
 	<section id="in-the-news" class="day-section">
-		<h2>In the News</h2>
-		<ul class="day-news">';
-    foreach ($day['news'] as $story) {
-        $page_body .= '
-			<li>
-				<a href="' . htmlspecialchars($story['url']) . '">' . htmlspecialchars($story['title']) . '</a>
-				<span class="day-news-source">' . htmlspecialchars($story['publication']) . ', '
-            . date('F j', strtotime($story['date'])) . '</span>
-				<span class="day-news-bills">About ' . implode(', ', array_map(
-                fn($bill) => '<a href="' . htmlspecialchars($local_url($bill['url'])) . '">'
-                    . htmlspecialchars($bill_number($bill['number'])) . '</a>',
-                $story['bills']
-            )) . '</span>
-			</li>';
-    }
-    $page_body .= '
-		</ul>
+		<h2>In the News</h2>' . NewsCards::html($day['news'], fn(array $story): string => '
+					<p class="day-news-bills">About ' . implode(', ', array_map(
+        fn($bill) => '<a href="' . htmlspecialchars($local_url($bill['url'])) . '">'
+            . htmlspecialchars($bill_number($bill['number'])) . '</a>',
+        (array) $story['bills']
+    )) . '</p>') . '
 	</section>';
 }
 
