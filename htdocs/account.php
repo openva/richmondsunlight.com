@@ -122,8 +122,11 @@ function display_form($form_data)
 }
 
 if (isset($_POST['submit'])) {
-    $form_data = array_map(stripslashes_nullsafe(...), $_POST['form_data']);
-    $form_data = array_map(trim(...), $_POST['form_data']);
+    # Each field, as a string, trimmed (anything else, like a field sent as an array, is blank).
+    $form_data = array_map(
+        fn($field) => is_string($field) ? trim($field) : '',
+        is_array($_POST['form_data'] ?? null) ? $_POST['form_data'] : []
+    );
 
     # Alert users to mistakes.
     if (empty($form_data['email'])) {
@@ -150,45 +153,27 @@ if (isset($_POST['submit'])) {
 				</ul>
 			</div>';
     } else {
-        # Clean up the data to be inserted into the database.
-        $form_data = array_map(fn($field) => mysqli_real_escape_string($GLOBALS['db'], $field), $_POST['form_data']);
+        # Blank fields are stored as NULL, except the mailing list, where blank is a "no."
+        $or_null = fn($name) => ($form_data[$name] ?? '') === '' ? null : $form_data[$name];
 
-        # A blank mailing list variable is a "no."
-        if (empty($form_data['mailing_list'])) {
-            $form_data['mailing_list'] = 'n';
-        }
+        $sql = 'UPDATE users SET name = ?, email = ?, url = ?, zip = ?, mailing_list = ?';
+        $params = [
+            $form_data['name'] ?? '',
+            $form_data['email'],
+            $or_null('url'),
+            $or_null('zip'),
+            empty($form_data['mailing_list']) ? 'n' : $form_data['mailing_list'],
+        ];
 
-        # Hash the password, exactly as typed.
+        # Hash the password, exactly as typed (untrimmed).
         if (!empty($form_data['password'])) {
-            $form_data['password'] = Password::hash((string) $_POST['form_data']['password']);
+            $sql .= ', password = ?';
+            $params[] = Password::hash((string) $_POST['form_data']['password']);
         }
 
-        # Assembly the SQL string.
-        $sql = 'UPDATE users
-				SET name="' . $form_data['name'] . '", email="' . $form_data['email'] . '"';
-        $sql .= ', url=';
-        if (empty($form_data['url'])) {
-            $sql .= 'NULL';
-        } else {
-            $sql .= '"' . $form_data['url'] . '"';
-        }
-        $sql .= ', zip=';
-        if (empty($form_data['zip'])) {
-            $sql .= 'NULL';
-        } else {
-            $sql .= '"' . $form_data['zip'] . '"';
-        }
-        $sql .= ', mailing_list=';
-        if (empty($form_data['mailing_list'])) {
-            $sql .= 'NULL';
-        } else {
-            $sql .= '"' . $form_data['mailing_list'] . '"';
-        }
-        if (!empty($form_data['password'])) {
-            $sql .= ', password="' . $form_data['password'] . '"';
-        }
-        $sql .= ' WHERE id=' . $user['id'];
-        $result = mysqli_query($GLOBALS['db'], $sql);
+        $sql .= ' WHERE id = ?';
+        $params[] = (int) $user['id'];
+        $result = mysqli_execute_query($GLOBALS['db'], $sql, $params);
         if ($result === false) {
             die('Your account could not be updated.');
         }
@@ -196,10 +181,11 @@ if (isset($_POST['submit'])) {
         # Update the organization data, in the user's Photosynthesis settings (made if they don't
         # have them yet).
         Portfolio::ensure_user_data((int) $user['id']);
-        $sql = 'UPDATE dashboard_user_data
-				SET organization=' . (empty($form_data['organization']) ? 'NULL' : '"' . $form_data['organization'] . '"') . '
-				WHERE user_id=' . $user['id'];
-        $result = mysqli_query($GLOBALS['db'], $sql);
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'UPDATE dashboard_user_data SET organization = ? WHERE user_id = ?',
+            [$or_null('organization'), (int) $user['id']]
+        );
 
         header('Location: ' . SITE_BASE_URL . '/account/?updated');
         exit();
