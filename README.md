@@ -42,7 +42,7 @@ If an account stops working (after the database is rebuilt, say, or a test chang
 There are additional tests, in `tests/local/`, that run against a larger sample of the database than is stored in GitHub. They load every bill, legislator, committee, and minutes page in the sample, failing on any page that doesn't load or that raises a PHP warning, and check every legislator's video clips, every video's captions, and every bill's fiscal impact statements. _This test data is not publicly available, and is provided only to trusted contributors._
 
 1. Get the sample, `deploy/mysql/local-test-records.sql` (which is ignored by Git): `aws s3 cp s3://deploy.richmondsunlight.com/test-data/local-test-records.sql.gz - | gunzip > deploy/mysql/local-test-records.sql`. It's a few hundred bills from the two most recent sessions, chosen to cover every type and status of bill, plus a dozen videos. rs-machine exports it from the production database with `deploy/database_export.sh` (nightly during the session, and weekly otherwise).
-1. [Rebuild the database](#rebuilding-the-database), which loads it.
+1. [Rebuild the database](#rebuilding-the-database) with the sample: `./docker-run.sh --fresh --with-sample`. (Without `--with-sample`, the sample isn't loaded, so that the database is the one GitHub Actions tests the site with.)
 1. Run `./docker-tests.sh --local`, or just the local tests, with `docker compose exec web /var/www/htdocs/includes/vendor/bin/phpunit --configuration /var/www/phpunit.xml --testsuite local`.
 
 The "Production Data Tests" GitHub Actions workflow runs these on the same schedule, against the latest sample, and reports failures to Slack. They don't block deployment, because what they find is mostly problems in the data.
@@ -53,13 +53,15 @@ When you are done, run `./docker-stop.sh` (or quit Docker).
 
 ### Rebuilding the database
 
-The database is initialized from SQL dumps when the MariaDB container is first created. If any SQL files under `deploy/mysql/` change (including when you download a new local sample), those changes won't take effect until you delete the database and load it again:
+The database is initialized from SQL dumps when the MariaDB container is first created. If any SQL files under `deploy/mysql/` change, those changes won't take effect until you delete the database and load it again:
 
 ```sh
 ./docker-run.sh --fresh
 ```
 
-That deletes the `db_data` volume and rebuilds the database's image, which holds a copy of the SQL files, so that MariaDB loads them again.
+That deletes the `db_data` volume and rebuilds the database's image, which holds a copy of the SQL files, so that MariaDB loads them again. Add `--with-sample` to load the [local-only sample](#local-tests) too.
+
+The database records what it was loaded from (in its `fixture_state` table), and `docker-run.sh` warns when that isn't what's in `deploy/mysql/` now: when the files have changed, when a file failed to load, or when the sample was loaded and isn't wanted (or the reverse). Rebuild it then, rather than changing the database by hand, which leaves it unlike GitHub Actions' (which is loaded afresh for every run).
 
 ## Architecture
 ```mermaid

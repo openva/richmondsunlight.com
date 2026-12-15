@@ -1,17 +1,28 @@
 #!/bin/bash
 #
 # Start the Docker environment. The database is loaded from deploy/mysql/*.sql only when its volume
-# is first created, so after those files change (or the local sample does), run this with --fresh,
-# which deletes the database and loads it again from them.
+# is first created, so after those files change, run this with --fresh, which deletes the database
+# and loads it again from them. If the database was loaded from other files than these, this says so.
+#
+# The local-only sample (deploy/mysql/local-test-records.sql), which only tests/local/ needs, is
+# loaded only with --with-sample, so that the database is otherwise the one that GitHub Actions
+# tests the site with. Loading it, or leaving it out, takes --fresh too.
 set -eo pipefail
 
 FRESH=false
+WITH_SAMPLE=false
 for arg in "$@"; do
     case "$arg" in
         --fresh) FRESH=true ;;
+        --with-sample) WITH_SAMPLE=true ;;
         *) echo "Unknown argument: $arg" >&2; exit 1 ;;
     esac
 done
+
+if [[ "$WITH_SAMPLE" = true ]] && [[ ! -f "$(dirname "$0")/deploy/mysql/local-test-records.sql" ]]; then
+    echo "Error: --with-sample, but there's no deploy/mysql/local-test-records.sql (see \"Local tests\" in README.md)." >&2
+    exit 1
+fi
 
 # Save the current directory, to return to at the end
 CWD=$(pwd)
@@ -81,12 +92,28 @@ cp deploy/mysql/search-fixtures.sql api/deploy/search-fixtures.sql
 cp deploy/mysql/zz-video-slugs.sql api/deploy/zz-video-slugs.sql
 cp deploy/mysql/zz-legislator-news.sql api/deploy/zz-legislator-news.sql
 
-# Add local test records, if they exist, and otherwise remove any copy left from before
-if [[ -f "deploy/mysql/local-test-records.sql" ]]; then
+# Add the local-only sample, if it's wanted, and otherwise remove any copy left from before
+if [[ "$WITH_SAMPLE" = true ]]; then
     cp deploy/mysql/local-test-records.sql api/deploy/local-test-records.sql
 else
     rm -f api/deploy/local-test-records.sql
 fi
+
+# Record what the database is loaded from (a hash of the SQL files, which says whether the sample is
+# among them), in a table loaded last, to compare with the database once it's running, below. If any
+# file fails to load, MariaDB stops there, and this table is missing.
+SAMPLE=0
+if [[ "$WITH_SAMPLE" = true ]]; then SAMPLE=1; fi
+if command -v sha256sum >/dev/null; then SHA256=(sha256sum); else SHA256=(shasum -a 256); fi
+rm -f api/deploy/zzz-fixture-state.sql
+# (In the order that MariaDB loads them: the glob sorts as it does.)
+FIXTURE_HASH=$(export LC_ALL=C; for FILE in api/deploy/*.sql; do cat "$FILE"; done |
+    "${SHA256[@]}" | cut -d " " -f 1)
+cat > api/deploy/zzz-fixture-state.sql <<EOF
+-- Written by docker-run.sh: what this database was loaded from. Not in production.
+CREATE TABLE fixture_state (hash CHAR(64) NOT NULL, sample TINYINT(1) NOT NULL, date_loaded DATETIME NOT NULL);
+INSERT INTO fixture_state VALUES ('$FIXTURE_HASH', $SAMPLE, NOW());
+EOF
 
 # Delete the database, and rebuild its image (which holds a copy of the SQL files), so that it's
 # loaded again from the files above
@@ -107,8 +134,39 @@ else
     docker image prune -f
 fi
 
-# Wait for MariaDB to be available
+# Wait for MariaDB to be available (when it's loading a new database, it listens only once it's done)
 while ! nc -z localhost 3306; do sleep 1; done
+
+# Say if the database wasn't loaded from the files above: they've changed since, or it was loaded
+# with the sample and isn't wanted with it (or the reverse), or a file failed to load.
+LOADED=$(docker compose exec -T db mariadb -u root -ppassword richmondsunlight -N \
+    -e "SELECT CONCAT(hash, ' ', sample) FROM fixture_state" 2>/dev/null || true)
+if [[ "$LOADED" != "$FIXTURE_HASH $SAMPLE" ]]; then
+    echo "" >&2
+    if [[ -z "$LOADED" ]]; then
+        echo "Warning: the database has no record of what it was loaded from: either it was loaded before" >&2
+        echo "docker-run.sh kept one, or a SQL file failed to load (see \"docker compose logs db\")." >&2
+    elif [[ "${LOADED#* }" != "$SAMPLE" ]] && [[ "$SAMPLE" = 1 ]]; then
+        echo "Warning: --with-sample, but the database was loaded without the sample." >&2
+    elif [[ "${LOADED#* }" != "$SAMPLE" ]]; then
+        echo "Warning: the database was loaded with the local-only sample, which GitHub Actions' tests don't have." >&2
+    else
+        echo "Warning: deploy/mysql/*.sql have changed since the database was loaded from them." >&2
+    fi
+    if [[ "$SAMPLE" = 1 ]]; then
+        echo "To load it again, run: ./docker-run.sh --fresh --with-sample" >&2
+    else
+        echo "To load it again, run: ./docker-run.sh --fresh" >&2
+    fi
+    echo "" >&2
+fi
+
+# And if the database has any SQL that isn't committed, which GitHub Actions won't have until it is
+UNCOMMITTED=$(git status --porcelain -- deploy/mysql 2>/dev/null || true)
+if [[ -n "$UNCOMMITTED" ]]; then
+    echo "Note: these SQL files have changes that aren't committed, which GitHub Actions' tests won't have:" >&2
+    echo "$UNCOMMITTED" >&2
+fi
 
 # Run the site setup script
 WEB_ID=$(docker ps |grep rs_web |cut -d " " -f 1)

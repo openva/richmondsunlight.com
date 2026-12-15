@@ -27,6 +27,33 @@ Legislator IDs in video data are mixed:
 - `video_index.linked_id` (where `type = 'legislator'`) and `video_clips.legislator_id` are **`people.id`** values, as rs-video-processor writes them. Get the name from the term the person was serving on the video's date (see `Video::legislator_join()`). Most `people.id` values equal the person's `terms.id`, but not for anybody elected since 2024, so joining these straight to `terms.id` shows the wrong person.
 - `video_transcript.legislator_id` is a `terms.id` (written by `Video::identify_speakers()`).
 
+## Test Data
+
+GitHub Actions tests the site with a database loaded afresh, for every run, from the committed
+`deploy/mysql/*.sql` files. The local database must be that same database, so:
+
+- **Rebuild, don't patch.** After any file in `deploy/mysql/` changes (yours, or one you pulled),
+  run `./docker-run.sh --fresh`. Don't `ALTER TABLE`, `INSERT`, or load a single fixture file into the
+  local database to catch it up: that hides a fixture that fails to load, which then fails in CI. If
+  `docker-run.sh` warns that the database wasn't loaded from what's in `deploy/mysql/` now (its
+  `fixture_state` table records what was), rebuild it. A schema change goes in `structure.sql` and
+  the rows in the fixtures (see `test-records.sql`'s positional INSERTs), then rebuild to check that
+  it loads. A test that changes the database (comments, the test user's settings) leaves it changed
+  until it's rebuilt.
+- **Load the sample only for `tests/local/`.** `deploy/mysql/local-test-records.sql`, a few hundred
+  production bills and a dozen videos, isn't in Git, and the deployment workflow's tests don't have it.
+  Load it (`./docker-run.sh --fresh --with-sample`) only to run or write tests in `tests/local/`
+  (`./docker-tests.sh --local`), or to look into something that only production data shows, and then
+  rebuild without it (`./docker-run.sh --fresh`) before running or writing any other test. Don't
+  infer from what the local database has that CI has it too.
+- **Test with committed data.** Tests in `deploy/tests/`, `deploy/browser-tests/`, and the API's may
+  depend only on records in the committed SQL files. When a test needs a record that isn't there,
+  add it to a `*-fixtures.sql` file (or a new one, which `docker-run.sh` must also copy into
+  `api/deploy/`), with IDs that nothing else uses, rather than relying on a bill or video that's only
+  in the sample. Then rebuild without the sample and run the test, so it's known to pass in CI.
+  A fixture that isn't committed is loaded locally but not in CI (`docker-run.sh` lists any), so
+  when handing over a test, say which fixture files it needs committed with it.
+
 ## Bill Number Case Sensitivity
 
 `bills.number` uses `utf8mb3_bin` collation — it is case-sensitive. Bills are stored lowercase (e.g., `hb41`, not `HB41`). Always call `strtolower()` on bill number input before using it in a SQL query.
