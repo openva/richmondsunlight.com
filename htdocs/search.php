@@ -522,8 +522,10 @@ if (!empty($q)) {
     # same order, and put each with its bill. It's given the query's words, any of which may match
     # ("local | government"), rather than the query itself: Manticore reads the query as a search,
     # and so would highlight nothing in a summary that lacks any of the words. (The words are
-    # lowercased because Manticore reads some capitalized words, such as NEAR, as operators.)
-    $excerpt_query = implode(' | ', preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($q), -1, PREG_SPLIT_NO_EMPTY));
+    # lowercased because Manticore reads some capitalized words, such as NEAR, as operators.) A word's
+    # "=" is kept, so that "=geese" doesn't put "goose" in bold, as "geese" would (see the bills index).
+    preg_match_all('/=?[\p{L}\p{N}]+/u', mb_strtolower($q), $excerpt_words);
+    $excerpt_query = implode(' | ', $excerpt_words[0]);
     if ($excerpt_query === '') {
         $excerpt_query = $q;
     }
