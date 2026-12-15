@@ -19,7 +19,8 @@ if (!is_int($id)) {
 
 // A post's picture never changes, so it's drawn once.
 $cache_dir = defined('CACHE_DIR') && is_dir(CACHE_DIR) && is_writable(CACHE_DIR) ? rtrim(CACHE_DIR, '/') : sys_get_temp_dir();
-$cache_path = $cache_dir . '/bluesky-' . $id . '.png';
+// (basename() and the cast change nothing, $id being a positive integer, but tell static analysis so.)
+$cache_path = $cache_dir . '/' . basename('bluesky-' . (int) $id . '.png');
 
 if (!is_readable($cache_path)) {
     $database = new Database();
