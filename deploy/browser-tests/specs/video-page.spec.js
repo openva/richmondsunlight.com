@@ -1,6 +1,5 @@
-const fs = require('fs');
-const path = require('path');
 const { test, expect } = require('@playwright/test');
+const { serveBlankVideo } = require('../video-stubs');
 
 // The videos are in deploy/mysql/video-minutes-fixtures.sql and video-page-fixtures.sql, and their
 // slugs are set by zz-video-slugs.sql. All were recorded on January 26, 2026.
@@ -8,27 +7,6 @@ const floor = '/video/b334/2026-01-26-house-floor/';
 const committee = '/video/fcmk/2026-01-26-house-appropriations/';
 const subcommittee = '/video/fcmm/2026-01-26-house-appropriations-capital-outlay/';
 const processing = '/video/fcmn/2026-01-26-house-rules/';
-
-// The fixtures' videos are elsewhere (or don't exist), and Playwright's Chromium can't play MP4,
-// so serve a blank, hour-long WebM in their place. It's served in ranges, as video hosts do, because
-// a browser can't seek in a video that isn't.
-const blank = fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'blank.webm'));
-async function serveBlankVideo(page) {
-  await page.route(/\.mp4(?:[?#]|$)/, (route) => {
-    const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || '');
-    const start = range ? parseInt(range[1], 10) : 0;
-    const end = range && range[2] ? Math.min(parseInt(range[2], 10), blank.length - 1) : blank.length - 1;
-    return route.fulfill({
-      status: range ? 206 : 200,
-      contentType: 'video/webm',
-      headers: {
-        'Accept-Ranges': 'bytes',
-        ...(range ? { 'Content-Range': `bytes ${start}-${end}/${blank.length}` } : {}),
-      },
-      body: blank.subarray(start, end + 1),
-    });
-  });
-}
 
 async function currentTime(page) {
   return page.locator('#video video').evaluate((video) => video.currentTime);

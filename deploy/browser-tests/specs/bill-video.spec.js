@@ -1,10 +1,17 @@
 const { test, expect } = require('@playwright/test');
+const { serveBlankVideo, serveBlankFrames } = require('../video-stubs');
 
 // Fixtures for these bills are in deploy/mysql/video-bill-fixtures.sql.
 const multiClipBill = '/bill/2025/sb738/';
 const singleClipBill = '/bill/2025/sb805/';
 
 test.describe('Bill video', () => {
+  // The clips are on archive.org, and their posters on the production video server; a slow answer
+  // from either kept a page from finishing loading.
+  test.beforeEach(async ({ page }) => {
+    await serveBlankVideo(page);
+    await serveBlankFrames(page);
+  });
   test('lists each clip with where and when it was recorded', async ({ page }) => {
     await page.goto(multiClipBill);
 

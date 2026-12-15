@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { serveBlankFrames } = require('../video-stubs');
 
 // These tests pin what search returns, so that a change of search engine (see docs/manticore.md)
 // shows up as a specific difference. They search for invented words ("zorblat", "plonkary") found
@@ -405,11 +406,7 @@ test.describe('Search', () => {
     // don't have there. A picture that fails to load removes itself (onerror), so whether a test
     // saw it would depend on whether the 404 came back first. Serve every frame as a 1x1 GIF.
     test.beforeEach(async ({ page }) => {
-      await page.route('https://video.richmondsunlight.com/**', (route) => route.fulfill({
-        status: 200,
-        contentType: 'image/gif',
-        body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'),
-      }));
+      await serveBlankFrames(page);
     });
 
     async function videos(page) {
