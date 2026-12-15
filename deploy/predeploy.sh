@@ -73,6 +73,18 @@ if [ "$SITE_SET_UP" -eq "0" ]; then
 
 fi
 
+# Remove a copy of phpMyAdmin that the deployment didn't install (one installed by hand, before
+# deploy/phpmyadmin/install.sh), so that none of its files are left among the new release's. Those
+# the deployment installs, it replaces itself.
+case "${DEPLOYMENT_GROUP_NAME:-}" in
+    RS-Web-Staging) PMA_PATH=/var/www/staging.richmondsunlight.com/htdocs/admin/phpmyadmin ;;
+    RS-Web-Fleet) PMA_PATH=/var/www/richmondsunlight.com/htdocs/admin/phpmyadmin ;;
+    *) PMA_PATH= ;;
+esac
+if [[ -n "$PMA_PATH" && -d "$PMA_PATH" && ! -f "$PMA_PATH/.deployed-version" ]]; then
+    sudo rm -rf "$PMA_PATH"
+fi
+
 # mod_pagespeed is no longer used: its rewriting of caching headers kept Cloudflare from caching pages
 # for more than 10 seconds. Turn it off on any server where it's still on.
 if [[ -e /etc/apache2/mods-enabled/pagespeed.load ]]; then

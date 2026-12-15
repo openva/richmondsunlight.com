@@ -31,6 +31,14 @@ sudo chmod 640 "$SITE_PATH"/htdocs/includes/settings.inc.php
 sudo chmod o-rwx "$SITE_PATH"/deploy/manticore.conf "$SITE_PATH"/deploy/database_export.sh \
     "$SITE_PATH"/deploy/postfix/sasl_passwd
 
+# phpMyAdmin (see deploy/phpmyadmin/install.sh): its configuration has a secret, and Apache must be
+# able to write to its temporary directory (which isn't in the bundle, being empty).
+PMA_PATH="$SITE_PATH"/htdocs/admin/phpmyadmin
+if [[ -d "$PMA_PATH" ]]; then
+    sudo chmod 640 "$PMA_PATH"/config.inc.php
+    sudo install -d -o ubuntu -g www-data -m 770 "$PMA_PATH"/tmp
+fi
+
 # Make sure the cache directories exist and are world-writeable
 mkdir -p "$SITE_PATH"/htdocs/cache/
 mkdir -p "$SITE_PATH"/htdocs/rss/cache/

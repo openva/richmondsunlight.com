@@ -91,3 +91,16 @@ for file in deploy/manticore.conf deploy/database_export.sh deploy/postfix/sasl_
 do
 	printf '%s' "$conf_script" | sed -i -f - "$file"
 done
+
+# And phpMyAdmin's configuration, which deploy/phpmyadmin/install.sh put in place. Its secret,
+# which encrypts the login cookie, is checked here, because phpMyAdmin would quietly work around a
+# bad one.
+pma_config=htdocs/admin/phpmyadmin/config.inc.php
+if [[ -f "$pma_config" ]]; then
+	if [[ ! "${PMA_BLOWFISH_SECRET:-}" =~ ^[0-9a-fA-F]{64}$ ]]; then
+		echo "Error: PMA_BLOWFISH_SECRET must be 64 hexadecimal digits (from openssl rand -hex 32)" >&2
+		exit 1
+	fi
+	printf '%s' "${conf_script}s|{PMA_BLOWFISH_SECRET}|${PMA_BLOWFISH_SECRET}|g"$'\n' \
+		| sed -i -f - "$pma_config"
+fi
