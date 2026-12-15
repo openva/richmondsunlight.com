@@ -110,19 +110,20 @@ class BillPostsTest extends TestCase
      */
     public function testKnowsWhichRunIsDue(): void
     {
-        $this->assertSame('2026-02-10 10:30:00', BillPosts::run_time('2026-02-10 10:30:04'));
-        $this->assertSame('2026-02-10 14:00:00', BillPosts::run_time('2026-02-10 14:14:59'));
-        $this->assertNull(BillPosts::run_time('2026-02-10 14:15:00'));
-        $this->assertNull(BillPosts::run_time('2026-02-10 10:00:02'));
+        $this->assertSame('2026-02-10 12:30:00', BillPosts::run_time('2026-02-10 12:30:04'));
+        $this->assertSame('2026-02-10 15:30:00', BillPosts::run_time('2026-02-10 15:44:59'));
+        $this->assertSame('2026-02-10 18:00:00', BillPosts::run_time('2026-02-10 18:00:01'));
+        $this->assertNull(BillPosts::run_time('2026-02-10 15:45:00'));
+        $this->assertNull(BillPosts::run_time('2026-02-10 12:00:02'));
     }
 
     public function testLooksBackToTheLastRun(): void
     {
-        $this->assertSame('2026-02-10 10:30:00', BillPosts::since('2026-02-10 10:30:00', '2026-02-10 14:00:00'));
-        $this->assertSame('2026-02-07 17:30:00', BillPosts::since('2026-02-07 17:30:00', '2026-02-09 10:30:00'));
+        $this->assertSame('2026-02-10 12:30:00', BillPosts::since('2026-02-10 12:30:00', '2026-02-10 15:30:00'));
+        $this->assertSame('2026-02-07 18:00:00', BillPosts::since('2026-02-07 18:00:00', '2026-02-09 12:30:00'));
         // None lately, as at the start of a session: the run before, as scheduled.
-        $this->assertSame('2026-02-09 17:30:00', BillPosts::since(null, '2026-02-10 10:30:00'));
-        $this->assertSame('2026-02-10 10:30:00', BillPosts::since('2025-03-01 17:30:00', '2026-02-10 14:00:00'));
+        $this->assertSame('2026-02-09 18:00:00', BillPosts::since(null, '2026-02-10 12:30:00'));
+        $this->assertSame('2026-02-10 12:30:00', BillPosts::since('2025-03-01 18:00:00', '2026-02-10 15:30:00'));
     }
 
     public function testDrawsAPictureForAVoteAndForTheGovernor(): void
@@ -399,8 +400,8 @@ class BillPostsTest extends TestCase
     }
 
     /**
-     * HB 341 was defeated at 12:44, so the 2 p.m. run finds it, and the 10:30 run doesn't. Its
-     * standing is what was known at the last run: not the comment posted at 2 p.m., nor the news
+     * HB 341 was defeated at 12:44, so a run at 2 p.m. finds it, and one at 10:30 doesn't. Its
+     * standing is what was known at the run before: not the comment posted at 2 p.m., nor the news
      * story of the next day. It has no clause, so its post uses its catch line.
      */
     public function testFindsWhatArrivedSinceTheLastRunAsItStoodThen(): void

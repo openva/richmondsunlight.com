@@ -98,7 +98,7 @@ class BillPosts
     public const MAX_PER_DAY = 3;
 
     /** When the task runs, on days in a session. */
-    public const RUN_TIMES = ['10:30', '14:00', '17:30'];
+    public const RUN_TIMES = ['12:30', '15:30', '18:00'];
 
     /** Actions older than this many days, when they arrive, aren't news any more. */
     public const MAX_AGE_DAYS = 3;

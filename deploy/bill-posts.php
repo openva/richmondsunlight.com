@@ -9,7 +9,7 @@
  *     php deploy/bill-posts.php 2026-02-10 [2026-02-11 ...]
  *     php deploy/bill-posts.php 2026-01-14..2026-03-14
  *     php deploy/bill-posts.php --posts-only 2026-01-14..2026-03-14
- *     php deploy/bill-posts.php --runs=12:00,15:00,17:30 2026-01-14..2026-03-14   (other run times)
+ *     php deploy/bill-posts.php --runs=11:00,14:00,17:00 2026-01-14..2026-03-14   (try other run times)
  *     php deploy/bill-posts.php --skipped=10 2026-02-10     (show the 10 best skipped, not 3)
  *     php deploy/bill-posts.php --clauses=clauses.json 2026-01-14..2026-03-14
  *
