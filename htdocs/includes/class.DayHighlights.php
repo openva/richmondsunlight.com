@@ -288,7 +288,7 @@ class DayHighlights
      * @param array $vote_ids votes.id values
      * @return array By vote ID, then party, then vote ("Y" or "N"): the number of votes
      */
-    private static function party_votes(array $vote_ids): array
+    public static function party_votes(array $vote_ids): array
     {
         if (count($vote_ids) === 0) {
             return [];

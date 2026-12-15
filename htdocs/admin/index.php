@@ -49,7 +49,9 @@ $page_body = '
 			<a href="/admin/video/">Video</a> |
 			<a href="/admin/video/pipeline.php">Video pipeline</a> |
 			<a href="memcache.php">Memcached</a> |
-			<a href="districts.php">Districts</a>
+			<a href="districts.php">Districts</a> |
+			<a href="day-highlights.php">Day highlights</a> |
+			<a href="bluesky.php">Bluesky posts</a>
 		</div>';
 
 # Select the tags from the past 3 days that were not added by me.
