@@ -108,6 +108,16 @@ repo's `htdocs/includes/class.Day.php`. See `docs/minutes-replacement.md`.
   for every bill, and stored with the post (`bluesky_posts.clause`); posts tag the patron by
   `people.bluesky`.
 
+## News Articles
+
+Bill pages and day pages show news articles about bills (`bills_news`) as cards, by
+`class.NewsCards.php`: the newest four with a picture and description, the rest as links.
+rs-machine's `articles` task finds the articles in Virginia publications' feeds (`NewsFeeds`), and
+its `ArticleCards` takes each one's picture and description from its page's Open Graph tags, or
+else from its feed (Virginia Mercury's pages refuse programs, but its feed has them). The picture is
+a 400×225 copy on downloads.richmondsunlight.com (`bills_news.image`), not the publication's.
+Fixtures: `deploy/mysql/news-card-fixtures.sql`, for HB 41 (2025).
+
 ## Search
 
 `/search/` (`htdocs/search.php`) queries Manticore directly, not through the API (an open search
@@ -116,7 +126,9 @@ and `videos_delta`, are in `deploy/manticore.conf`, rebuilt by `deploy/search-re
 timers in `deploy/systemd/`. The video indexes' documents come from `deploy/video-documents.php`
 (passages of transcripts, by `class.VideoPassages.php`), installed in `/usr/local/lib/rs-search/`.
 `search.php` runs its queries in one batch, and searchd fails the whole batch if any index is
-missing. The tests of bills and videos search for invented words in
+missing. The bills and videos indexes store words by their lemmas (`lemmatize_en_all`, so "geese"
+finds "goose"), and as written, for `=geese`; the lemmatizer knows only real words, so a test of
+it needs one (see `quibbleton` in the fixtures). The tests of bills and videos search for invented words in
 `deploy/mysql/search-fixtures.sql`; those of legislators and committees use real ones, from
 `deploy/mysql/basic-contents.sql`, which CI and local databases share. See `docs/search.md` and
 `docs/manticore.md`.
