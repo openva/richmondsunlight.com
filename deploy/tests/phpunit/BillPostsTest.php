@@ -409,6 +409,24 @@ class BillPostsTest extends TestCase
         $database = new Database();
         $database->connect_mysqli();
 
+        // Its patron has a Bluesky account, which the fixtures don't give him.
+        $patron = (int) mysqli_fetch_row(mysqli_query(
+            $GLOBALS['db'],
+            'SELECT chief_patron_id FROM bills WHERE id = ' . self::HB341
+        ))[0];
+        $handle = mysqli_fetch_row(mysqli_query($GLOBALS['db'], 'SELECT bluesky FROM people WHERE id = ' . $patron))[0];
+        mysqli_query($GLOBALS['db'], 'UPDATE people SET bluesky = "martymartinez.bsky.social" WHERE id = ' . $patron);
+        try {
+            $this->checkHb341();
+        } finally {
+            $stmt = mysqli_prepare($GLOBALS['db'], 'UPDATE people SET bluesky = ? WHERE id = ?');
+            mysqli_stmt_bind_param($stmt, 'si', $handle, $patron);
+            mysqli_stmt_execute($stmt);
+        }
+    }
+
+    private function checkHb341(): void
+    {
         $morning = array_column(array_column(BillPosts::candidates('2026-01-25 17:30:00', '2026-01-26 10:30:00'), 'bill'), 'id');
         $this->assertNotContains(self::HB341, $morning);
 
