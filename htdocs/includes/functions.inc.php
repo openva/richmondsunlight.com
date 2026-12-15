@@ -217,6 +217,43 @@ if (!function_exists('create_user')) {
     }
 }
 
+# The account of somebody who has commented before without logging in, found by the name and email
+# they've given (case ignored), so that a comment from them goes with their earlier ones instead of
+# with a new account each time. It's an account with no password that is only a commenter's: not
+# trusted, not a legislator's, and without Photosynthesis or the daily email. Returns its ID (the
+# newest, if there are several), or null.
+#
+# A name and email are whatever somebody typed, so they don't show that the commenter owns the
+# account: never log anybody in to the account this finds, or let them change it.
+function commenter_id(string $name, string $email): ?int
+{
+    $name = trim($name);
+    $email = trim($email);
+    if ($name === '' || $email === '') {
+        return null;
+    }
+
+    # (The name and email columns' collation ignores case.)
+    $sql = 'SELECT u.id
+            FROM users u
+            WHERE u.email = ? AND u.name = ?
+            AND (u.password IS NULL OR u.password = "")
+            AND u.trusted = "n" AND u.representative_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM dashboard_user_data d WHERE d.user_id = u.id)
+            AND NOT EXISTS (SELECT 1 FROM dashboard_portfolios p WHERE p.user_id = u.id)
+            AND NOT EXISTS (SELECT 1 FROM daily_email de WHERE de.user_id = u.id)
+            ORDER BY u.id DESC
+            LIMIT 1';
+    try {
+        $result = mysqli_execute_query($GLOBALS['db'], $sql, [$email, $name]);
+    } catch (mysqli_sql_exception) {
+        return null;
+    }
+    $row = $result === false ? null : mysqli_fetch_row($result);
+
+    return $row === null ? null : (int) $row[0];
+}
+
 # Retrieve a user's data, returning an array.
 function get_user()
 {

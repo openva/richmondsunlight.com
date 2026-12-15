@@ -205,8 +205,16 @@ if (logged_in() === true) {
     }
     update_user(['name' => $comment['name'], 'url' => $comment['url']]);
 } else {
-    create_user(['name' => $comment['name'], 'email' => $comment['email'], 'url' => $comment['url']]);
-    $user = @get_user();
+    # Somebody who has commented before under this name and email gets their comment put with
+    # their earlier ones, but isn't logged in to that account: anybody could type that name and
+    # email. (So they stay logged out.) Anybody else gets a new account, and is logged in to it.
+    $commenter_id = commenter_id($comment['name'], $comment['email']);
+    if ($commenter_id !== null) {
+        $user = ['id' => $commenter_id];
+    } else {
+        create_user(['name' => $comment['name'], 'email' => $comment['email'], 'url' => $comment['url']]);
+        $user = @get_user();
+    }
 }
 
 # If this user is blacklisted, don't let them post.
