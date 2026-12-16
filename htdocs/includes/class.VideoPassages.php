@@ -90,10 +90,22 @@ class VideoPassages
      */
     public static function is_speaker_list(string $chamber, ?int $committee_id, array $texts): bool
     {
-        if ($chamber !== 'house' || $committee_id !== null || $texts === []) {
+        if (!self::may_have_speaker_list($chamber, $committee_id) || $texts === []) {
             return false;
         }
-        return array_all($texts, fn($text) => !(preg_match(self::LISTED_NAME, $text) !== 1));
+        return array_all($texts, self::is_listed_name(...));
+    }
+
+    /** Whether a video may have a speaker list: whether it's a House floor session. */
+    public static function may_have_speaker_list(string $chamber, ?int $committee_id): bool
+    {
+        return $chamber === 'house' && $committee_id === null;
+    }
+
+    /** Whether a row's raw_text is as a speaker list names a speaker (see is_speaker_list()). */
+    public static function is_listed_name(string $text): bool
+    {
+        return preg_match(self::LISTED_NAME, $text) === 1;
     }
 
     /**
