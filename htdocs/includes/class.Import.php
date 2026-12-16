@@ -652,7 +652,8 @@ class Import
     }
 
     /**
-     * Retrieve all available legislation text entries for the current bill.
+     * Retrieve the current bill's legislation text entries: all of its versions, if document_number
+     * names one, or else its active versions (LIS's IsActive), which are only its current ones.
      *
      * @return array List of LIS legislation text entries.
      */
@@ -665,11 +666,13 @@ class Import
         $query = [
             'sessionCode' => '20' . SESSION_LIS_ID,
             'legislationNumber' => mb_strtoupper($this->bill_number),
-            'IsActive' => 'true',
         ];
 
-        if (!empty($this->document_number)) {
-            $query['documentNumber'] = mb_strtoupper($this->document_number);
+        // IsActive would hide a named version that's been superseded (an introduced bill, once
+        // it's been enrolled). LIS's documentNumber parameter isn't used, since it finds nothing
+        // in many sessions: before 2025, LIS pads document codes with spaces ("HB882     ").
+        if (empty($this->document_number)) {
+            $query['IsActive'] = 'true';
         }
 
         $response = $this->lis_api_request('/LegislationText/api/getlegislationtextbyidasync', $query);
@@ -677,7 +680,11 @@ class Import
             return [];
         }
 
-        if (isset($response['ListItems']) && is_array($response['ListItems'])) {
+        // LIS lists the versions in TextsList. (Without unwrapping it, only the first, the newest,
+        // was seen.)
+        if (isset($response['TextsList']) && is_array($response['TextsList'])) {
+            $response = $response['TextsList'];
+        } elseif (isset($response['ListItems']) && is_array($response['ListItems'])) {
             $response = $response['ListItems'];
         }
 
@@ -697,26 +704,43 @@ class Import
      *
      * @param string|null $destinationPath Optional filesystem path to save the PDF.
      *
-     * @return string|bool|null Binary PDF data, destination path, or false on failure.
+     * With document_number set (e.g. "HB1ER", "CHAP0350"), it gets that version's PDF, and only
+     * that version's. Without it, it gets the PDF of the newest of the bill's current versions that
+     * has one. Only some versions have PDFs: LIS publishes amendments, conference reports and the
+     * governor's recommendations only as HTML.
+     *
+     * @return string|false|null Binary PDF data, or the destination path; null if LIS has no PDF of
+     *                           the version (or of any current version), or doesn't list it;
+     *                           false on failure.
      */
     public function get_bill_pdf_api(?string $destinationPath = null)
     {
         $items = $this->fetchLegislationTextItems();
-
-        if (empty($items) && !empty($this->document_number)) {
-            $originalDocumentNumber = $this->document_number;
-            $this->document_number = null;
-            $items = $this->fetchLegislationTextItems();
-            if (empty($items)) {
-                $this->document_number = $originalDocumentNumber;
-            }
-        }
 
         $items = array_map($this->normalizeLegislationTextEntry(...), $items);
         $items = array_values(array_filter($items, static fn($item) => is_array($item) && (isset($item['LegislationTextID']) || isset($item['LegislationNumber']))));
 
         if (empty($items)) {
             return false;
+        }
+
+        $version = trim((string) $this->document_number);
+        if ($version !== '') {
+            $items = array_values(array_filter(
+                $items,
+                static fn(array $item) => strcasecmp(trim((string) ($item['DocumentCode'] ?? '')), $version) === 0
+            ));
+            if (empty($items)) {
+                $this->log->put('LIS doesn\'t list ' . $version . ' among the versions of ' . $this->bill_number . '.', 3);
+                return null;
+            }
+        }
+
+        $items = array_values(array_filter($items, fn(array $item) => $this->pdfFileUrls($item) !== []));
+        if (empty($items)) {
+            $this->log->put('LIS has no PDF of ' . ($version !== '' ? $version : 'the current text of '
+                . $this->bill_number) . '.', 3);
+            return null;
         }
 
         $selected = $this->selectLegislationTextItem($items, $this->document_number ?? null, 'pdf');
@@ -745,19 +769,6 @@ class Import
         return $pdfBinary;
     }
 
-    /**
-     * Retrieve the binary contents of a legislation text PDF.
-     */
-    private function fetchLegislationPdf(int $legislationTextId)
-    {
-        $query = [
-            'legislationTextID' => $legislationTextId,
-            'sessionCode' => '20' . SESSION_LIS_ID,
-        ];
-
-        return $this->lis_api_request_binary('/LegislationText/api/getdrafttextbylegislationtextidasync', $query, 'application/pdf');
-    }
-
     private function normalizeLegislationTextEntry($item)
     {
         if (!is_array($item)) {
@@ -775,27 +786,32 @@ class Import
         return $item;
     }
 
-    private function getPdfBinaryFromLegislationItem(array $item)
+    /**
+     * The URLs of a version's PDFs, from its PDFFile list. (LIS's API has no other source of a
+     * PDF: getdrafttextbylegislationtextidasync returns the text as HTML, in JSON, whatever is
+     * asked for.)
+     *
+     * @return list<string>
+     */
+    private function pdfFileUrls(array $item): array
     {
-        if (isset($item['PDFFile']) && is_array($item['PDFFile'])) {
-            foreach ($item['PDFFile'] as $entry) {
-                if (!is_array($entry)) {
-                    continue;
-                }
-                $fileUrl = trim((string)($entry['FileURL'] ?? ''));
-                if ($fileUrl === '') {
-                    continue;
-                }
-                $binary = $this->downloadBinaryFromUrl($fileUrl);
-                if ($binary !== false) {
-                    return $binary;
-                }
+        $urls = [];
+        foreach (is_array($item['PDFFile'] ?? null) ? $item['PDFFile'] : [] as $entry) {
+            $fileUrl = is_array($entry) ? trim((string)($entry['FileURL'] ?? '')) : '';
+            if ($fileUrl !== '') {
+                $urls[] = $fileUrl;
             }
         }
+        return $urls;
+    }
 
-        $textId = isset($item['LegislationTextID']) ? (int)$item['LegislationTextID'] : 0;
-        if ($textId > 0) {
-            return $this->fetchLegislationPdf($textId);
+    private function getPdfBinaryFromLegislationItem(array $item)
+    {
+        foreach ($this->pdfFileUrls($item) as $fileUrl) {
+            $binary = $this->downloadBinaryFromUrl($fileUrl);
+            if ($binary !== false) {
+                return $binary;
+            }
         }
 
         return false;
@@ -2780,58 +2796,6 @@ class Import
         sleep($seconds);
     }
 
-    /**
-     * Perform a LIS API request that returns binary content (e.g., PDFs).
-     */
-    protected function lis_api_request_binary($path, array $query = [], string $accept = 'application/octet-stream')
-    {
-        $base_url = 'https://lis.virginia.gov';
-        $query = array_filter($query, static fn($value) => $value !== null && $value !== '');
-
-        $url = $base_url . $path;
-        if (!empty($query)) {
-            $url .= '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
-        }
-
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_FAILONERROR, false);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-        curl_setopt($ch, CURLOPT_ENCODING, '');
-        curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            'WebAPIKey: ' . LIS_KEY,
-            'Accept: ' . $accept,
-        ]);
-
-        $body = curl_exec($ch);
-        $error = curl_error($ch);
-        $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE) ?: '';
-        curl_close($ch);
-
-        if ($body === false || $status >= 400) {
-            $this->log->put('LIS API binary request failed for ' . $url . ' with status ' . $status . ' error ' . $error, 5);
-            return false;
-        }
-
-        if (!is_string($body) || $body === '') {
-            $this->log->put('LIS API binary request for ' . $url . ' returned an empty response body', 5);
-            return false;
-        }
-
-        if (!$this->isPdfBinaryPayload($body, (string)$contentType)) {
-            $this->log->put(
-                'LIS API binary request for ' . $url . ' returned non-PDF content (content type: ' .
-                ($contentType ?: 'unknown') . ')',
-                5
-            );
-            return false;
-        }
-
-        return $body;
-    }
-
     public function fetch_bill_text_from_api($document_number, $session_lis_id = null)
     {
         $document_number = trim((string)$document_number);
@@ -3181,7 +3145,7 @@ class Import
                 return false;
             }
             if ($document_code !== null && isset($item['DocumentCode'])) {
-                if (strcasecmp((string)$item['DocumentCode'], $document_code) !== 0) {
+                if (strcasecmp(trim((string)$item['DocumentCode']), trim($document_code)) !== 0) {
                     return false;
                 }
             }
@@ -3256,6 +3220,9 @@ class Import
      */
     private function isPdfLegislationText(array $item): bool
     {
+        if ($this->pdfFileUrls($item) !== []) {
+            return true;
+        }
         $format = strtolower((string)($item['TextFormat'] ?? ''));
         if ($format === 'pdf') {
             return true;
