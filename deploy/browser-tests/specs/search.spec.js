@@ -410,7 +410,7 @@ test.describe('Search', () => {
     });
 
     async function videos(page) {
-      return page.locator('#search-video li').evaluateAll((items) => items.map((li) => ({
+      return page.locator('#search-video .video-results li').evaluateAll((items) => items.map((li) => ({
         url: li.querySelector('.video-result-title').getAttribute('href'),
         title: li.querySelector('.video-result-title').textContent,
         note: li.querySelector('.note').textContent,
@@ -523,6 +523,79 @@ test.describe('Search', () => {
 
       // The form keeps what was chosen.
       await expect(page.locator('select[name="speaker"]')).toHaveValue('clherring');
+    });
+
+    // Video 9904 is a House floor session whose transcript names nobody, with a speaker list that
+    // names Del. Cole, then Del. Pope Adams, then Del. Herring (see search-fixtures.sql).
+    test('all of the videos list who said the words, each linked to what they said', async ({ page }) => {
+      await search(page, { q: 'gribbleton', type: 'video' });
+      await expectNoPhpError(page);
+
+      const speakers = page.locator('#search-video .video-speakers li');
+      expect(await speakers.evaluateAll((items) => items.map((li) => ({
+        name: li.querySelector('a').textContent,
+        url: li.querySelector('a').getAttribute('href'),
+        note: li.querySelector('.note').textContent,
+      }))).then((list) => list.sort((a, b) => a.name.localeCompare(b.name)))).toEqual([
+        {
+          name: 'Del. Kimberly Pope Adams (D-Dinwiddie)',
+          url: '/search/?q=gribbleton&type=video&speaker=kppopeadams',
+          note: 'in 1 video',
+        },
+        {
+          name: 'Del. Nicole Cole (D-Spotsylvania)',
+          url: '/search/?q=gribbleton&type=video&speaker=ntcole',
+          note: 'in 1 video',
+        },
+      ]);
+
+      // Following one lists only when that legislator said it, and no longer lists who said it.
+      await page.locator('#search-video .video-speakers a', { hasText: 'Pope Adams' }).click();
+      await page.waitForURL(/speaker=kppopeadams/);
+      expect((await videos(page)).map((v) => [v.url, v.note])).toEqual([
+        ['/video/bsv5/?t=117', 'January 21, 2026, at 1:57, Del. Kimberly Pope Adams (D-Dinwiddie)'],
+      ]);
+      await expect(page.locator('#search-video .video-speakers')).toHaveCount(0);
+    });
+
+    test('who said the words is narrowed by the other filters', async ({ page }) => {
+      await search(page, { q: 'gribbleton', type: 'video', chamber: 'senate' });
+
+      await expect(page.locator('#search-video .video-speakers')).toHaveCount(0);
+    });
+
+    test('a speaker, without any words, lists every video they speak in, newest first', async ({ page }) => {
+      // From before video 15141, whose speakers come from elsewhere in the fixtures.
+      await search(page, { q: '', type: 'video', speaker: 'clherring', to: '2026-01-25' });
+      await expectNoPhpError(page);
+
+      expect((await videos(page)).map((v) => [v.url, v.note, v.excerpt])).toEqual([
+        // A video in which her turn has no transcript is linked to where the list first names her.
+        ['/video/bsv5/?t=477', 'January 21, 2026, at 7:57, Del. Charniele Herring (D-Alexandria)', null],
+        // As is a video without any transcript, from its name plate.
+        ['/video/bsv4/?t=117', 'March 1, 2025, at 1:57, Del. Charniele Herring (D-Alexandria)', null],
+        // A transcribed one is linked to the first passage she's credited with, excerpted from its start.
+        [
+          '/video/bsv2/?t=600',
+          'February 10, 2025, at 10:00, Del. Charniele Herring (D-Alexandria)',
+          'Thank you, Madam Speaker. The flibbertine program has served our schools well. The quillfeather fund is next.',
+        ],
+      ]);
+      await expect(page.locator('#search-video .found')).toHaveText('3 found.');
+
+      // The form has a place for words, to find when she said them.
+      await expect(page.locator('#search-video input[name="q"]')).toHaveValue('');
+      await page.locator('#search-video input[name="q"]').fill('quillfeather');
+      await page.locator('#search-video input[type="submit"]').click();
+      await page.waitForURL(/q=quillfeather/);
+      expect((await videos(page)).map((v) => v.url)).toEqual(['/video/bsv2/?t=617']);
+    });
+
+    test('a search of video that fails still has a search box', async ({ page }) => {
+      await search(page, { q: '"zorblat', type: 'video' });
+
+      await expect(page.locator('p.error')).toHaveCount(1);
+      await expect(page.locator('input[name="q"].search')).toBeVisible();
     });
 
     test('a search that finds no video lists none', async ({ page }) => {

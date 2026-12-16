@@ -2306,7 +2306,11 @@ div#content ul.day-coming-up {
 	#body-search .video-filters label:has(select[name="speaker"]) {
 		flex: 1 1 12em;
 	}
+	#body-search .video-filters label:has(input[name="q"]) {
+		flex: 1 1 100%;
+	}
 		#body-search .video-filters select,
+		#body-search .video-filters input[type="search"],
 		#body-search .video-filters input[type="date"] {
 			font: inherit;
 			font-size: 1.1em;
@@ -2319,7 +2323,8 @@ div#content ul.day-coming-up {
 			padding: 0 .25em;
 		}
 		#body-search .video-filters select[name="committee"],
-		#body-search .video-filters select[name="speaker"] {
+		#body-search .video-filters select[name="speaker"],
+		#body-search .video-filters input[name="q"] {
 			width: 100%;
 		}
 	#body-search .video-filters input[type="submit"] {
@@ -2336,6 +2341,27 @@ div#content ul.day-coming-up {
 		#body-search .video-filters input[type="submit"]:focus {
 			background-color: #c6a952;
 		}
+
+/* Search: who said a search's words, each linked to the search narrowed to them, in a row that wraps. */
+#body-search .video-speakers {
+	margin: 0 0 1em;
+}
+	/* Like the filters' labels. */
+	#body-search .video-speakers h3 {
+		margin: 0 0 .25em;
+		font-family: inherit;
+		font-size: .85em;
+		font-weight: bold;
+		color: #6b5a3e;
+	}
+	#body-search .video-speakers ul {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .25em 1.25em;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
 
 /* Search: videos, each with a picture of the moment it links to. */
 div#content ul.video-results {
