@@ -25,13 +25,37 @@ class VideoPassages
     public const MAX_SECONDS = 60;
 
     /** How far back in the stream a line's words are compared, for repeats. */
-    private const LOOKBACK = 60;
+    private const int LOOKBACK = 60;
 
     /** The captions' mark of a new speaker. */
-    private const TURN = '>>';
+    private const string TURN = '>>';
+
+    /*
+     * Who's speaking (see turns()). A legislator's turn starts TURN_LEAD seconds before they're
+     * named. Named by an on-screen name plate, it ends as Video::person_clips() has it, so that
+     * search and legislators' pages agree: a second before somebody else is named, but no sooner
+     * than TURN_MIN seconds after their name was last seen, nor later than TURN_MAX (or
+     * TURN_MAX_ALONE, if nobody else is named in the video); and their name's sightings more than
+     * TURN_GAP seconds apart are separate turns. Named in a House speaker list, it ends a second
+     * before the next person in the list starts, however long that is (or TURN_MAX after it
+     * started, for the last).
+     */
+    public const int TURN_LEAD = 5;
+    public const int TURN_GAP = 30;
+    public const int TURN_MIN = 10;
+    public const int TURN_MAX = 180;
+    public const int TURN_MAX_ALONE = 60;
+
+    /**
+     * How a House floor session's speaker list names each speaker, as rs-video-processor's
+     * MetadataIndexer stores it ("Del. Destiny LeVere Bolling"): on one line, unlike the House's
+     * old name plates, which named a delegate ("Del. ...") on one line and their district on the
+     * next, as OCR reads them.
+     */
+    private const string LISTED_NAME = '/^Del\. [^\n]+$/';
 
     /** @var array<int, array{word: string, key: string, line: int, time: float, speaker: ?int, turn: bool}> */
-    private array $stream = array();
+    private array $stream = [];
 
     /** The last legislator named as speaking. */
     private ?int $speaker = null;
@@ -53,6 +77,167 @@ class VideoPassages
             $passages->add($line);
         }
         return $passages->passages();
+    }
+
+    /**
+     * Whether a video's rows naming legislators (video_index's, of type "legislator") are a
+     * speaker list, which the House publishes for each floor session (and rs-video-processor
+     * stores as those rows), with a row for when each speaker starts. Otherwise they're from OCR
+     * of the name plates shown on screen, a row every few seconds while one is up. Nothing records
+     * which, so it's told from the rows' text: a list's every row is a LISTED_NAME.
+     *
+     * @param list<string> $texts The rows' raw_text
+     */
+    public static function is_speaker_list(string $chamber, ?int $committee_id, array $texts): bool
+    {
+        if ($chamber !== 'house' || $committee_id !== null || $texts === []) {
+            return false;
+        }
+        return array_all($texts, fn($text) => !(preg_match(self::LISTED_NAME, $text) !== 1));
+    }
+
+    /**
+     * When each legislator speaks in a video, from the rows that name them, as they begin to
+     * speak (video_index's, of type "legislator"). A row that names nobody we know (a null ID)
+     * still ends others' turns.
+     *
+     * @param list<array{0: int, 1: ?int}> $rows Each row's time (in seconds) and people.id, in
+     *     order of time
+     * @param bool $list Whether the rows are a speaker list (see is_speaker_list()), rather than
+     *     sightings of name plates
+     *
+     * @return list<array{start: int, end: int, speaker: int}> In order of start. Turns can overlap
+     *     (one starts TURN_LEAD seconds before the last one ends); see speaker_at().
+     */
+    public static function turns(array $rows, bool $list = false): array
+    {
+        $rows = array_values($rows);
+        $turns = $list ? self::listed_turns($rows) : self::sighted_turns($rows);
+        usort($turns, fn($a, $b) => $a['start'] <=> $b['start']);
+        return $turns;
+    }
+
+    /**
+     * Turns from a speaker list: each from its row to the next row at a later time.
+     *
+     * @param list<array{0: int, 1: ?int}> $rows
+     *
+     * @return list<array{start: int, end: int, speaker: int}>
+     */
+    private static function listed_turns(array $rows): array
+    {
+        $turns = [];
+        foreach ($rows as $i => [$time, $speaker]) {
+            if ($speaker === null) {
+                continue;
+            }
+            $end = $time + self::TURN_MAX;
+            for ($next = $i + 1; $next < count($rows); $next++) {
+                if ($rows[$next][0] > $time) {
+                    $end = $rows[$next][0] - 1;
+                    break;
+                }
+            }
+            $turns[] = ['start' => max(0, $time - self::TURN_LEAD), 'end' => $end, 'speaker' => (int) $speaker];
+        }
+        return $turns;
+    }
+
+    /**
+     * Turns from sightings of name plates, by Video::person_clips()'s rule.
+     *
+     * @param list<array{0: int, 1: ?int}> $rows
+     *
+     * @return list<array{start: int, end: int, speaker: int}>
+     */
+    private static function sighted_turns(array $rows): array
+    {
+        # Whom the rows name: people.ids, and null for anybody unknown.
+        $named = [];
+        foreach ($rows as [, $id]) {
+            $named[$id === null ? 'null' : (int) $id] = true;
+        }
+
+        $turns = [];
+        foreach (self::runs($rows) as [$first, , $index, $speaker]) {
+            $others = count($named) > 1 || !isset($named[$speaker]);
+            $turns[] = [
+                'start'   => max(0, $first - self::TURN_LEAD),
+                'end'     => self::turn_end($rows, $index, $speaker, $others),
+                'speaker' => $speaker,
+            ];
+        }
+        return $turns;
+    }
+
+    /**
+     * Each legislator's runs of sightings, those no more than TURN_GAP seconds apart.
+     *
+     * @param list<array{0: int, 1: ?int}> $rows
+     *
+     * @return list<array{0: int, 1: int, 2: int, 3: int}> Each run's first and last times, the last
+     *     one's index in $rows, and the legislator's people.id
+     */
+    private static function runs(array $rows): array
+    {
+        $runs = [];
+        $open = [];
+        foreach ($rows as $i => [$time, $speaker]) {
+            if ($speaker === null) {
+                continue;
+            }
+            $speaker = (int) $speaker;
+            $run = $open[$speaker] ?? null;
+            if ($run !== null && $time - $runs[$run][1] <= self::TURN_GAP) {
+                $runs[$run][1] = $time;
+                $runs[$run][2] = $i;
+            } else {
+                $open[$speaker] = count($runs);
+                $runs[] = [$time, $time, $i, $speaker];
+            }
+        }
+        return $runs;
+    }
+
+    /**
+     * When a sighted turn ends: a second before the next row that names somebody else (or nobody
+     * we know), within TURN_MIN and TURN_MAX seconds of the turn's last sighting.
+     *
+     * @param list<array{0: int, 1: ?int}> $rows
+     * @param int $index The turn's last sighting's index in $rows
+     * @param bool $others Whether the video's rows name anybody else
+     */
+    private static function turn_end(array $rows, int $index, int $speaker, bool $others): int
+    {
+        $last = $rows[$index][0];
+        $end = $last + ($others ? self::TURN_MAX : self::TURN_MAX_ALONE);
+        for ($i = $index + 1; $i < count($rows); $i++) {
+            [$time, $id] = $rows[$i];
+            if ($time > $last && ($id === null || (int) $id !== $speaker)) {
+                return min($end, max($time - 1, $last + self::TURN_MIN));
+            }
+        }
+        return $end;
+    }
+
+    /**
+     * Who's speaking at a moment, by turns(): the legislator whose turn started last, of those
+     * whose turns include it, or null.
+     *
+     * @param list<array{start: int, end: int, speaker: int}> $turns
+     */
+    public static function speaker_at(array $turns, float $time): ?int
+    {
+        $speaker = null;
+        foreach ($turns as $turn) {
+            if ($turn['start'] > $time) {
+                break;
+            }
+            if ($turn['end'] >= $time) {
+                $speaker = $turn['speaker'];
+            }
+        }
+        return $speaker;
     }
 
     /**
@@ -92,7 +277,7 @@ class VideoPassages
         if (count($words) == 0) {
             return;
         }
-        $keys = array_map(array(self::class, 'key'), $words);
+        $keys = array_map(self::key(...), $words);
 
         # A new speaker: marked as such, or a different legislator from the last one named.
         $speaker = isset($line['speaker']) ? (int) $line['speaker'] : null;
@@ -104,14 +289,14 @@ class VideoPassages
 
         $skip = $this->overlap($keys);
         for ($i = $skip; $i < count($words); $i++) {
-            $this->stream[] = array(
+            $this->stream[] = [
                 'word'    => $words[$i],
                 'key'     => $keys[$i],
                 'line'    => (int) $line['id'],
                 'time'    => (float) $line['start'],
                 'speaker' => $speaker,
                 'turn'    => $turn && $i == $skip,
-            );
+            ];
         }
     }
 
@@ -139,7 +324,7 @@ class VideoPassages
         # at the end; this is for its words followed by a word that has since been dropped).
         if (count($keys) >= 2) {
             $string = ' ' . implode(' ', $tail) . ' ';
-            if (strpos($string, ' ' . implode(' ', $keys) . ' ') !== false) {
+            if (str_contains($string, ' ' . implode(' ', $keys) . ' ')) {
                 return count($keys);
             }
         }
@@ -153,7 +338,7 @@ class VideoPassages
      */
     public function passages(): array
     {
-        $passages = array();
+        $passages = [];
         $current = null;
         $previous = '';
         foreach ($this->stream as $token) {
@@ -174,18 +359,14 @@ class VideoPassages
                 $previous = '';
                 continue;
             }
-            if ($current === null) {
-                $current = array(
-                    'id'      => $token['line'],
-                    'start'   => $token['time'],
-                    'speaker' => $token['speaker'],
-                    'words'   => array(),
-                );
-            }
+            $current ??= [
+                'id'      => $token['line'],
+                'start'   => $token['time'],
+                'speaker' => $token['speaker'],
+                'words'   => [],
+            ];
             # The passage's speaker is the first legislator named in it.
-            if ($current['speaker'] === null) {
-                $current['speaker'] = $token['speaker'];
-            }
+            $current['speaker'] ??= $token['speaker'];
             $current['words'][] = $token['word'];
             $previous = $token['word'];
         }
@@ -194,15 +375,15 @@ class VideoPassages
         }
 
         # Each ends when the next starts.
-        $result = array();
+        $result = [];
         foreach ($passages as $i => $passage) {
-            $result[] = array(
+            $result[] = [
                 'id'      => $passage['id'],
                 'start'   => $passage['start'],
                 'end'     => isset($passages[$i + 1]) ? $passages[$i + 1]['start'] : $passage['start'],
                 'speaker' => $passage['speaker'],
                 'text'    => implode(' ', $passage['words']),
-            );
+            ];
         }
         return $result;
     }

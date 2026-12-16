@@ -14,7 +14,18 @@
  *
  * Attributes: kind (1 a video, 2 a passage), file_id, date (the video's, a Unix time at midnight
  * UTC), chamber (1 the House, 2 the Senate, 0 neither), committee_id (0 for none), start and end
- * (seconds; a passage's, or 0), and speaker (a passage's first legislator, as a people.id, or 0).
+ * (seconds; a passage's, or 0), speaker (a passage's legislator, as a people.id, or 0), and
+ * speakers (a video's legislators, as people.ids: everybody named as speaking in it; a passage has
+ * none).
+ *
+ * Who says a passage is known from its transcript's lines, where Video::identify_speakers() has
+ * named them (which it hasn't since 2018), or, in a transcript that names nobody, from the
+ * video_index rows that name each legislator as they begin to speak: a House floor session's
+ * speaker list, or else OCR of the name plates shown on screen (VideoPassages::turns(), which
+ * treats each differently). A transcript divides into passages wherever the speaker changes, so each passage's speaker is that of all of it. So a legislator's passages are
+ * found by filtering on speaker (with or without words to match), the videos they speak in by
+ * filtering videos (kind 1) on speakers, whether or not they have transcripts, and who said
+ * something by faceting on speaker.
  *
  *     php video-documents.php [--config=/etc/manticoresearch/manticore.conf] [--since=UNIX_TIME]
  *
@@ -122,7 +133,8 @@ function document(int $id, array $fields, array $attributes): void
         $xml .= '<' . $name . '>' . xml($value) . '</' . $name . '>';
     }
     foreach ($attributes as $name => $value) {
-        $xml .= '<' . $name . '>' . (int) $value . '</' . $name . '>';
+        $value = is_array($value) ? implode(',', array_map(intval(...), $value)) : (int) $value;
+        $xml .= '<' . $name . '>' . $value . '</' . $name . '>';
     }
     echo $xml, "</sphinx:document>\n";
 }
@@ -137,6 +149,7 @@ foreach ($fields as $name) {
 foreach ($attributes as $name) {
     echo '<sphinx:attr name="', $name, '" type="int" bits="32"/>';
 }
+echo '<sphinx:attr name="speakers" type="multi"/>';
 echo "</sphinx:schema>\n";
 
 # The videos to include: all, or those changed since --since.
@@ -148,6 +161,45 @@ if ($since !== null) {
             UNION SELECT file_id FROM video_index WHERE date_modified >= ' . $since_sql . '
             UNION SELECT id FROM files WHERE date_created >= ' . $since_sql . ')';
 }
+
+# Who speaks when in each video (VideoPassages::turns()), from its rows that name legislators,
+# and everybody they name. They're read as they're sent (MYSQLI_USE_RESULT), since there are
+# hundreds of thousands.
+$turns = [];
+$speakers = [];
+$result = query($db, '
+    SELECT video_index.file_id, TIME_TO_SEC(video_index.time) AS time, video_index.linked_id,
+        video_index.raw_text, files.chamber, files.committee_id
+    FROM video_index
+    JOIN files ON files.id = video_index.file_id
+    WHERE video_index.type = "legislator" AND video_index.ignored = "n" AND ' . $where . '
+    ORDER BY video_index.file_id, video_index.time, video_index.id', MYSQLI_USE_RESULT);
+$file = null;
+$add_turns = function (array $file) use (&$turns, &$speakers) {
+    $list = VideoPassages::is_speaker_list($file['chamber'], $file['committee_id'], $file['texts']);
+    $turns[$file['id']] = VideoPassages::turns($file['rows'], $list);
+    $speakers[$file['id']] = array_values(array_unique(array_filter(array_column($file['rows'], 1))));
+};
+while ($row = mysqli_fetch_assoc($result)) {
+    if ($file === null || (int) $row['file_id'] !== $file['id']) {
+        if ($file !== null) {
+            $add_turns($file);
+        }
+        $file = [
+            'id'           => (int) $row['file_id'],
+            'chamber'      => (string) $row['chamber'],
+            'committee_id' => $row['committee_id'] === null ? null : (int) $row['committee_id'],
+            'rows'         => [],
+            'texts'        => [],
+        ];
+    }
+    $file['rows'][] = [(int) $row['time'], $row['linked_id'] === null ? null : (int) $row['linked_id']];
+    $file['texts'][] = $row['raw_text'];
+}
+if ($file !== null) {
+    $add_turns($file);
+}
+mysqli_free_result($result);
 
 # Each video, with what it's about, from its chyrons. Kept, by ID, for its passages' attributes.
 $videos = [];
@@ -178,6 +230,7 @@ while ($video = mysqli_fetch_assoc($result)) {
         'start'        => 0,
         'end'          => 0,
         'speaker'      => 0,
+        'speakers'     => [],
     ];
     $videos[$video['id']] = $attributes;
     document($video['id'] * ID_SPAN, [
@@ -187,13 +240,22 @@ while ($video = mysqli_fetch_assoc($result)) {
         'bills'       => $video['bills'],
         'legislators' => $video['legislators'],
         'text'        => '',
-    ], $attributes);
+    ], ['speakers' => $speakers[$video['id']] ?? []] + $attributes);
 }
 mysqli_free_result($result);
 
-/** A video's passages, as documents. */
-function passages(array $lines, array $video): void
+/**
+ * A video's passages, as documents. If its transcript names nobody as speaking, its lines are
+ * said by whoever its turns say is speaking then.
+ */
+function passages(array $lines, array $video, array $turns): void
 {
+    if (!in_array(true, array_map(fn($line) => $line['speaker'] !== null, $lines), true)) {
+        foreach ($lines as &$line) {
+            $line['speaker'] = VideoPassages::speaker_at($turns, $line['start']);
+        }
+        unset($line);
+    }
     foreach (VideoPassages::build($lines) as $number => $passage) {
         if ($number >= MAX_PASSAGES) {
             fwrite(STDERR, 'Video ' . $video['file_id'] . ' has more than ' . MAX_PASSAGES
@@ -228,7 +290,7 @@ if (count($videos) > 0) {
     while ($line = mysqli_fetch_assoc($result)) {
         if ($line['file_id'] !== $file_id) {
             if ($file_id !== null) {
-                passages($lines, $videos[$file_id]);
+                passages($lines, $videos[$file_id], $turns[$file_id] ?? []);
             }
             $file_id = $line['file_id'];
             $lines = [];
@@ -242,7 +304,7 @@ if (count($videos) > 0) {
         ];
     }
     if ($file_id !== null) {
-        passages($lines, $videos[$file_id]);
+        passages($lines, $videos[$file_id], $turns[$file_id] ?? []);
     }
     mysqli_free_result($result);
 }

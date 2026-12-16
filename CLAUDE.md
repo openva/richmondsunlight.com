@@ -153,7 +153,11 @@ and `videos_delta`, are in `deploy/manticore.conf`, rebuilt by `deploy/search-re
 timers in `deploy/systemd/`. The video indexes' documents come from `deploy/video-documents.php`
 (passages of transcripts, by `class.VideoPassages.php`), installed in `/usr/local/lib/rs-search/`.
 `search.php` runs its queries in one batch, and searchd fails the whole batch if any index is
-missing. The bills and videos indexes store words by their lemmas (`lemmatize_en_all`, so "geese"
+missing. A passage's `speaker` and a video's `speakers` are `people.id`s, mostly from the
+`video_index` rows of type `legislator` (`VideoPassages::turns()`), since transcripts haven't named
+speakers since 2018. Those rows are either a House floor session's speaker list (from the House's
+JSON, a row as each speaker starts) or OCR of name plates (a row every few seconds while one is
+shown); nothing records which, so `VideoPassages::is_speaker_list()` tells by their text. The bills and videos indexes store words by their lemmas (`lemmatize_en_all`, so "geese"
 finds "goose"), and as written, for `=geese`; the lemmatizer knows only real words, so a test of
 it needs one (see `quibbleton` in the fixtures). The tests of bills and videos search for invented words in
 `deploy/mysql/search-fixtures.sql`; those of legislators and committees use real ones, from
