@@ -26,7 +26,7 @@
 --              doesn't. ("goose" is a real word, since the lemmatizer knows only those; "quibbleton"
 --              keeps any real bill about geese out of the results.)
 --
--- Videos (files 9901 to 9903; their slugs come from zz-video-slugs.sql):
+-- Videos (files 9901 to 9905; their slugs come from zz-video-slugs.sql):
 --
 -- flibbertine  Video 9901 (a House floor session, 2025-02-10), in two passages by Charniele
 --              Herring (terms.id 327), at 10:00 and 20:03, which search lists as one result, and
@@ -38,6 +38,21 @@
 --              "gromwell tariff act" is found only once the repeats are removed.
 -- wombat       Video 9903 (House, 2025-03-01), which has no transcript, but whose chyrons name
 --              HB 9950 ("Wombat crossings; signage.") at 1:00 and Charniele Herring at 2:00.
+-- gribbleton,  Video 9904 (a House floor session, 2026-01-21), whose transcript names no speakers,
+-- vorpalish    so they're known only from its speaker list (VideoSearchIndexTest), as the House
+--              publishes it and rs-video-processor stores it, a video_index row for when each
+--              speaker starts: Nicole Cole (people.id 554, terms.id 546) at 1:00, Kimberly Pope Adams
+--              (people.id 562, terms.id 554) at 2:00, and Charniele Herring at 8:00. Cole says
+--              "gribbleton" at 0:58 (just before her entry) and 1:10; Pope Adams says "gribbleton"
+--              and "vorpalish" at 1:57, and "vorpalish" again at 6:00, four minutes into her turn,
+--              which lasts until Herring's starts; and "vorpalish" is said once more at 12:00, three
+--              minutes after Herring's entry, the list's last, by nobody known. Since 554 is Cole's
+--              people.id but Pope Adams's terms.id, taking one for the other credits the wrong one.
+-- snickersnee  Video 9905 (a Senate floor session, 2026-01-22), whose transcript names no
+--              speakers either, and whose speakers are known from OCR of name plates, a row each
+--              time one is read: Scott Surovell's at 0:30, 0:45, and 1:00, and Creigh Deeds's at
+--              6:00. Surovell says it at 0:40, and Deeds at 6:05; and it's said at 5:00, after
+--              Surovell's name plate has been gone for three minutes, by nobody known.
 --
 -- Each video's chyrons (video_index) give search a picture of the moment it links to: the
 -- screenshot indexed nearest to it. Video 9901's (naming Charniele Herring) are at 9:58 and 20:01,
@@ -153,7 +168,7 @@ VALUES
     '<p>The brumblefee fund could pay for the signs.</p><p>Summary generated automatically by OpenAI.</p>',
     '2025-02-15 00:00:00');
 
--- Videos 9901 to 9903.
+-- Videos 9901 to 9905.
 INSERT IGNORE INTO `files`
     (`id`, `chamber`, `committee_id`, `title`, `path`, `description`, `license`, `type`, `length`,
      `date`, `date_created`, `capture_directory`)
@@ -165,7 +180,11 @@ VALUES
     '/senate/committee/courts/20260120-9902/'),
 (9903,'house',NULL,'House Agriculture Subcommittee','https://archive.org/download/search-fixture-9903/9903.mp4','',
     'public domain','video','01:00:00','2025-03-01','2025-03-01 00:00:00',
-    '/house/committee/agriculture/20250301-9903/');
+    '/house/committee/agriculture/20250301-9903/'),
+(9904,'house',NULL,'House Session','https://archive.org/download/search-fixture-9904/9904.mp4','',
+    'public domain','video','01:00:00','2026-01-21','2026-01-21 00:00:00','/house/floor/20260121-9904/'),
+(9905,'senate',NULL,'Senate Session','https://archive.org/download/search-fixture-9905/9905.mp4','',
+    'public domain','video','01:00:00','2026-01-22','2026-01-22 00:00:00','/senate/floor/20260122-9905/');
 
 INSERT IGNORE INTO `video_transcript`
     (`id`, `file_id`, `text`, `time_start`, `time_end`, `new_speaker`, `legislator_id`, `date_created`)
@@ -180,7 +199,15 @@ VALUES
 (990012,9902,'We now take up the gromwell','00:05:01.00','00:05:02.00','n',NULL,'2026-01-20 00:00:00'),
 (990013,9902,'the gromwell tariff','00:05:02.00','00:05:03.00','n',NULL,'2026-01-20 00:00:00'),
 (990014,9902,'tariff act of 2026.','00:05:03.00','00:05:05.00','n',NULL,'2026-01-20 00:00:00'),
-(990015,9902,'&gt;&gt; The flibbertine question is next.','00:05:40.00','00:05:43.00','n',NULL,'2026-01-20 00:00:00');
+(990015,9902,'&gt;&gt; The flibbertine question is next.','00:05:40.00','00:05:43.00','n',NULL,'2026-01-20 00:00:00'),
+(990021,9904,'Mr. Speaker, I rise on the gribbleton bill.','00:00:58.00','00:01:02.00','y',NULL,'2026-01-21 00:00:00'),
+(990022,9904,'The gribbleton bill helps farmers.','00:01:10.00','00:01:13.00','n',NULL,'2026-01-21 00:00:00'),
+(990023,9904,'I oppose the gribbleton bill and its vorpalish amendment.','00:01:57.00','00:02:01.00','y',NULL,'2026-01-21 00:00:00'),
+(990024,9904,'The vorpalish amendment would ruin it.','00:06:00.00','00:06:03.00','y',NULL,'2026-01-21 00:00:00'),
+(990025,9904,'The vorpalish amendment is withdrawn.','00:12:00.00','00:12:03.00','y',NULL,'2026-01-21 00:00:00'),
+(990031,9905,'The snickersnee report is ready.','00:00:40.00','00:00:43.00','y',NULL,'2026-01-22 00:00:00'),
+(990032,9905,'We will return to the snickersnee report.','00:05:00.00','00:05:03.00','y',NULL,'2026-01-22 00:00:00'),
+(990033,9905,'I rise on the snickersnee report.','00:06:05.00','00:06:08.00','y',NULL,'2026-01-22 00:00:00');
 
 INSERT IGNORE INTO `video_index`
     (`id`, `file_id`, `time`, `screenshot`, `raw_text`, `type`, `linked_id`, `ignored`, `date_created`)
@@ -190,4 +217,11 @@ VALUES
 (990003,9901,'00:09:58','00000598','Del. Herring','legislator',327,'n','2025-02-10 00:00:00'),
 (990004,9901,'00:20:01','00001201','Del. Herring','legislator',327,'n','2025-02-10 00:00:00'),
 (990005,9902,'00:04:58','00000298','HB 9907','bill',995107,'n','2026-01-20 00:00:00'),
-(990006,9902,'00:05:39','00000339','HB 9907','bill',995107,'n','2026-01-20 00:00:00');
+(990006,9902,'00:05:39','00000339','HB 9907','bill',995107,'n','2026-01-20 00:00:00'),
+(990007,9904,'00:01:00','00000061','Del. Nicole T. Cole','legislator',554,'n','2026-01-21 00:00:00'),
+(990009,9904,'00:02:00','00000121','Del. Kimberly A. Pope Adams','legislator',562,'n','2026-01-21 00:00:00'),
+(990010,9904,'00:08:00','00000481','Del. Charniele L. Herring','legislator',327,'n','2026-01-21 00:00:00'),
+(990011,9905,'00:00:30','00000030','SCOTT A. SUROVELL','legislator',342,'n','2026-01-22 00:00:00'),
+(990012,9905,'00:00:45','00000045','SCOTT A. SUROVELL','legislator',342,'n','2026-01-22 00:00:00'),
+(990013,9905,'00:01:00','00000060','SCOTT A. SUROVELL a','legislator',342,'n','2026-01-22 00:00:00'),
+(990014,9905,'00:06:00','00000360','R. CREIGH DEEDS','legislator',269,'n','2026-01-22 00:00:00');

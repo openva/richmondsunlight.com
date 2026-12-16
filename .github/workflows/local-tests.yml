@@ -77,7 +77,7 @@ jobs:
           cache-from: type=gha,scope=main
 
       - name: Run Docker environment
-        run: ./docker-run.sh
+        run: ./docker-run.sh --with-sample
 
       - name: Run local tests
         run: |

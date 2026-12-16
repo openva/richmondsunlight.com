@@ -19,31 +19,18 @@ class TestLog extends Log
 
 class ImportTestDouble extends Import
 {
-    private array $mockResponses;
-    private array $mockBinaryResponses;
-    private array $mockHttpDownloads;
     public array $requests = [];
-    public array $binaryRequests = [];
     public array $httpDownloads = [];
 
-    public function __construct(array $mockResponses, array $mockBinaryResponses = [], array $mockHttpDownloads = [])
+    public function __construct(private array $mockResponses, private array $mockHttpDownloads = [])
     {
         parent::__construct(new TestLog());
-        $this->mockResponses = $mockResponses;
-        $this->mockBinaryResponses = $mockBinaryResponses;
-        $this->mockHttpDownloads = $mockHttpDownloads;
     }
 
     protected function lis_api_request($path, array $query = [])
     {
         $this->requests[] = ['path' => $path, 'query' => $query];
         return $this->mockResponses[$path] ?? [];
-    }
-
-    protected function lis_api_request_binary($path, array $query = [], string $accept = 'application/octet-stream')
-    {
-        $this->binaryRequests[] = ['path' => $path, 'query' => $query, 'accept' => $accept];
-        return $this->mockBinaryResponses[$path] ?? false;
     }
 
     protected function performHttpDownload(string $url)
@@ -91,19 +78,15 @@ class GetBillTextApiTest extends TestCase
             ],
         ];
 
-        $mockBinaryResponses = [
-            '/LegislationText/api/getdrafttextbylegislationtextidasync' => "%PDF-FAKE\n%%EOF",
-        ];
-
         $mockHttpDownloads = [
             'https://example.com/mock.pdf' => [
-                'body' => '{"TextsList":[{"DraftText":"<p>Not a PDF</p>"}]}',
-                'content_type' => 'application/json',
+                'body' => "%PDF-FAKE\n%%EOF",
+                'content_type' => 'application/pdf',
                 'status' => 200,
             ],
         ];
 
-        $import = new ImportTestDouble($mockResponse, $mockBinaryResponses, $mockHttpDownloads);
+        $import = new ImportTestDouble($mockResponse, $mockHttpDownloads);
         $import->bill_number = 'HB1';
         $import->document_number = 'HB1H1';
         return $import;
@@ -148,13 +131,6 @@ class GetBillTextApiTest extends TestCase
         $this->assertSame("%PDF-FAKE\n%%EOF", $import->get_bill_pdf_api(), 'PDF data not returned from get_bill_pdf_api');
     }
 
-    public function testGetBillPdfApiPassesLegislationTextId(): void
-    {
-        $import = $this->createImport();
-        $import->get_bill_text_api();
-        $import->get_bill_pdf_api();
-        $this->assertSame(201, $import->binaryRequests[0]['query']['legislationTextID'] ?? null, 'legislationTextID not passed when requesting PDF');
-    }
 
     public function testGetBillPdfApiCachesPdf(): void
     {
@@ -164,12 +140,142 @@ class GetBillTextApiTest extends TestCase
         $this->assertSame("%PDF-FAKE\n%%EOF", $import->pdf, 'PDF content was not cached in Import::$pdf');
     }
 
-    public function testGetBillPdfApiAttemptsPdfFileUrlFirst(): void
+    public function testGetBillPdfApiDownloadsThePdfFile(): void
     {
         $import = $this->createImport();
         $import->get_bill_text_api();
         $import->get_bill_pdf_api();
-        $this->assertSame(['https://example.com/mock.pdf'], $import->httpDownloads, 'Expected PDF FileURL to be attempted before falling back to binary endpoint');
+        $this->assertSame(['https://example.com/mock.pdf'], $import->httpDownloads, 'Expected the version\'s PDF FileURL to be downloaded');
+    }
+
+    /**
+     * A bill's versions as LIS lists them, newest first: here, a committee's amendment, which has
+     * no PDF, and the introduced text, which does. The PDF's format is given only in PDFFile.
+     */
+    private function createImportWithAmendment(array $introducedPdfFile, array $downloads = []): ImportTestDouble
+    {
+        $import = new ImportTestDouble([
+            '/LegislationText/api/getlegislationtextbyidasync' => [
+                'TextsList' => [
+                    [
+                        'LegislationTextID' => 261505,
+                        'LegislationNumber' => 'SB259',
+                        'DocumentCode' => 'SB259AS1',
+                        'Description' => 'Education and Health Amendment',
+                        'VersionDate' => '2026-01-30T14:48:00',
+                        'PDFFile' => null,
+                    ],
+                    [
+                        'LegislationTextID' => 259144,
+                        'LegislationNumber' => 'SB259',
+                        'DocumentCode' => 'SB259     ', // padded, as LIS pads older sessions' codes
+                        'Description' => 'Introduced',
+                        'VersionDate' => '2026-01-12T15:41:00',
+                        'PDFFile' => $introducedPdfFile,
+                    ],
+                ],
+            ],
+        ], $downloads);
+        $import->bill_number = 'SB259';
+        $import->document_number = null;
+        return $import;
+    }
+
+    public function testGetBillPdfApiPassesOverNewerVersionsWithoutPdfs(): void
+    {
+        $url = 'https://lis.blob.core.windows.net/files/1229757.PDF';
+        $import = $this->createImportWithAmendment(
+            [['TextFormatID' => 1, 'TextFormat' => 'PDF', 'FileURL' => $url]],
+            [$url => ['body' => "%PDF-FAKE\n%%EOF", 'content_type' => 'application/pdf', 'status' => 200]]
+        );
+        $this->assertSame("%PDF-FAKE\n%%EOF", $import->get_bill_pdf_api());
+        $this->assertSame([$url], $import->httpDownloads);
+        $this->assertSame('SB259', $import->document_number);
+    }
+
+    public function testGetBillPdfApiReturnsNullWhenNoVersionHasAPdf(): void
+    {
+        $import = $this->createImportWithAmendment([]);
+        $this->assertNull($import->get_bill_pdf_api());
+        $this->assertSame([], $import->httpDownloads);
+    }
+
+    public function testGetBillPdfApiAsksForAllVersionsWhenOneIsNamed(): void
+    {
+        $import = $this->createImport();
+        $import->get_bill_pdf_api();
+        $query = $import->requests[0]['query'];
+        $this->assertArrayNotHasKey('IsActive', $query, 'IsActive hides superseded versions');
+        $this->assertArrayNotHasKey('documentNumber', $query, 'LIS\'s filter misses padded codes');
+    }
+
+    public function testGetBillPdfApiFindsANamedVersionWhoseCodeIsPadded(): void
+    {
+        $url = 'https://lis.blob.core.windows.net/files/1229757.PDF';
+        $import = $this->createImportWithAmendment(
+            [['TextFormatID' => 1, 'TextFormat' => 'PDF', 'FileURL' => $url]],
+            [$url => ['body' => "%PDF-FAKE\n%%EOF", 'content_type' => 'application/pdf', 'status' => 200]]
+        );
+        $import->document_number = 'SB259';
+        $this->assertSame("%PDF-FAKE\n%%EOF", $import->get_bill_pdf_api());
+        $this->assertSame('SB259', $import->document_number);
+    }
+
+    public function testGetBillPdfApiAsksForActiveVersionsWhenNoneIsNamed(): void
+    {
+        $import = $this->createImportWithAmendment([]);
+        $import->get_bill_pdf_api();
+        $this->assertSame('true', $import->requests[0]['query']['IsActive'] ?? null);
+        $this->assertArrayNotHasKey('documentNumber', $import->requests[0]['query']);
+    }
+
+    public function testGetBillPdfApiReturnsNullWhenTheNamedVersionHasNoPdf(): void
+    {
+        $url = 'https://lis.blob.core.windows.net/files/1229757.PDF';
+        $import = $this->createImportWithAmendment(
+            [['TextFormatID' => 1, 'TextFormat' => 'PDF', 'FileURL' => $url]],
+            [$url => ['body' => "%PDF-FAKE\n%%EOF", 'content_type' => 'application/pdf', 'status' => 200]]
+        );
+        $import->document_number = 'sb259as1';
+        $this->assertNull($import->get_bill_pdf_api(), 'another version\'s PDF must not stand in for it');
+        $this->assertSame([], $import->httpDownloads);
+    }
+
+    public function testGetBillPdfApiGetsTheNamedVersion(): void
+    {
+        $url = 'https://lis.blob.core.windows.net/files/1229757.PDF';
+        $import = $this->createImportWithAmendment(
+            [['TextFormatID' => 1, 'TextFormat' => 'PDF', 'FileURL' => $url]],
+            [$url => ['body' => "%PDF-FAKE\n%%EOF", 'content_type' => 'application/pdf', 'status' => 200]]
+        );
+        $import->document_number = 'SB259';
+        $this->assertSame("%PDF-FAKE\n%%EOF", $import->get_bill_pdf_api());
+    }
+
+    public function testGetBillPdfApiReturnsNullWhenLisDoesntListTheNamedVersion(): void
+    {
+        $import = $this->createImportWithAmendment([]);
+        $import->document_number = 'SB259ER';
+        $this->assertNull($import->get_bill_pdf_api());
+        $this->assertSame(1, count($import->requests), 'no retry for some other version');
+    }
+
+    public function testGetBillPdfApiFailsWhenLisListsNoVersions(): void
+    {
+        $import = new ImportTestDouble([]);
+        $import->bill_number = 'SB259';
+        $import->document_number = 'SB259';
+        $this->assertFalse($import->get_bill_pdf_api());
+    }
+
+    public function testGetBillPdfApiFailsWhenThePdfFileIsntAPdf(): void
+    {
+        $url = 'https://lis.blob.core.windows.net/files/1229757.PDF';
+        $import = $this->createImportWithAmendment(
+            [['TextFormatID' => 1, 'TextFormat' => 'PDF', 'FileURL' => $url]],
+            [$url => ['body' => '<html>Not found</html>', 'content_type' => 'text/html', 'status' => 200]]
+        );
+        $this->assertFalse($import->get_bill_pdf_api());
     }
 
     // --- get_bill_pdf_api() with destination path ---

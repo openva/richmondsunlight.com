@@ -111,12 +111,36 @@ fi
 # manticore.conf.)
 # If either is new (not yet served), each is built on its own: one already served is swapped in, and
 # a new one is served once searchd restarts.
+#
+# When searchd swaps in both at once, the delta's kill-list isn't applied to the new index (whatever
+# Manticore's manual says of rotating a kill-list's target), so both copies of each bill in the delta
+# are counted: a search's total_found, and so its pages, can be twice what there is. So once both
+# are in, the delta is built and swapped in again on its own, which applies it, as each delta run
+# does. (With the same $SINCE, it has every bill it had, so none of bills's copies is left hidden.)
 pair() {
     if served "$1" && served "$2"; then
-        index "$1" "$2"
+        index "$1" "$2" || return
+        rotated "$1" "$2" || return
+        index "$2"
     else
         index "$1" && index "$2"
     fi
+}
+
+# Wait (for up to five minutes) until searchd has swapped in the given indexes, after indexer has
+# signaled it to, which it does once it has loaded them: until it has renamed their new files.
+rotated() {
+    local name tries waiting
+    for (( tries = 0; tries < 3000; tries++ )); do
+        waiting=false
+        for name in "$@"; do
+            if [[ -e "$DATA/$name.new.sph" ]]; then waiting=true; fi
+        done
+        if [[ "$waiting" = false ]]; then return 0; fi
+        sleep 0.1
+    done
+    echo "searchd hasn't swapped in $* after five minutes" >&2
+    return 1
 }
 
 SINCE=$(( $(date +%s) - OVERLAP ))

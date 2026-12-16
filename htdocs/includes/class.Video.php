@@ -961,12 +961,15 @@ class Video
      * Get every clip of a legislator speaking, from floor sessions and committee meetings, in
      * chronological order.
      *
-     * Clips come from the chyrons that identify speakers (video_index), which rs-video-processor
-     * records, and, for recordings that predate that, from the older video_clips table. A chyron
-     * appears only as somebody begins to speak, so each clip runs from just before this
-     * legislator is identified until the next speaker is identified (up to three minutes after
-     * this legislator was last identified, or one minute when there's no record of other
-     * speakers). Each clip also names the bill under discussion: the one recorded in video_clips,
+     * Clips come from the rows that identify speakers (video_index), which rs-video-processor
+     * records, and, for recordings that predate that, from the older video_clips table. A
+     * speaker is identified only as they begin to speak, so each clip runs from just before this
+     * legislator is identified until the next speaker is. Identified by OCR of the name plates on
+     * screen, which are read every few seconds while they're shown, a clip runs up to three
+     * minutes after this legislator's was last read (or one minute when there's no record of
+     * other speakers). Identified by a House floor session's speaker list, which has an entry
+     * only as each speaker starts (VideoPassages::is_speaker_list()), it runs until the next
+     * entry, however long that is (or three minutes, after the last). Each clip also names the bill under discussion: the one recorded in video_clips,
      * or else the one whose chyron was shown in the five minutes beforehand.
      *
      * @param int $person_id The legislator's people.id
@@ -1021,22 +1024,41 @@ class Video
         $file_ids = implode(',', array_unique(array_column($segments, 'file_id')));
 
         $files = [];
-        $result = mysqli_query($GLOBALS['db'], 'SELECT id, slug, path, date, chamber, title
+        $result = mysqli_query($GLOBALS['db'], 'SELECT id, slug, path, date, chamber, committee_id, title
             FROM files
             WHERE id IN (' . $file_ids . ')');
         while ($result && $file = mysqli_fetch_assoc($result)) {
             $files[(int) $file['id']] = $file;
         }
 
-        // When other people were identified as speaking in these recordings.
+        // When other people were identified as speaking in these recordings, and which
+        // recordings' speakers are a House speaker list (see VideoPassages::is_speaker_list()),
+        // with when each entry in it starts. They're read as they're sent (MYSQLI_USE_RESULT),
+        // since the name plates in a senator's recordings are read every few seconds.
         $others = [];
-        $result = mysqli_query($GLOBALS['db'], 'SELECT file_id, TIME_TO_SEC(time) AS seconds
+        $listed = [];
+        $entries = [];
+        $result = mysqli_query($GLOBALS['db'], 'SELECT file_id, TIME_TO_SEC(time) AS seconds, linked_id, raw_text
             FROM video_index
-            WHERE file_id IN (' . $file_ids . ') AND ignored != "y"
-                AND type = "legislator" AND (linked_id IS NULL OR linked_id != ' . $person_id . ')
-            ORDER BY file_id ASC, time ASC');
+            WHERE file_id IN (' . $file_ids . ') AND ignored != "y" AND type = "legislator"
+            ORDER BY file_id ASC, time ASC', MYSQLI_USE_RESULT);
         while ($result && $row = mysqli_fetch_assoc($result)) {
-            $others[(int) $row['file_id']][] = (int) $row['seconds'];
+            $file_id = (int) $row['file_id'];
+            if ($row['linked_id'] === null || (int) $row['linked_id'] !== $person_id) {
+                $others[$file_id][] = (int) $row['seconds'];
+            }
+            $file = $files[$file_id] ?? null;
+            if ($file === null || !VideoPassages::may_have_speaker_list(
+                $file['chamber'],
+                $file['committee_id'] === null ? null : (int) $file['committee_id']
+            )) {
+                continue;
+            }
+            $listed[$file_id] = ($listed[$file_id] ?? true) && VideoPassages::is_listed_name($row['raw_text']);
+            $entries[$file_id][] = (int) $row['seconds'];
+        }
+        if ($result) {
+            mysqli_free_result($result);
         }
 
         // When bills were taken up in these recordings, as runs of each bill's chyron: its first
@@ -1080,11 +1102,22 @@ class Video
                 continue;
             }
 
-            $end = $segment['last'] + (isset($others[$segment['file_id']]) ? 180 : 60);
-            foreach ($others[$segment['file_id']] ?? [] as $time) {
-                if ($time > $segment['last']) {
-                    $end = min($end, max($time - 1, $segment['last'] + 10));
-                    break;
+            if ($listed[$segment['file_id']] ?? false) {
+                // A speaker list's entry lasts until the next one starts, however long that is.
+                $end = $segment['last'] + VideoPassages::TURN_MAX;
+                foreach ($entries[$segment['file_id']] as $time) {
+                    if ($time > $segment['last']) {
+                        $end = $time - 1;
+                        break;
+                    }
+                }
+            } else {
+                $end = $segment['last'] + (isset($others[$segment['file_id']]) ? 180 : 60);
+                foreach ($others[$segment['file_id']] ?? [] as $time) {
+                    if ($time > $segment['last']) {
+                        $end = min($end, max($time - 1, $segment['last'] + 10));
+                        break;
+                    }
                 }
             }
             $start = max(0, $segment['first'] - 5);

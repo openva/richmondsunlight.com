@@ -15,16 +15,16 @@ use PHPUnit\Framework\TestCase;
 class VideoApiTest extends TestCase
 {
     /** Higher than any video's ID (files.id is a smallint). */
-    private const FILE_ID = 65500;
-    private const SLUG = 'zzz9';
+    private const int FILE_ID = 65500;
+    private const string SLUG = 'zzz9';
 
-    private const COLE = 554;
-    private const COLE_TERM = 546;
-    private const POPE_ADAMS = 562;
+    private const int COLE = 554;
+    private const int COLE_TERM = 546;
+    private const int POPE_ADAMS = 562;
 
     /** 2025's HB2049, and HB1561. */
-    private const BILL = 77600;
-    private const LAST_BILL = 76924;
+    private const int BILL = 77600;
+    private const int LAST_BILL = 76924;
 
     protected function setUp(): void
     {
@@ -181,6 +181,35 @@ class VideoApiTest extends TestCase
         $this->assertSame(175, $clips[0]['start']);
         // Nobody speaks after her, so three minutes after she's last identified.
         $this->assertSame(185 + 180, $clips[0]['end']);
+    }
+
+    /**
+     * The video's speakers are the House's speaker list (each named "Del. ..."), with an entry
+     * only as each starts, so a clip lasts until the next entry, however long that is: here, Cole's
+     * second entry, seven minutes after Pope Adams's. Read from name plates, as in a Senate
+     * session, the same rows would end her clip three minutes after she was last identified.
+     */
+    public function testAListedSpeakersClipLastsUntilTheNextEntry(): void
+    {
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'INSERT INTO video_index SET file_id = ?, time = "00:10:00", screenshot = "601",
+                raw_text = "Del. Nicole Cole", type = "legislator", linked_id = ?, date_created = NOW()',
+            [self::FILE_ID, self::COLE]
+        );
+        $end = function (): int {
+            $clips = array_values(array_filter(
+                Video::person_clips(self::POPE_ADAMS),
+                fn($clip) => $clip['file_id'] === self::FILE_ID
+            ));
+            $this->assertCount(1, $clips);
+            return $clips[0]['end'];
+        };
+
+        $this->assertSame(599, $end());
+
+        mysqli_execute_query($GLOBALS['db'], 'UPDATE files SET chamber = "senate" WHERE id = ?', [self::FILE_ID]);
+        $this->assertSame(185 + 180, $end());
     }
 
     /**

@@ -292,6 +292,37 @@ jobs:
       - name: Unzip codebase
         run: unzip -q codebase.zip && rm codebase.zip
 
+      # phpMyAdmin, in htdocs/admin/phpmyadmin/, at its latest release, which is kept in the cache so
+      # that it's downloaded from phpmyadmin.net only once per release. See deploy/phpmyadmin/install.sh.
+      - name: Find phpMyAdmin's latest release
+        id: pma
+        run: |
+          version=$(curl -fsS --retry 3 --max-time 30 https://www.phpmyadmin.net/home_page/version.json | jq -r .version) || version=
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::warning::Couldn't find phpMyAdmin's latest release, so the one cached is installed."
+            version=unknown
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # If this release isn't cached, the last one cached (restore-keys), to fall back on
+      - name: Restore phpMyAdmin from the cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/phpmyadmin-release
+          key: phpmyadmin-${{ steps.pma.outputs.version }}
+          restore-keys: phpmyadmin-
+
+      - name: Install phpMyAdmin
+        id: pma_install
+        run: bash deploy/phpmyadmin/install.sh "${{ steps.pma.outputs.version }}" "$HOME/phpmyadmin-release"
+
+      - name: Save phpMyAdmin to the cache
+        if: steps.pma_install.outputs.downloaded == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/phpmyadmin-release
+          key: phpmyadmin-${{ steps.pma.outputs.version }}
+
       # Each secret is passed explicitly, and only to this one step.
       - name: Populate secrets
         env:
@@ -318,6 +349,7 @@ jobs:
           AWS_SES_SMTP_PASSWORD: ${{ secrets.AWS_SES_SMTP_PASSWORD }}
           AWS_ACCESS_KEY: ${{ secrets.AWS_ACCESS_KEY }}
           AWS_SECRET_KEY: ${{ secrets.AWS_SECRET_KEY }}
+          PMA_BLOWFISH_SECRET: ${{ secrets.PMA_BLOWFISH_SECRET }}
         run: bash deploy/config_variables.sh
 
       - name: Configure AWS Credentials
