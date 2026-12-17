@@ -970,13 +970,26 @@ $code_sections = bill_sections($bill['id']);
 if ($code_sections !== false) {
     // A section that isn't in the current Code (one the bill creates, or one since repealed or
     // renumbered) has nothing on vacode.org to link to.
+    // Each link's tooltip (see the template's script) shows the section's catch line, and the
+    // title, chapter, and so on, that it's in.
+    $units = code_section_units(array_column($code_sections, 'section_number'));
     $cited = [];
     foreach ($code_sections as $section) {
         $number = '§&nbsp;' . htmlspecialchars($section['section_number']);
-        $cited[] = $section['in_code']
-            ? '<a href="' . htmlspecialchars($section['url']) . '" class="code" title="'
-                . htmlspecialchars((string) $section['catch_line']) . '">' . $number . '</a>'
-            : '<span class="code" title="Not in the current Code of Virginia">' . $number . '</span>';
+        if (!$section['in_code']) {
+            $cited[] = '<span class="code" title="Not in the current Code of Virginia">' . $number . '</span>';
+            continue;
+        }
+        $location = array_map(
+            static fn(array $unit): string => ucfirst($unit['label']) . ' ' . $unit['identifier']
+                . ($unit['name'] !== null && $unit['name'] !== '' ? ', ' . $unit['name'] : ''),
+            $units[$section['section_number']] ?? []
+        );
+        $cited[] = '<a href="' . htmlspecialchars($section['url']) . '" class="code"'
+            . ' data-section="' . htmlspecialchars($section['section_number']) . '"'
+            . ' data-catch-line="' . htmlspecialchars((string) $section['catch_line']) . '"'
+            . ' data-location="' . htmlspecialchars(json_encode($location)) . '"'
+            . ' data-cited-by="' . $section['cited_by'] . '">' . $number . '</a>';
     }
     $page_body .= ' <em>Amends ' . implode(', ', $cited)
         . ' of the <a href="https://vacode.org/">Code of Virginia</a>.';
