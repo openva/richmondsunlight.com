@@ -70,6 +70,10 @@ if [[ "$MEMCACHED_RESTART" -eq 1 ]] && systemctl is-active --quiet memcached; th
     sudo systemctl restart memcached
 fi
 
+# The directory for visitors' sessions, a SQLite database for each site (see PHP_SESSIONS_DB in
+# htdocs/includes/settings-default.inc.php), which only Apache may read.
+sudo install -d -o www-data -g www-data -m 750 /var/lib/rs-sessions
+
 # Set up Apache, if need be.
 SITE_SET_UP="$(sudo apache2ctl -S 2>&1 |grep -c " $SITE_URL ")"
 if [ "$SITE_SET_UP" -eq "0" ]; then

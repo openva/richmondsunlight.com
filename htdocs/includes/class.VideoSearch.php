@@ -25,6 +25,16 @@ class VideoSearch
     public const LEAD = 3;
 
     /**
+     * How a search for a speaker without any words orders its results: the newest videos first,
+     * each represented by the first passage the speaker is credited with, or, in a video without a
+     * transcript, by the video itself.
+     */
+    public const SPEAKER_SORT = 'date DESC, kind DESC, start ASC';
+
+    /** How many legislators a search lists as having said its words. */
+    public const SPEAKERS_LISTED = 10;
+
+    /**
      * The filters given in a request, validated: chamber ("house" or "senate"), from and to
      * (YYYY-MM-DD), committee (a committees.id), and speaker (a legislator's shortname). Anything
      * not valid is left out.
@@ -62,11 +72,14 @@ class VideoSearch
     }
 
     /**
-     * Narrow a search to the filters. (A speaker is a passage's, so filtering by one leaves out
-     * the videos' own documents.)
+     * Narrow a search to the filters. A search for words with a speaker finds the passages in which
+     * that speaker said them (a speaker is a passage's), leaving out the videos' own documents. A
+     * search for a speaker alone also finds the videos they speak in (their "speakers"), since many
+     * videos have no transcript, and so no passages.
      */
-    public static function apply(SphinxClient $manticore, array $filters): void
+    public static function apply(SphinxClient $manticore, array $filters, bool $words = true): void
     {
+        $manticore->SetSelect('*');
         if (isset($filters['chamber'])) {
             $manticore->SetFilter('chamber', [self::CHAMBERS[$filters['chamber']]]);
         }
@@ -80,9 +93,76 @@ class VideoSearch
         if (isset($filters['committee'])) {
             $manticore->SetFilter('committee_id', [$filters['committee']]);
         }
-        if (isset($filters['speaker_id'])) {
+        if (isset($filters['speaker_id']) && $words) {
             $manticore->SetFilter('speaker', [$filters['speaker_id']]);
+        } elseif (isset($filters['speaker_id'])) {
+            $id = (int) $filters['speaker_id'];
+            $manticore->SetSelect('*, speaker = ' . $id . ' OR IN(speakers, ' . $id . ') AS by_speaker');
+            $manticore->SetFilter('by_speaker', [1]);
         }
+    }
+
+    /**
+     * Set up a search for who said a query's words, in the videos that the filters (but for any
+     * speaker) leave: each legislator credited with a passage that has them, with the number of
+     * videos (@distinct) and of passages (@count), the most videos first.
+     */
+    public static function apply_speakers(SphinxClient $manticore, array $filters): void
+    {
+        $manticore->ResetFilters();
+        $manticore->ResetGroupBy();
+        $manticore->SetLimits(0, self::SPEAKERS_LISTED);
+        $manticore->SetSortMode(SPH_SORT_RELEVANCE);
+        unset($filters['speaker'], $filters['speaker_id']);
+        self::apply($manticore, $filters);
+        $manticore->SetFilter('speaker', [0], true);
+        $manticore->SetGroupBy('speaker', SPH_GROUPBY_ATTR, '@distinct DESC, @count DESC');
+        $manticore->SetGroupDistinct('file_id');
+    }
+
+    /**
+     * The legislators who said a query's words, from apply_speakers()'s matches, as a list, each
+     * named as in their latest term and linked to the search narrowed to them.
+     */
+    public static function speakers_html(array $matches, string $q, array $filters): string
+    {
+        $videos = [];
+        foreach ($matches as $match) {
+            $videos[(int) $match['attrs']['speaker']] = (int) $match['attrs']['@distinct'];
+        }
+        if (count($videos) == 0) {
+            return '';
+        }
+
+        # Each legislator's shortname and name, in their latest term (overwriting their earlier ones).
+        $people = [];
+        $result = mysqli_query($GLOBALS['db'], 'SELECT people.id, people.shortname, terms.name_formatted
+            FROM people
+            JOIN terms ON terms.person_id = people.id
+            WHERE people.id IN (' . implode(',', array_keys($videos)) . ')
+            ORDER BY terms.date_started');
+        while ($result && $row = mysqli_fetch_assoc($result)) {
+            $people[(int) $row['id']] = $row;
+        }
+
+        unset($filters['speaker'], $filters['speaker_id']);
+        $html = '';
+        foreach ($videos as $id => $count) {
+            if (!isset($people[$id])) {
+                continue;
+            }
+            $url = '/search/?q=' . urlencode($q) . '&amp;type=video'
+                . self::query_string($filters + ['speaker' => $people[$id]['shortname']]);
+            $html .= '
+					<li><a href="' . $url . '">' . htmlspecialchars($people[$id]['name_formatted']) . '</a>
+						<span class="note">in ' . $count . ' ' . ($count == 1 ? 'video' : 'videos') . '</span></li>';
+        }
+        return $html === '' ? '' : '
+			<div class="video-speakers">
+				<h3>Who said it</h3>
+				<ul>' . $html . '
+				</ul>
+			</div>';
     }
 
     /**
@@ -141,15 +221,18 @@ class VideoSearch
      * A passage links to the line in which one of the query's words is first said, or to the
      * passage's start. A video found by a bill or legislator that its chyrons name links to that
      * chyron's first appearance, with the chyron as its excerpt. Either starts LEAD seconds early.
-     * A video found only by its title, committee, or description links to its start.
+     * A video found only by its title, committee, or description links to its start. A video
+     * found by a speaker alone (with no words) links to where the speaker is first named, and its
+     * passages, which have nothing to highlight, are excerpted from their start.
      *
      * @param array $matches The search's matches (its "matches"), keyed by document ID
      * @param string $q The query
      * @param array $options BuildExcerpts's options
+     * @param ?int $speaker_id The speaker searched for, if searched for without any words
      *
      * @return list<array{url: string, title: string, date: string, at: ?string, speaker: ?string, image: ?string, excerpt: string}>
      */
-    public static function results(array $matches, SphinxClient $manticore, string $q, string $excerpt_query, array $options): array
+    public static function results(array $matches, SphinxClient $manticore, string $q, string $excerpt_query, array $options, ?int $speaker_id = null): array
     {
         if (count($matches) == 0) {
             return [];
@@ -193,6 +276,9 @@ class VideoSearch
                     }
                 }
                 $image = self::frame_near($file_id, $video['capture_directory'], $moment);
+            } elseif ($speaker_id !== null && count($words) == 0) {
+                $moment = self::first_named($file_id, $speaker_id);
+                $image = self::frame_near($file_id, $video['capture_directory'], $moment ?? 0);
             } else {
                 $chyron = self::chyron($file_id, $words, $video['date']);
                 if ($chyron !== null) {
@@ -209,8 +295,11 @@ class VideoSearch
                 'title'   => Video::meeting_label($video['title'], $video['chamber']),
                 'date'    => date('F j, Y', strtotime($video['date'])),
                 'at'      => $moment !== null ? Video::clock($moment) : null,
-                'speaker' => $attrs['kind'] == self::KIND_PASSAGE && $attrs['speaker'] > 0
-                    ? self::speaker((int) $attrs['speaker'], $video['date']) : null,
+                'speaker' => match (true) {
+                    $attrs['kind'] == self::KIND_PASSAGE && $attrs['speaker'] > 0 => self::speaker((int) $attrs['speaker'], $video['date']),
+                    $speaker_id !== null && count($words) == 0                     => self::speaker($speaker_id, $video['date']),
+                    default                                                        => null,
+                },
                 'image'   => $image,
                 'excerpt' => '',
             ];
@@ -220,7 +309,11 @@ class VideoSearch
             }
         }
 
-        if (count($documents) > 0) {
+        if ($excerpt_query === '') {
+            foreach ($documents as $i => $text) {
+                $results[$i]['excerpt'] = htmlspecialchars(mb_strimwidth($text, 0, 250, '…'));
+            }
+        } elseif (count($documents) > 0) {
             $built = $manticore->BuildExcerpts(array_values($documents), 'videos', $excerpt_query, $options);
             if (is_array($built)) {
                 foreach (array_combine(array_keys($documents), $built) as $i => $excerpt) {
@@ -347,6 +440,20 @@ class VideoSearch
     }
 
     /**
+     * When a legislator is first named in a video (by its speaker list or a name plate), LEAD
+     * seconds early, or null if they never are.
+     */
+    private static function first_named(int $file_id, int $person_id): ?int
+    {
+        $result = mysqli_query($GLOBALS['db'], 'SELECT MIN(TIME_TO_SEC(time)) AS seconds
+            FROM video_index
+            WHERE file_id = ' . $file_id . ' AND type = "legislator" AND linked_id = ' . $person_id . '
+                AND ignored = "n"');
+        $row = $result ? mysqli_fetch_assoc($result) : null;
+        return isset($row['seconds']) ? max(0, (int) $row['seconds'] - self::LEAD) : null;
+    }
+
+    /**
      * A picture of a moment in a video: the screenshot that the video processor indexed nearest to
      * it (the indexed ones are known to exist, unlike others; see Video::summary()), or null if
      * there is none.
@@ -421,8 +528,8 @@ class VideoSearch
     }
 
     /**
-     * A form to narrow the results: by chamber, dates, committee (current ones), and speaker (anybody
-     * who has ever served, by chamber).
+     * A form to search video: for words, narrowed by chamber, dates, committee (current ones), and
+     * speaker (anybody who has ever served, by chamber), or for everything a speaker said.
      */
     public static function form_html(string $q, array $filters): string
     {
@@ -474,7 +581,7 @@ class VideoSearch
 
         return '
 			<form method="get" action="/search/" class="video-filters">
-				<input type="hidden" name="q" value="' . htmlspecialchars($q) . '" />
+				<label>Words <input type="search" name="q" value="' . htmlspecialchars($q) . '" /></label>
 				<input type="hidden" name="type" value="video" />
 				<label>Chamber <select name="chamber">' . $chambers . '</select></label>
 				<label>From <input type="date" name="from" value="' . htmlspecialchars($filters['from'] ?? '') . '" /></label>

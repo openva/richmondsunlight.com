@@ -1059,6 +1059,81 @@ function bill_sections($bill_id)
     return $sections;
 }
 
+/**
+ * The units of the Code of Virginia that each of these sections is in, from its title down to the
+ * smallest (code_sections.structure_token, and code_structure), for those that are in the Code.
+ *
+ * @param list<string> $section_numbers
+ * @return array<string, list<array{label: string, identifier: string, name: ?string}>> Section
+ *     number => its units, title first. A section that isn't in the Code isn't included.
+ */
+function code_section_units(array $section_numbers): array
+{
+    if ($section_numbers === []) {
+        return [];
+    }
+
+    $placeholders = implode(',', array_fill(0, count($section_numbers), '?'));
+    $result = mysqli_execute_query(
+        $GLOBALS['db'],
+        'SELECT section_number, structure_token FROM code_sections
+        WHERE section_number IN (' . $placeholders . ') AND structure_token IS NOT NULL',
+        array_values($section_numbers)
+    );
+    if ($result === false) {
+        return [];
+    }
+    $tokens = [];
+    while ($row = mysqli_fetch_assoc($result)) {
+        $tokens[$row['section_number']] = $row['structure_token'];
+    }
+    if ($tokens === []) {
+        return [];
+    }
+
+    // The units, and those above them, which are at most five deep.
+    $units = [];
+    $wanted = array_unique(array_values($tokens));
+    for ($depth = 0; $wanted !== [] && $depth < 8; $depth++) {
+        $result = mysqli_execute_query(
+            $GLOBALS['db'],
+            'SELECT token, parent_token, label, identifier, name FROM code_structure
+            WHERE token IN (' . implode(',', array_fill(0, count($wanted), '?')) . ')',
+            array_values($wanted)
+        );
+        if ($result === false) {
+            break;
+        }
+        $wanted = [];
+        while ($unit = mysqli_fetch_assoc($result)) {
+            $units[$unit['token']] = $unit;
+            if ($unit['parent_token'] !== null && !isset($units[$unit['parent_token']])) {
+                $wanted[] = $unit['parent_token'];
+            }
+        }
+        $wanted = array_values(array_unique($wanted));
+    }
+
+    $ancestry = [];
+    foreach ($tokens as $number => $token) {
+        $chain = [];
+        while ($token !== null && isset($units[$token]) && count($chain) < 8) {
+            $unit = $units[$token];
+            array_unshift($chain, [
+                'label' => $unit['label'],
+                'identifier' => $unit['identifier'],
+                'name' => $unit['name'],
+            ]);
+            $token = $unit['parent_token'];
+        }
+        if ($chain !== []) {
+            $ancestry[$number] = $chain;
+        }
+    }
+
+    return $ancestry;
+}
+
 # This is relied on by usort() in bill-full-text.php.
 function sort_by_length($a, $b)
 {

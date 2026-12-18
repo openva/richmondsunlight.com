@@ -6,14 +6,10 @@ php_value log_errors On
 
 php_value include_path ".:includes/"
 
-# Persist sessions in Memcached instead of local disk
-php_value session.save_handler memcached
-php_value session.save_path "127.0.0.1:11211"
-
 # Instruct browsers to cache and proxies not to cache. Affects only PHP. A visitor stays logged in
-# for three months (92 days) from when they log in: the session's cookie lasts that long, and so
-# does the session in Memcached (which PHP's memcached session handler gives an absolute expiry,
-# since Memcached reads anything over 30 days as a date).
+# for three months (92 days) from when they log in: the session's cookie lasts that long, and the
+# session itself lasts until it's gone unused that long. Sessions are kept in a SQLite database
+# (see PHP_SESSIONS_DB in includes/settings-default.inc.php).
 php_value session.cache_limiter private
 php_value session.gc_maxlifetime 7948800
 php_value session.cache_expire 2592000

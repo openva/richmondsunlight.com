@@ -62,6 +62,9 @@ php deploy/day-highlights.php 2026-01-26 || echo "Couldn't choose the highlights
 mkdir -p logs
 chmod 777 logs
 
+# Create the directory for the sessions database (see settings-docker.inc.php), writable by Apache.
+install -d -o www-data -g www-data -m 750 /var/lib/rs-sessions
+
 # Create a test admin password for the HTTP-Basic-protected /admin/ directory.
 # The .htaccess hardcodes the path as /var/www/richmondsunlight.com/htdocs/admin/.users;
 # create the file there so Apache can validate credentials. Password is "password123".

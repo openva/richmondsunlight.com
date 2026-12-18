@@ -731,7 +731,9 @@ class Import
                 static fn(array $item) => strcasecmp(trim((string) ($item['DocumentCode'] ?? '')), $version) === 0
             ));
             if (empty($items)) {
-                $this->log->put('LIS doesn\'t list ' . $version . ' among the versions of ' . $this->bill_number . '.', 3);
+                $this->log->put('LIS doesn\'t list ' . $version . ' among the versions of ' . $this->bill_number
+                    . ', so its PDF can\'t be retrieved. We have its text, but LIS no longer has a version by that'
+                    . ' name (often a proposed committee substitute).', 3);
                 return null;
             }
         }

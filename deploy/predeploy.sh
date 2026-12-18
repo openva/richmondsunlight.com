@@ -21,7 +21,7 @@ if [ "$SITE_SET_UP" -eq "0" ]; then
     sudo DEBIAN_FRONTEND=noninteractive apt -y upgrade
     sudo DEBIAN_FRONTEND=noninteractive apt install -y apache2 curl geoip-database git gzip \
     unzip openssl mysql-client memcached \
-    php php-mysql php-curl php-mbstring php-xml php-memcached php-gd \
+    php php-mysql php-curl php-mbstring php-xml php-memcached php-gd php-sqlite3 \
     wget certbot \
     python3-certbot-apache imagemagick
 
@@ -83,6 +83,13 @@ case "${DEPLOYMENT_GROUP_NAME:-}" in
 esac
 if [[ -n "$PMA_PATH" && -d "$PMA_PATH" && ! -f "$PMA_PATH/.deployed-version" ]]; then
     sudo rm -rf "$PMA_PATH"
+fi
+
+# PHP's SQLite driver, which keeps visitors' sessions (see htdocs/includes/class.SqliteSessionHandler.php),
+# on a server set up before it was needed. Apache loads PHP's extensions only when it starts.
+if ! php -m | grep -qx pdo_sqlite; then
+    sudo DEBIAN_FRONTEND=noninteractive apt install -y php-sqlite3
+    sudo systemctl restart apache2
 fi
 
 # mod_pagespeed is no longer used: its rewriting of caching headers kept Cloudflare from caching pages

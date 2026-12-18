@@ -81,9 +81,18 @@ rs_define('COMMENTS_PER_FIVE_MINUTES', 1000);
 rs_define('MEMCACHED_SERVER', 'memcached');
 rs_define('MEMCACHED_PORT', '11211');
 
-# Configure PHP sessions to use Memcached
-ini_set('session.save_handler', 'memcached');
-ini_set('session.save_path', MEMCACHED_SERVER . ':' . MEMCACHED_PORT);
+# Keep visitors' sessions in a SQLite database, as production does (see settings-default.inc.php).
+# The tests, run by root, start sessions too, and get a database of their own: one that root made
+# would be one that Apache couldn't write to. docker-setup-site.sh makes /var/lib/rs-sessions/.
+rs_define('PHP_SESSIONS_DB', PHP_SAPI === 'cli'
+    ? sys_get_temp_dir() . '/rs-sessions-cli.sqlite'
+    : '/var/lib/rs-sessions/sessions.sqlite');
+if (session_status() === PHP_SESSION_NONE) {
+    require_once __DIR__ . '/class.SqliteSessionHandler.php';
+    session_set_save_handler(new SqliteSessionHandler(PHP_SESSIONS_DB), true);
+    ini_set('session.gc_probability', '1');
+    ini_set('session.gc_divisor', '1000');
+}
 
 # Log PHP errors to a file in the repository's (ignored) logs/ directory, instead of to Apache's
 # error log, so that tests can find any warnings that pages raise.

@@ -397,36 +397,29 @@
                 });
             });
 
-            /* Mentions of sections of the Code of Virginia. */
-            $(canHover ? "a.code" : null).each(function() {
-
-                /* Use the URL to determine the section number. */
-                var url = $(this).attr("href");
-                var url_components = url.match(/https:\/\/vacode.org\/(.*)\//);
-                if (!url_components) {
-                    return;
-                }
-                var section_number = url_components[1];
-
+            /* Sections of the Code of Virginia that a bill amends: its catch line, where in the
+               Code it is, and how many sections cite it, all of which the bill page gives. */
+            $(canHover ? "a.code[data-catch-line]" : null).each(function() {
+                var $link = $(this);
                 tooltip(this, {
                     load: function(set) {
-                        $.ajax({
-                            url: 'https://vacode.org/api/law/'+section_number+'/',
-                            type: 'GET',
-                            data: { fields: 'catch_line,ancestry', key: <?php echo json_encode(VA_DECODED_KEY); ?> },
-                            dataType: 'jsonp',
-                        })
-                        .then(function(section) {
-                            var content = '';
-                            if (section.ancestry instanceof Object) {
-                                for (var key in section.ancestry) {
-                                    content = section.ancestry[key].name + ' → ' + content;
-                                }
-                            }
-                            set(content + section.catch_line);
-                        }, function() {
-                            set('View law');
-                        });
+                        var $content = $('<div>');
+                        $('<strong>')
+                            .text('§ ' + $link.attr('data-section') + '. ' + $link.attr('data-catch-line'))
+                            .appendTo($content);
+                        var location = [];
+                        try {
+                            location = JSON.parse($link.attr('data-location') || '[]');
+                        } catch (e) {}
+                        if (location.length > 0) {
+                            $('<div>').text(location.join(' › ')).appendTo($content);
+                        }
+                        var citedBy = parseInt($link.attr('data-cited-by'), 10) || 0;
+                        if (citedBy > 0) {
+                            $('<div>').text('Cited by ' + citedBy.toLocaleString() + ' other '
+                                + (citedBy === 1 ? 'section' : 'sections') + ' of the Code.').appendTo($content);
+                        }
+                        set($content.html());
                     }
                 });
             });

@@ -76,9 +76,21 @@ rs_define('API_URL', '');
 rs_define('MEMCACHED_SERVER', '');
 rs_define('MEMCACHED_PORT', '11211');
 
-# Configure PHP sessions to use Memcached (only when a server is specified,
-# otherwise fall back to .htaccess defaults or file-based sessions).
-if (MEMCACHED_SERVER !== '') {
+# Where visitors' sessions (who's logged in) are kept: a SQLite database (see
+# class.SqliteSessionHandler.php), one for each site, since production and staging share a server.
+# deploy/postdeploy.sh makes its directory. If this is empty, sessions are kept in Memcached.
+rs_define('PHP_SESSIONS_DB', '/var/lib/rs-sessions/' . basename(dirname(__DIR__, 2)) . '.sqlite');
+
+if (PHP_SESSIONS_DB !== '') {
+    if (session_status() === PHP_SESSION_NONE) {
+        require_once __DIR__ . '/class.SqliteSessionHandler.php';
+        session_set_save_handler(new SqliteSessionHandler(PHP_SESSIONS_DB), true);
+        # Delete expired sessions now and then. (Ubuntu's PHP never does, leaving it to a cron job
+        # that only knows about session files.)
+        ini_set('session.gc_probability', '1');
+        ini_set('session.gc_divisor', '1000');
+    }
+} elseif (MEMCACHED_SERVER !== '') {
     ini_set('session.save_handler', 'memcached');
     ini_set('session.save_path', MEMCACHED_SERVER . ':' . MEMCACHED_PORT);
 }

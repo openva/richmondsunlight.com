@@ -78,6 +78,7 @@ function search_bills_settings(SphinxClient $manticore, int $offset, int $limit,
 {
     $manticore->ResetFilters();
     $manticore->ResetGroupBy();
+    $manticore->SetSelect('*');
     $manticore->SetLimits($offset, $limit);
     $manticore->SetSortMode(SPH_SORT_RELEVANCE);
     $manticore->SetFieldWeights(
@@ -99,9 +100,9 @@ function search_bills_settings(SphinxClient $manticore, int $offset, int $limit,
 
 /**
  * Set up the search client for a search of one of $sections, narrowed by any video filters
- * (VideoSearch::filters()).
+ * (VideoSearch::filters()), for words or, with $words false, for a speaker alone.
  */
-function search_section_settings(SphinxClient $manticore, array $section, int $offset, int $limit, array $filters = []): void
+function search_section_settings(SphinxClient $manticore, array $section, int $offset, int $limit, array $filters = [], bool $words = true): void
 {
     $manticore->ResetFilters();
     $manticore->ResetGroupBy();
@@ -111,7 +112,7 @@ function search_section_settings(SphinxClient $manticore, array $section, int $o
     if (isset($section['group'])) {
         $manticore->SetGroupBy($section['group'], SPH_GROUPBY_ATTR, $section['sort']);
     }
-    VideoSearch::apply($manticore, $filters);
+    VideoSearch::apply($manticore, $filters, $words);
 }
 
 /**
@@ -345,6 +346,13 @@ if (!$search_bills && $type === '') {
 # Video's filters, which apply only to all of the video results.
 $video_filters = $type === 'video' ? VideoSearch::filters($_REQUEST) : [];
 
+# A search of video for a speaker, without any words, lists everything they said, newest first.
+$speaker_only = isset($video_filters['speaker_id']) && trim((string) ($q ?? '')) === '';
+if ($speaker_only) {
+    $q = '';
+    $sections['video']['sort'] = VideoSearch::SPEAKER_SORT;
+}
+
 # Clean up the variables.
 $per_page = 10;
 if (empty($p) || !is_numeric($p)) {
@@ -399,7 +407,7 @@ $page_sidebar .= '
 
 # PAGE CONTENT
 
-if (!empty($q)) {
+if (!empty($q) || $speaker_only) {
     # Clean up the query.
     $q = trim($q);
 
@@ -410,8 +418,8 @@ if (!empty($q)) {
         exit;
     }
 
-    # Display the search form again.
-    $page_body = @search_form(stripslashes($q));
+    # Display the search form again, but for video, whose own form has the words with its filters.
+    $page_body = $type === 'video' ? '' : @search_form(stripslashes($q));
 
     # Connect to Manticore, and build up the batch of searches: bills (unless only one other kind is
     # wanted), and the legislators, committees, and videos to list with them (only on the first page
@@ -436,14 +444,21 @@ if (!empty($q)) {
     }
     foreach ($sections as $name => $section) {
         if ($type === $name) {
-            $searches[$name] = [function () use ($manticore, $section, $p, $per_page, $video_filters) {
-                search_section_settings($manticore, $section, (($p - 1) * $per_page), $per_page, $video_filters);
+            $searches[$name] = [function () use ($manticore, $section, $p, $per_page, $video_filters, $speaker_only) {
+                search_section_settings($manticore, $section, (($p - 1) * $per_page), $per_page, $video_filters, !$speaker_only);
             }, $section['index'], $q];
         } elseif ($type === '' && $p == 1 && in_array($name, $in)) {
             $searches[$name] = [function () use ($manticore, $section) {
                 search_section_settings($manticore, $section, 0, $section['preview']);
             }, $section['index'], $q];
         }
+    }
+
+    # With all of the video, who said the words, unless one speaker was chosen.
+    if ($type === 'video' && !isset($video_filters['speaker_id'])) {
+        $searches['speakers'] = [function () use ($manticore, $video_filters) {
+            VideoSearch::apply_speakers($manticore, $video_filters);
+        }, $sections['video']['index'], $q];
     }
 
     # Run them together. Each result is keyed by the search's name.
@@ -533,6 +548,10 @@ if (!empty($q)) {
     # If there's an error, return a warning and bail.
     if ($result === false) {
         $page_body .= '<p>An error occurred, so no results could be found.</p>';
+        # Video's form, which has the words, isn't shown, so show the usual one.
+        if ($type === 'video') {
+            $page_body = search_form($q) . $page_body;
+        }
     }
 
     # All of the videos.
@@ -542,11 +561,19 @@ if (!empty($q)) {
 			<h2>Video</h2>
 			' . VideoSearch::form_html($q, $video_filters) . '
 			<p class="found">' . number_format($result['total_found']) . ' found.</p>
-			' . VideoSearch::list_html(VideoSearch::results($result['matches'] ?? [], $manticore, $q, $excerpt_query, $options)) . '
+			' . VideoSearch::speakers_html($results['speakers']['matches'] ?? [], $q, $video_filters) . '
+			' . VideoSearch::list_html(VideoSearch::results(
+                $result['matches'] ?? [],
+                $manticore,
+                $q,
+                $excerpt_query,
+                $options,
+                $speaker_only ? $video_filters['speaker_id'] : null
+            )) . '
 			<p class="disclaimer">' . VideoSearch::DISCLAIMER . '</p>
 			' . search_paging($result['total_found'], $per_page, $p, '/search/?q=' . urlencode($q)
                 . '&amp;type=video' . VideoSearch::query_string($video_filters)) . '
-			<p><a href="/search/?q=' . urlencode($q) . '">All results</a></p>
+			' . ($q !== '' ? '<p><a href="/search/?q=' . urlencode($q) . '">All results</a></p>' : '') . '
 		</section>';
     }
 
