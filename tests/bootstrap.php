@@ -15,8 +15,8 @@ spl_autoload_register(function (string $class): void {
 });
 
 // Load application settings (constants, timezone, locale, etc.).
-// Suppress E_WARNING during this include: settings.inc.php calls ini_set() for
-// the Memcached session handler, which isn't available outside the web/Docker context.
+// Suppress E_WARNING during this include: settings.inc.php sets up how sessions are kept, which
+// may not work outside the web/Docker context.
 $_bootstrap_prev_reporting = error_reporting(E_ERROR | E_PARSE);
 require_once __DIR__ . '/../htdocs/includes/settings.inc.php';
 error_reporting($_bootstrap_prev_reporting);
