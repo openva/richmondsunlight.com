@@ -22,15 +22,16 @@
  * named them (which it hasn't since 2018), or, in a transcript that names nobody, from the
  * video_index rows that name each legislator as they begin to speak: a House floor session's
  * speaker list, or else OCR of the name plates shown on screen (VideoPassages::turns(), which
- * treats each differently). A transcript divides into passages wherever the speaker changes, so each passage's speaker is that of all of it. So a legislator's passages are
+ * treats each differently), and, where it was recognized, from their voice (voice_turns), which
+ * says when somebody so named starts and stops, but names nobody itself. A transcript divides into passages wherever the speaker changes, so each passage's speaker is that of all of it. So a legislator's passages are
  * found by filtering on speaker (with or without words to match), the videos they speak in by
  * filtering videos (kind 1) on speakers, whether or not they have transcripts, and who said
  * something by faceting on speaker.
  *
  *     php video-documents.php [--config=/etc/manticoresearch/manticore.conf] [--since=UNIX_TIME]
  *
- * --since gives only the videos whose transcripts or chyrons have changed since then (or that were
- * added since), for a delta, with a kill-list of their ranges.
+ * --since gives only the videos whose transcripts, chyrons, or voices have changed since then (or that
+ * were added since), for a delta, with a kill-list of their ranges.
  *
  * The indexer runs this as the user searchd runs as, which can't read settings.inc.php (it's
  * readable only by the web server), so it's given manticore.conf, and connects to the database as
@@ -159,8 +160,26 @@ if ($since !== null) {
     $where .= ' AND files.id IN (
             SELECT file_id FROM video_transcript WHERE date_modified >= ' . $since_sql . '
             UNION SELECT file_id FROM video_index WHERE date_modified >= ' . $since_sql . '
+            UNION SELECT file_id FROM voice_turns WHERE date_created >= ' . $since_sql . '
             UNION SELECT id FROM files WHERE date_created >= ' . $since_sql . ')';
 }
+
+# When each person's voice was recognized, by video.
+$voices = [];
+$result = query($db, '
+    SELECT voice_turns.file_id, voice_turns.person_id, voice_turns.start_seconds, voice_turns.end_seconds
+    FROM voice_turns
+    JOIN files ON files.id = voice_turns.file_id
+    WHERE voice_turns.person_id > 0 AND ' . $where . '
+    ORDER BY voice_turns.file_id, voice_turns.start_seconds', MYSQLI_USE_RESULT);
+while ($row = mysqli_fetch_assoc($result)) {
+    $voices[(int) $row['file_id']][] = [
+        'start'   => (int) $row['start_seconds'],
+        'end'     => (int) $row['end_seconds'],
+        'speaker' => (int) $row['person_id'],
+    ];
+}
+mysqli_free_result($result);
 
 # Who speaks when in each video (VideoPassages::turns()), from its rows that name legislators,
 # and everybody they name. They're read as they're sent (MYSQLI_USE_RESULT), since there are
@@ -175,9 +194,10 @@ $result = query($db, '
     WHERE video_index.type = "legislator" AND video_index.ignored = "n" AND ' . $where . '
     ORDER BY video_index.file_id, video_index.time, video_index.id', MYSQLI_USE_RESULT);
 $file = null;
-$add_turns = function (array $file) use (&$turns, &$speakers) {
+$add_turns = function (array $file) use (&$turns, &$speakers, &$voices) {
     $list = VideoPassages::is_speaker_list($file['chamber'], $file['committee_id'], $file['texts']);
-    $turns[$file['id']] = VideoPassages::turns($file['rows'], $list);
+    $turns[$file['id']] = VideoPassages::turns($file['rows'], $list, $voices[$file['id']] ?? []);
+    unset($voices[$file['id']]);
     $speakers[$file['id']] = array_values(array_unique(array_filter(array_column($file['rows'], 1))));
 };
 while ($row = mysqli_fetch_assoc($result)) {

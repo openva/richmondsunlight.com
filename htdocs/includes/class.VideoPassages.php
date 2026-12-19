@@ -39,12 +39,18 @@ class VideoPassages
      * TURN_GAP seconds apart are separate turns. Named in a House speaker list, it ends a second
      * before the next person in the list starts, however long that is (or TURN_MAX after it
      * started, for the last).
+     *
+     * Where rs-video-processor has also recognized their voice (voice_turns), that says when they
+     * start and stop instead: see by_voice().
      */
     public const int TURN_LEAD = 5;
     public const int TURN_GAP = 30;
     public const int TURN_MIN = 10;
     public const int TURN_MAX = 180;
     public const int TURN_MAX_ALONE = 60;
+
+    /** The most that a voice can move a turn's start ahead of when the legislator is named. */
+    public const int VOICE_LEAD = 30;
 
     /**
      * How a House floor session's speaker list names each speaker, as rs-video-processor's
@@ -117,16 +123,103 @@ class VideoPassages
      *     order of time
      * @param bool $list Whether the rows are a speaker list (see is_speaker_list()), rather than
      *     sightings of name plates
+     * @param list<array{start: int, end: int, speaker: int}> $voice When each person's voice was
+     *     recognized (voice_turns), in order of start. It only bounds the turns of people whom the
+     *     rows name: a voice alone isn't a turn.
      *
      * @return list<array{start: int, end: int, speaker: int}> In order of start. Turns can overlap
      *     (one starts TURN_LEAD seconds before the last one ends); see speaker_at().
      */
-    public static function turns(array $rows, bool $list = false): array
+    public static function turns(array $rows, bool $list = false, array $voice = []): array
     {
         $rows = array_values($rows);
-        $turns = $list ? self::listed_turns($rows) : self::sighted_turns($rows);
+        $voices = [];
+        foreach ($voice as $heard) {
+            $voices[$heard['speaker']][] = $heard;
+        }
+
+        $turns = [];
+        foreach ($list ? self::listed_turns($rows) : self::sighted_turns($rows) as $turn) {
+            $turns[] = self::by_voice($turn, $voices[$turn['speaker']] ?? []);
+        }
+        $turns = array_map(
+            fn($turn) => ['start' => $turn['start'], 'end' => $turn['end'], 'speaker' => $turn['speaker']],
+            self::join_heard($turns)
+        );
         usort($turns, fn($a, $b) => $a['start'] <=> $b['start']);
         return $turns;
+    }
+
+    /**
+     * A turn, starting and ending when the legislator's voice does, if it was recognized during the
+     * turn, after they were named. Then it starts up to VOICE_LEAD seconds before they were named,
+     * if they were already speaking, and ends when they stop for more than TURN_GAP seconds, even
+     * while their name plate is still up, or long after it was. But it never outlasts its limit,
+     * when somebody else is named.
+     *
+     * Video::person_clips() uses this too, so that search and legislators' pages agree.
+     *
+     * @param array{start: int, end: int, first: int, last: int, limit: ?int} $turn When the turn
+     *     starts and ends without the voice; when they were first and last named (or, in a speaker
+     *     list, when their entry starts and ends); and the latest that it can end, if there's a limit
+     * @param list<array{start: int, end: int}> $voice When their voice was recognized, in order
+     *
+     * @return array{start: int, end: int, first: int, last: int, limit: ?int, heard: bool} The turn,
+     *     with any other elements it had, and whether their voice was recognized in it
+     */
+    public static function by_voice(array $turn, array $voice): array
+    {
+        $start = null;
+        $end = null;
+        foreach ($voice as $heard) {
+            if ($heard['end'] <= $turn['first']) {
+                continue;
+            }
+            # They have to be heard by the turn's end without the voice, but, once they are, they can
+            # go on past it.
+            $latest = $end === null
+                ? $turn['end'] - 1
+                : min(max($end, $turn['last']) + self::TURN_GAP, $turn['limit'] ?? PHP_INT_MAX);
+            if ($heard['start'] > $latest) {
+                break;
+            }
+            $start ??= $heard['start'];
+            $end = max($end ?? 0, $heard['end']);
+        }
+        if ($end === null) {
+            return ['heard' => false] + $turn;
+        }
+        return [
+            'start' => min($turn['start'], max(0, $start, $turn['first'] - self::VOICE_LEAD)),
+            'end'   => min($end, $turn['limit'] ?? $end),
+            'heard' => true,
+        ] + $turn;
+    }
+
+    /**
+     * Turns, with each legislator's that overlap joined into one, if their voice was recognized in
+     * both: name plates far enough apart to be separate turns, shown during one speech.
+     *
+     * @template T of array{start: int, end: int, speaker: int, heard: bool}
+     * @param list<T> $turns In order, for each legislator, of when they were named
+     *
+     * @return list<T>
+     */
+    public static function join_heard(array $turns): array
+    {
+        $joined = [];
+        $latest = [];
+        foreach ($turns as $turn) {
+            $index = $latest[$turn['speaker']] ?? null;
+            if ($index !== null && $turn['heard'] && $joined[$index]['heard']
+                && $turn['start'] <= $joined[$index]['end']) {
+                $joined[$index]['end'] = max($joined[$index]['end'], $turn['end']);
+                continue;
+            }
+            $latest[$turn['speaker']] = count($joined);
+            $joined[] = $turn;
+        }
+        return $joined;
     }
 
     /**
@@ -134,7 +227,8 @@ class VideoPassages
      *
      * @param list<array{0: int, 1: ?int}> $rows
      *
-     * @return list<array{start: int, end: int, speaker: int}>
+     * @return list<array{start: int, end: int, first: int, last: int, limit: ?int, speaker: int}>
+     *     See by_voice()
      */
     private static function listed_turns(array $rows): array
     {
@@ -143,14 +237,22 @@ class VideoPassages
             if ($speaker === null) {
                 continue;
             }
-            $end = $time + self::TURN_MAX;
+            $limit = null;
             for ($next = $i + 1; $next < count($rows); $next++) {
                 if ($rows[$next][0] > $time) {
-                    $end = $rows[$next][0] - 1;
+                    $limit = $rows[$next][0] - 1;
                     break;
                 }
             }
-            $turns[] = ['start' => max(0, $time - self::TURN_LEAD), 'end' => $end, 'speaker' => (int) $speaker];
+            $end = $limit ?? $time + self::TURN_MAX;
+            $turns[] = [
+                'start'   => max(0, $time - self::TURN_LEAD),
+                'end'     => $end,
+                'first'   => $time,
+                'last'    => $end,
+                'limit'   => $limit,
+                'speaker' => (int) $speaker,
+            ];
         }
         return $turns;
     }
@@ -160,7 +262,8 @@ class VideoPassages
      *
      * @param list<array{0: int, 1: ?int}> $rows
      *
-     * @return list<array{start: int, end: int, speaker: int}>
+     * @return list<array{start: int, end: int, first: int, last: int, limit: ?int, speaker: int}>
+     *     See by_voice()
      */
     private static function sighted_turns(array $rows): array
     {
@@ -171,11 +274,15 @@ class VideoPassages
         }
 
         $turns = [];
-        foreach (self::runs($rows) as [$first, , $index, $speaker]) {
-            $others = count($named) > 1 || !isset($named[$speaker]);
+        foreach (self::runs($rows) as [$first, $last, $index, $speaker]) {
+            $end = $last + (count($named) > 1 ? self::TURN_MAX : self::TURN_MAX_ALONE);
+            $limit = self::turn_limit($rows, $index, $speaker);
             $turns[] = [
                 'start'   => max(0, $first - self::TURN_LEAD),
-                'end'     => self::turn_end($rows, $index, $speaker, $others),
+                'end'     => min($end, $limit ?? $end),
+                'first'   => $first,
+                'last'    => $last,
+                'limit'   => $limit,
                 'speaker' => $speaker,
             ];
         }
@@ -212,24 +319,23 @@ class VideoPassages
     }
 
     /**
-     * When a sighted turn ends: a second before the next row that names somebody else (or nobody
-     * we know), within TURN_MIN and TURN_MAX seconds of the turn's last sighting.
+     * The latest that a sighted turn can end: a second before the next row that names somebody else
+     * (or nobody we know), but at least TURN_MIN seconds after the turn's last sighting. Null if
+     * there's no such row.
      *
      * @param list<array{0: int, 1: ?int}> $rows
      * @param int $index The turn's last sighting's index in $rows
-     * @param bool $others Whether the video's rows name anybody else
      */
-    private static function turn_end(array $rows, int $index, int $speaker, bool $others): int
+    private static function turn_limit(array $rows, int $index, int $speaker): ?int
     {
         $last = $rows[$index][0];
-        $end = $last + ($others ? self::TURN_MAX : self::TURN_MAX_ALONE);
         for ($i = $index + 1; $i < count($rows); $i++) {
             [$time, $id] = $rows[$i];
             if ($time > $last && ($id === null || (int) $id !== $speaker)) {
-                return min($end, max($time - 1, $last + self::TURN_MIN));
+                return max($time - 1, $last + self::TURN_MIN);
             }
         }
-        return $end;
+        return null;
     }
 
     /**

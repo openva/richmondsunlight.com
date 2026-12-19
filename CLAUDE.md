@@ -157,7 +157,11 @@ missing. A passage's `speaker` and a video's `speakers` are `people.id`s, mostly
 `video_index` rows of type `legislator` (`VideoPassages::turns()`), since transcripts haven't named
 speakers since 2018. Those rows are either a House floor session's speaker list (from the House's
 JSON, a row as each speaker starts) or OCR of name plates (a row every few seconds while one is
-shown); nothing records which, so `VideoPassages::is_speaker_list()` tells by their text. The bills and videos indexes store words by their lemmas (`lemmatize_en_all`, so "geese"
+shown); nothing records which, so `VideoPassages::is_speaker_list()` tells by their text. Neither says when
+somebody stops speaking, so `VideoPassages::by_voice()` takes that from `voice_turns`, where
+rs-video-processor recognized their voice, and otherwise it's a guess. Legislators' clips
+(`Video::person_clips()`) use the same rule; keep the two alike. A voice turn with no row naming that
+legislator must never be shown as them speaking: voices are only matched, not confirmed. The bills and videos indexes store words by their lemmas (`lemmatize_en_all`, so "geese"
 finds "goose"), and as written, for `=geese`; the lemmatizer knows only real words, so a test of
 it needs one (see `quibbleton` in the fixtures). The tests of bills and videos search for invented words in
 `deploy/mysql/search-fixtures.sql`; those of legislators and committees use real ones, from

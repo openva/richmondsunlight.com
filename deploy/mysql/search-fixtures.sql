@@ -52,7 +52,10 @@
 --              speakers either, and whose speakers are known from OCR of name plates, a row each
 --              time one is read: Scott Surovell's at 0:30, 0:45, and 1:00, and Creigh Deeds's at
 --              6:00. Surovell says it at 0:40, and Deeds at 6:05; and it's said at 5:00, after
---              Surovell's name plate has been gone for three minutes, by nobody known.
+--              Surovell's name plate has been gone for three minutes, by nobody known. Surovell's
+--              voice is recognized then (voice_turns), but a voice alone names nobody.
+-- frumious     Video 9905, at 7:30, within three minutes of Deeds's name plate, but after his voice
+--              stops, at 7:00, so by nobody known.
 --
 -- Each video's chyrons (video_index) give search a picture of the moment it links to: the
 -- screenshot indexed nearest to it. Video 9901's (naming Charniele Herring) are at 9:58 and 20:01,
@@ -207,7 +210,8 @@ VALUES
 (990025,9904,'The vorpalish amendment is withdrawn.','00:12:00.00','00:12:03.00','y',NULL,'2026-01-21 00:00:00'),
 (990031,9905,'The snickersnee report is ready.','00:00:40.00','00:00:43.00','y',NULL,'2026-01-22 00:00:00'),
 (990032,9905,'We will return to the snickersnee report.','00:05:00.00','00:05:03.00','y',NULL,'2026-01-22 00:00:00'),
-(990033,9905,'I rise on the snickersnee report.','00:06:05.00','00:06:08.00','y',NULL,'2026-01-22 00:00:00');
+(990033,9905,'I rise on the snickersnee report.','00:06:05.00','00:06:08.00','y',NULL,'2026-01-22 00:00:00'),
+(990034,9905,'The frumious motion fails.','00:07:30.00','00:07:33.00','y',NULL,'2026-01-22 00:00:00');
 
 INSERT IGNORE INTO `video_index`
     (`id`, `file_id`, `time`, `screenshot`, `raw_text`, `type`, `linked_id`, `ignored`, `date_created`)
@@ -225,3 +229,9 @@ VALUES
 (990012,9905,'00:00:45','00000045','SCOTT A. SUROVELL','legislator',342,'n','2026-01-22 00:00:00'),
 (990013,9905,'00:01:00','00000060','SCOTT A. SUROVELL a','legislator',342,'n','2026-01-22 00:00:00'),
 (990014,9905,'00:06:00','00000360','R. CREIGH DEEDS','legislator',269,'n','2026-01-22 00:00:00');
+
+INSERT IGNORE INTO `voice_turns`
+    (`id`, `file_id`, `person_id`, `start_seconds`, `end_seconds`, `similarity`, `date_created`)
+VALUES
+(990001,9905,342,290,310,0.700,'2026-01-22 00:00:00'),
+(990002,9905,269,360,420,0.700,'2026-01-22 00:00:00');

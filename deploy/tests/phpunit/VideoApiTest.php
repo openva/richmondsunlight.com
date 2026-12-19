@@ -84,7 +84,7 @@ class VideoApiTest extends TestCase
         if (!isset($GLOBALS['db'])) {
             return;
         }
-        foreach (['video_transcript', 'video_index'] as $table) {
+        foreach (['video_transcript', 'video_index', 'voice_turns'] as $table) {
             mysqli_execute_query($GLOBALS['db'], 'DELETE FROM ' . $table . ' WHERE file_id = ?', [self::FILE_ID]);
         }
         mysqli_execute_query($GLOBALS['db'], 'DELETE FROM files WHERE id = ?', [self::FILE_ID]);
@@ -210,6 +210,76 @@ class VideoApiTest extends TestCase
 
         mysqli_execute_query($GLOBALS['db'], 'UPDATE files SET chamber = "senate" WHERE id = ?', [self::FILE_ID]);
         $this->assertSame(185 + 180, $end());
+    }
+
+    /**
+     * Where a legislator's voice was recognized too, a clip of them starts and ends with it, as
+     * search's turns do, but still ends before the next speaker. The voice alone makes no clip.
+     */
+    public function testAClipsBoundsAreTheVoices(): void
+    {
+        $voice = [
+            [self::COLE, 40, 130],
+            [self::POPE_ADAMS, 180, 250],
+            [self::COLE, 1000, 1100],
+        ];
+        $turns = [];
+        foreach ($voice as [$person_id, $start, $end]) {
+            mysqli_execute_query(
+                $GLOBALS['db'],
+                'INSERT INTO voice_turns SET file_id = ?, person_id = ?, start_seconds = ?, end_seconds = ?,
+                    similarity = 0.7, date_created = NOW()',
+                [self::FILE_ID, $person_id, $start, $end]
+            );
+            $turns[] = ['start' => $start, 'end' => $end, 'speaker' => $person_id];
+        }
+        $rows = [[60, self::COLE], [65, self::COLE], [180, self::POPE_ADAMS], [185, self::POPE_ADAMS]];
+
+        foreach (['house' => [[40, 130], [175, 250]], 'senate' => [[40, 130], [175, 250]]] as $chamber => $expected) {
+            mysqli_execute_query($GLOBALS['db'], 'UPDATE files SET chamber = ? WHERE id = ?', [$chamber, self::FILE_ID]);
+            $clips = [];
+            foreach ([self::COLE, self::POPE_ADAMS] as $person_id) {
+                foreach (Video::person_clips($person_id) as $clip) {
+                    if ($clip['file_id'] === self::FILE_ID) {
+                        $clips[] = [$clip['start'], $clip['end']];
+                        $this->assertSame($clip['end'] - $clip['start'], $clip['duration']);
+                    }
+                }
+            }
+            $this->assertSame($expected, $clips, $chamber);
+        }
+        $this->assertSame($expected, array_map(
+            fn($turn) => [$turn['start'], $turn['end']],
+            VideoPassages::turns($rows, false, $turns)
+        ));
+    }
+
+    /**
+     * Name plates more than thirty seconds apart are separate clips, unless the legislator is
+     * heard speaking throughout.
+     */
+    public function testNamePlatesWithinOneSpeechAreOneClip(): void
+    {
+        mysqli_execute_query($GLOBALS['db'], 'UPDATE files SET chamber = "senate" WHERE id = ?', [self::FILE_ID]);
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'INSERT INTO video_index SET file_id = ?, time = "00:05:00", screenshot = "301",
+                raw_text = "Del. Kimberly Pope Adams", type = "legislator", linked_id = ?, date_created = NOW()',
+            [self::FILE_ID, self::POPE_ADAMS]
+        );
+        $clips = fn(): array => array_values(array_map(
+            fn($clip) => [$clip['start'], $clip['end']],
+            array_filter(Video::person_clips(self::POPE_ADAMS), fn($clip) => $clip['file_id'] === self::FILE_ID)
+        ));
+        $this->assertCount(2, $clips());
+
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'INSERT INTO voice_turns SET file_id = ?, person_id = ?, start_seconds = 180, end_seconds = 420,
+                similarity = 0.7, date_created = NOW()',
+            [self::FILE_ID, self::POPE_ADAMS]
+        );
+        $this->assertSame([[175, 420]], $clips());
     }
 
     /**
