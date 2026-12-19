@@ -969,8 +969,11 @@ class Video
      * minutes after this legislator's was last read (or one minute when there's no record of
      * other speakers). Identified by a House floor session's speaker list, which has an entry
      * only as each speaker starts (VideoPassages::is_speaker_list()), it runs until the next
-     * entry, however long that is (or three minutes, after the last). Each clip also names the bill under discussion: the one recorded in video_clips,
-     * or else the one whose chyron was shown in the five minutes beforehand.
+     * entry, however long that is (or three minutes, after the last). Where rs-video-processor also
+     * recognized this legislator's voice (voice_turns), the clip starts and ends with that instead
+     * (VideoPassages::by_voice()), though a voice alone makes no clip. Each clip also names the bill
+     * under discussion: the one recorded in video_clips, or else the one whose chyron was shown in
+     * the five minutes beforehand.
      *
      * @param int $person_id The legislator's people.id
      * @return array A list of clips, each with file_id, slug, path, date, chamber, meeting, start,
@@ -1061,6 +1064,21 @@ class Video
             mysqli_free_result($result);
         }
 
+        // When this legislator's voice was recognized, in the recordings that name them.
+        $voices = [];
+        if (count($sightings) > 0) {
+            $result = mysqli_query($GLOBALS['db'], 'SELECT file_id, start_seconds, end_seconds
+                FROM voice_turns
+                WHERE person_id = ' . $person_id . ' AND file_id IN (' . implode(',', array_keys($sightings)) . ')
+                ORDER BY file_id ASC, start_seconds ASC');
+            while ($result && $row = mysqli_fetch_assoc($result)) {
+                $voices[(int) $row['file_id']][] = [
+                    'start' => (int) $row['start_seconds'],
+                    'end' => (int) $row['end_seconds'],
+                ];
+            }
+        }
+
         // When bills were taken up in these recordings, as runs of each bill's chyron: its first
         // and last appearance, in order. A bill's chyron is recorded every few seconds for as long
         // as it's up, which for a legislator who's been in hundreds of recordings is more than a
@@ -1102,25 +1120,36 @@ class Video
                 continue;
             }
 
+            $limit = null;
+            $last = $segment['last'];
             if ($listed[$segment['file_id']] ?? false) {
                 // A speaker list's entry lasts until the next one starts, however long that is.
-                $end = $segment['last'] + VideoPassages::TURN_MAX;
                 foreach ($entries[$segment['file_id']] as $time) {
                     if ($time > $segment['last']) {
-                        $end = $time - 1;
+                        $limit = $time - 1;
                         break;
                     }
                 }
+                $last = $end = $limit ?? $segment['last'] + VideoPassages::TURN_MAX;
             } else {
-                $end = $segment['last'] + (isset($others[$segment['file_id']]) ? 180 : 60);
                 foreach ($others[$segment['file_id']] ?? [] as $time) {
                     if ($time > $segment['last']) {
-                        $end = min($end, max($time - 1, $segment['last'] + 10));
+                        $limit = max($time - 1, $segment['last'] + VideoPassages::TURN_MIN);
                         break;
                     }
                 }
+                $end = $segment['last'] + (isset($others[$segment['file_id']])
+                    ? VideoPassages::TURN_MAX
+                    : VideoPassages::TURN_MAX_ALONE);
+                $end = min($end, $limit ?? $end);
             }
-            $start = max(0, $segment['first'] - 5);
+            $turn = VideoPassages::by_voice([
+                'start' => max(0, $segment['first'] - VideoPassages::TURN_LEAD),
+                'end' => $end,
+                'first' => $segment['first'],
+                'last' => $last,
+                'limit' => $limit,
+            ], $voices[$segment['file_id']] ?? []);
 
             // Older clips record the bill; otherwise, it's the bill whose chyron was shown last
             // between BILL_LOOKBACK seconds before the legislator was identified and
@@ -1148,13 +1177,24 @@ class Video
                 'date' => $file['date'],
                 'chamber' => $file['chamber'],
                 'meeting' => self::meeting_label($file['title'], $file['chamber']),
-                'start' => $start,
-                'end' => $end,
-                'duration' => $end - $start,
+                'start' => $turn['start'],
+                'end' => $turn['end'],
+                'duration' => 0,
                 'bill_id' => $bill_id,
                 'bill' => null,
+                'heard' => $turn['heard'],
+                'speaker' => $segment['file_id'],
             ];
         }
+
+        // Join those of one speech. (They're all one legislator's, so it's the recordings that
+        // have to be told apart.)
+        $clips = VideoPassages::join_heard($clips);
+        foreach ($clips as &$clip) {
+            $clip['duration'] = $clip['end'] - $clip['start'];
+            unset($clip['heard'], $clip['speaker']);
+        }
+        unset($clip);
 
         $bill_ids = array_filter(array_unique(array_column($clips, 'bill_id')));
         if (count($bill_ids) > 0) {

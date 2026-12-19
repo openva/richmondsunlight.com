@@ -199,6 +199,84 @@ class VideoPassagesTest extends TestCase
         ], $turns);
     }
 
+    /** A voice turn (voice_turns), as turns() takes them. */
+    private static function voice(int $speaker, int $start, int $end): array
+    {
+        return ['start' => $start, 'end' => $end, 'speaker' => $speaker];
+    }
+
+    /** Turns' starts and ends. */
+    private static function spans(array $turns): array
+    {
+        return array_map(fn($turn) => [$turn['start'], $turn['end']], $turns);
+    }
+
+    public function testATurnEndsWhenTheVoiceDoes(): void
+    {
+        // Sooner than three minutes after the chyron, or later, or even while it's still up.
+        $this->assertSame([[55, 90]], self::spans(VideoPassages::turns([[60, 1], [70, 1]], false, [self::voice(1, 60, 90)])));
+        $this->assertSame([[55, 900]], self::spans(VideoPassages::turns([[60, 1]], false, [self::voice(1, 60, 900)])));
+        $this->assertSame([[55, 90]], self::spans(VideoPassages::turns([[60, 1], [85, 1], [110, 1]], false, [self::voice(1, 60, 90)])));
+    }
+
+    public function testATurnStartsWithTheVoiceButAtMostThirtySecondsBeforeTheChyron(): void
+    {
+        $this->assertSame([[80, 150]], self::spans(VideoPassages::turns([[100, 1]], false, [self::voice(1, 80, 150)])));
+        $this->assertSame([[70, 150]], self::spans(VideoPassages::turns([[100, 1]], false, [self::voice(1, 20, 150)])));
+        // Never later than without it.
+        $this->assertSame([[95, 150]], self::spans(VideoPassages::turns([[100, 1]], false, [self::voice(1, 110, 150)])));
+    }
+
+    public function testATurnStillEndsWhenSomebodyElseIsNamed(): void
+    {
+        $turns = VideoPassages::turns([[60, 1], [120, 2]], false, [self::voice(1, 60, 300)]);
+        $this->assertSame([55, 119], self::spans($turns)[0]);
+    }
+
+    public function testTheVoiceNamesNobody(): void
+    {
+        // Somebody else's voice, and this legislator's at another time, change nothing.
+        $rows = [[60, 1], [400, 2]];
+        $voice = [self::voice(2, 60, 90), self::voice(3, 60, 90), self::voice(1, 300, 350), self::voice(-101, 60, 90)];
+        $this->assertSame(VideoPassages::turns($rows), VideoPassages::turns($rows, false, $voice));
+        $this->assertSame([], VideoPassages::turns([], false, $voice));
+    }
+
+    public function testAVoiceThatStoppedBeforeTheChyronIsNotItsTurn(): void
+    {
+        // It would end the clip before they're named.
+        $this->assertSame([[95, 160]], self::spans(VideoPassages::turns([[100, 1]], false, [self::voice(1, 60, 98)])));
+    }
+
+    public function testATurnGoesOnThroughAShortSilenceButNotALongOne(): void
+    {
+        $near = [self::voice(1, 60, 90), self::voice(1, 120, 150)];
+        $this->assertSame([[55, 150]], self::spans(VideoPassages::turns([[60, 1]], false, $near)));
+        $far = [self::voice(1, 60, 80), self::voice(1, 111, 150)];
+        $this->assertSame([[55, 80]], self::spans(VideoPassages::turns([[60, 1]], false, $far)));
+    }
+
+    public function testChyronsWithinOneSpeechAreOneTurn(): void
+    {
+        $turns = VideoPassages::turns([[60, 1], [200, 1]], false, [self::voice(1, 60, 400)]);
+        $this->assertSame([[55, 400]], self::spans($turns));
+
+        // Another's turn doesn't keep them from being joined.
+        $turns = VideoPassages::turns([[60, 1], [100, 2], [110, 1]], false, [self::voice(1, 60, 400)]);
+        $this->assertSame([[55, 400, 1], [95, 110, 2]], array_map(array_values(...), $turns));
+    }
+
+    public function testAListedTurnEndsWithTheLastOfTheirVoice(): void
+    {
+        // They have the floor until the next entry, so a long silence doesn't end it.
+        $voice = [self::voice(1, 60, 80), self::voice(1, 200, 300), self::voice(1, 500, 600)];
+        $turns = VideoPassages::turns([[60, 1], [400, 2]], true, $voice);
+        $this->assertSame([[55, 300], [395, 580]], self::spans($turns));
+
+        $turns = VideoPassages::turns([[60, 1], [250, 2]], true, $voice);
+        $this->assertSame([55, 249], self::spans($turns)[0]);
+    }
+
     public function testTellsAHouseSpeakerListFromNamePlates(): void
     {
         $listed = ['Del. Destiny LeVere Bolling', 'Del. Jason S. Ballard'];

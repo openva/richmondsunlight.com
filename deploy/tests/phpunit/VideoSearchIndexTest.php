@@ -86,6 +86,16 @@ class VideoSearchIndexTest extends TestCase
         $this->assertSame([self::SUROVELL, 0, self::DEEDS], self::ints($rows, 'speaker'));
     }
 
+    public function testATurnEndsWhenTheVoiceDoes(): void
+    {
+        // In video 9905, what's said at 7:30 is within three minutes of Deeds's name plate, but his
+        // voice stops at 7:00. (Surovell's is heard at 5:00, when the test above has nobody speaking:
+        // a voice alone names nobody.)
+        $rows = self::query("SELECT start, speaker FROM videos, videos_delta WHERE MATCH('frumious')");
+        $this->assertSame([450], self::ints($rows, 'start'));
+        $this->assertSame([0], self::ints($rows, 'speaker'));
+    }
+
     public function testEverythingALegislatorSaid(): void
     {
         // With no words to match, every passage of theirs. Video 9901's transcript names Herring

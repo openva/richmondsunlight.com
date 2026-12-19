@@ -1378,6 +1378,46 @@ CREATE TABLE `video_transcript` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `voice_turns`
+--
+
+DROP TABLE IF EXISTS `voice_turns`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `voice_turns` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `file_id` smallint(5) unsigned NOT NULL,
+  `person_id` int(11) NOT NULL COMMENT 'people.id, or an official: -101 Lieutenant Governor, -102 Clerk of the Senate, -103 Chief Deputy Clerk',
+  `start_seconds` int(10) unsigned NOT NULL,
+  `end_seconds` int(10) unsigned NOT NULL,
+  `similarity` decimal(4,3) NOT NULL COMMENT 'Mean similarity of the voice to the voiceprint over the turn',
+  `date_created` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `file_id` (`file_id`,`start_seconds`),
+  KEY `person_id` (`person_id`),
+  KEY `date_created` (`date_created`),
+  CONSTRAINT `voice_turns_file` FOREIGN KEY (`file_id`) REFERENCES `files` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Used by rs-video-processor: who the voice says is speaking, from when to when. Voice-only turns are not shown.';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `voiceprints`
+--
+
+DROP TABLE IF EXISTS `voiceprints`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `voiceprints` (
+  `person_id` int(11) NOT NULL COMMENT 'people.id, or an official (negative; see voice_turns)',
+  `vector` blob NOT NULL COMMENT '192 little-endian float32',
+  `windows` int(10) unsigned NOT NULL,
+  `videos` int(10) unsigned NOT NULL,
+  `built_at` datetime NOT NULL,
+  PRIMARY KEY (`person_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Used by rs-video-processor: each speaker''s voiceprint, rebuilt from chyron-named speech.';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `votes`
 --
 
