@@ -233,6 +233,21 @@ class VideoPassagesTest extends TestCase
         $this->assertSame([55, 119], self::spans($turns)[0]);
     }
 
+    public function testTextNamingNobodyWeKnowDoesNotCutOffTheVoice(): void
+    {
+        // Often it's OCR's garbling of their own name, or a banner.
+        $rows = [[60, 1], [64, null], [75, null]];
+        $this->assertSame([[55, 158]], self::spans(VideoPassages::turns($rows, false, [self::voice(1, 60, 158)])));
+        // Somebody we know still does, after it.
+        $turns = VideoPassages::turns([...$rows, [120, 2]], false, [self::voice(1, 60, 158)]);
+        $this->assertSame([55, 119], self::spans($turns)[0]);
+        // Without the voice, it still ends the turn.
+        $this->assertSame([[55, 70]], self::spans(VideoPassages::turns($rows)));
+        // So does a speaker list's entry, which is a real person even if we don't know who.
+        $turns = VideoPassages::turns([[60, 1], [100, null]], true, [self::voice(1, 60, 158)]);
+        $this->assertSame([[55, 99]], self::spans($turns));
+    }
+
     public function testTheVoiceNamesNobody(): void
     {
         // Somebody else's voice, and this legislator's at another time, change nothing.

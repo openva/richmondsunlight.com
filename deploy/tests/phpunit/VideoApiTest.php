@@ -255,6 +255,34 @@ class VideoApiTest extends TestCase
     }
 
     /**
+     * On-screen text that names nobody we know ends a clip, unless the legislator is heard to go on.
+     */
+    public function testTextNamingNobodyWeKnowDoesNotCutOffTheVoice(): void
+    {
+        mysqli_execute_query($GLOBALS['db'], 'UPDATE files SET chamber = "senate" WHERE id = ?', [self::FILE_ID]);
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'INSERT INTO video_index SET file_id = ?, time = "00:01:10", screenshot = "71",
+                raw_text = "NICOLE C0LE an", type = "legislator", linked_id = NULL, date_created = NOW()',
+            [self::FILE_ID]
+        );
+        $clips = fn(): array => array_values(array_map(
+            fn($clip) => [$clip['start'], $clip['end']],
+            array_filter(Video::person_clips(self::COLE), fn($clip) => $clip['file_id'] === self::FILE_ID)
+        ));
+        $this->assertSame([[55, 75]], $clips());
+
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'INSERT INTO voice_turns SET file_id = ?, person_id = ?, start_seconds = 60, end_seconds = 300,
+                similarity = 0.7, date_created = NOW()',
+            [self::FILE_ID, self::COLE]
+        );
+        // Up to when Pope Adams is named, at 3:00.
+        $this->assertSame([[55, 179]], $clips());
+    }
+
+    /**
      * Name plates more than thirty seconds apart are separate clips, unless the legislator is
      * heard speaking throughout.
      */

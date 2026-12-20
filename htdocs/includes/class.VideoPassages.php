@@ -155,13 +155,18 @@ class VideoPassages
      * turn, after they were named. Then it starts up to VOICE_LEAD seconds before they were named,
      * if they were already speaking, and ends when they stop for more than TURN_GAP seconds, even
      * while their name plate is still up, or long after it was. But it never outlasts its limit,
-     * when somebody else is named.
+     * when somebody else is named: somebody we know. Text that names nobody we know ends a turn
+     * without the voice, but not one with it, since it's often no speaker's name: a banner, or OCR's
+     * garbling of this legislator's own name. (In December 2026, of the 11 committee clips of members
+     * who weren't in the chair that were checked by ear, ignoring it took those ending within 10
+     * seconds of the speech's end from 8 to 10.)
      *
      * Video::person_clips() uses this too, so that search and legislators' pages agree.
      *
      * @param array{start: int, end: int, first: int, last: int, limit: ?int} $turn When the turn
      *     starts and ends without the voice; when they were first and last named (or, in a speaker
-     *     list, when their entry starts and ends); and the latest that it can end, if there's a limit
+     *     list, when their entry starts and ends); and the latest that the voice can end it, if
+     *     there's a limit
      * @param list<array{start: int, end: int}> $voice When their voice was recognized, in order
      *
      * @return array{start: int, end: int, first: int, last: int, limit: ?int, heard: bool} The turn,
@@ -276,13 +281,13 @@ class VideoPassages
         $turns = [];
         foreach (self::runs($rows) as [$first, $last, $index, $speaker]) {
             $end = $last + (count($named) > 1 ? self::TURN_MAX : self::TURN_MAX_ALONE);
-            $limit = self::turn_limit($rows, $index, $speaker);
+            $next = self::turn_limit($rows, $index, $speaker);
             $turns[] = [
                 'start'   => max(0, $first - self::TURN_LEAD),
-                'end'     => min($end, $limit ?? $end),
+                'end'     => min($end, $next ?? $end),
                 'first'   => $first,
                 'last'    => $last,
-                'limit'   => $limit,
+                'limit'   => self::turn_limit($rows, $index, $speaker, true),
                 'speaker' => $speaker,
             ];
         }
@@ -320,18 +325,20 @@ class VideoPassages
 
     /**
      * The latest that a sighted turn can end: a second before the next row that names somebody else
-     * (or nobody we know), but at least TURN_MIN seconds after the turn's last sighting. Null if
-     * there's no such row.
+     * (or nobody we know, unless $known), but at least TURN_MIN seconds after the turn's last
+     * sighting. Null if there's no such row.
      *
      * @param list<array{0: int, 1: ?int}> $rows
      * @param int $index The turn's last sighting's index in $rows
+     * @param bool $known Whether only rows naming somebody we know count, as they do for a turn
+     *     whose voice was recognized (see by_voice())
      */
-    private static function turn_limit(array $rows, int $index, int $speaker): ?int
+    private static function turn_limit(array $rows, int $index, int $speaker, bool $known = false): ?int
     {
         $last = $rows[$index][0];
         for ($i = $index + 1; $i < count($rows); $i++) {
             [$time, $id] = $rows[$i];
-            if ($time > $last && ($id === null || (int) $id !== $speaker)) {
+            if ($time > $last && ($id === null ? !$known : (int) $id !== $speaker)) {
                 return max($time - 1, $last + self::TURN_MIN);
             }
         }

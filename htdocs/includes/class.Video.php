@@ -1034,11 +1034,12 @@ class Video
             $files[(int) $file['id']] = $file;
         }
 
-        // When other people were identified as speaking in these recordings, and which
-        // recordings' speakers are a House speaker list (see VideoPassages::is_speaker_list()),
-        // with when each entry in it starts. They're read as they're sent (MYSQLI_USE_RESULT),
+        // When other people were identified as speaking in these recordings, and when those we know
+        // were ($known), and which recordings' speakers are a House speaker list (see
+        // VideoPassages::is_speaker_list()), with when each entry in it starts. They're read as they're sent (MYSQLI_USE_RESULT),
         // since the name plates in a senator's recordings are read every few seconds.
         $others = [];
+        $known = [];
         $listed = [];
         $entries = [];
         $result = mysqli_query($GLOBALS['db'], 'SELECT file_id, TIME_TO_SEC(time) AS seconds, linked_id, raw_text
@@ -1049,6 +1050,9 @@ class Video
             $file_id = (int) $row['file_id'];
             if ($row['linked_id'] === null || (int) $row['linked_id'] !== $person_id) {
                 $others[$file_id][] = (int) $row['seconds'];
+                if ($row['linked_id'] !== null) {
+                    $known[$file_id][] = (int) $row['seconds'];
+                }
             }
             $file = $files[$file_id] ?? null;
             if ($file === null || !VideoPassages::may_have_speaker_list(
@@ -1132,16 +1136,18 @@ class Video
                 }
                 $last = $end = $limit ?? $segment['last'] + VideoPassages::TURN_MAX;
             } else {
-                foreach ($others[$segment['file_id']] ?? [] as $time) {
-                    if ($time > $segment['last']) {
-                        $limit = max($time - 1, $segment['last'] + VideoPassages::TURN_MIN);
-                        break;
-                    }
-                }
+                // The next text on screen ends it, whoever it names, but only somebody we know
+                // ends it if this legislator's voice goes on (the limit; see by_voice()).
+                $next_after = fn(array $times): ?int => array_find($times, fn($time) => $time > $segment['last']);
+                $latest = fn(?int $time): ?int => $time === null
+                    ? null
+                    : max($time - 1, $segment['last'] + VideoPassages::TURN_MIN);
+                $next = $latest($next_after($others[$segment['file_id']] ?? []));
+                $limit = $latest($next_after($known[$segment['file_id']] ?? []));
                 $end = $segment['last'] + (isset($others[$segment['file_id']])
                     ? VideoPassages::TURN_MAX
                     : VideoPassages::TURN_MAX_ALONE);
-                $end = min($end, $limit ?? $end);
+                $end = min($end, $next ?? $end);
             }
             $turn = VideoPassages::by_voice([
                 'start' => max(0, $segment['first'] - VideoPassages::TURN_LEAD),
