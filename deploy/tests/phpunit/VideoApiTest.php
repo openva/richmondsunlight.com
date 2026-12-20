@@ -18,6 +18,9 @@ class VideoApiTest extends TestCase
     private const int FILE_ID = 65500;
     private const string SLUG = 'zzz9';
 
+    /** Higher than any committee's ID. */
+    private const int COMMITTEE = 65500;
+
     private const int COLE = 554;
     private const int COLE_TERM = 546;
     private const int POPE_ADAMS = 562;
@@ -88,6 +91,11 @@ class VideoApiTest extends TestCase
             mysqli_execute_query($GLOBALS['db'], 'DELETE FROM ' . $table . ' WHERE file_id = ?', [self::FILE_ID]);
         }
         mysqli_execute_query($GLOBALS['db'], 'DELETE FROM files WHERE id = ?', [self::FILE_ID]);
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'DELETE FROM committee_members WHERE committee_id = ?',
+            [self::COMMITTEE]
+        );
     }
 
     public function testTheVideosSpeakersAreWhoSpoke(): void
@@ -308,6 +316,151 @@ class VideoApiTest extends TestCase
             [self::FILE_ID, self::POPE_ADAMS]
         );
         $this->assertSame([[175, 420]], $clips());
+    }
+
+    /**
+     * Whoever presides over a committee's meeting says a few words between everybody else's, so
+     * only the clips in which they're heard for half a minute are theirs to show.
+     */
+    public function testAChairsShortRemarksAreNotClips(): void
+    {
+        $this->makeCommitteeMeeting();
+        // Cole is heard throughout, but only once, at 1:00, for long.
+        $this->hear(self::COLE, [[60, 100], [400, 410], [700, 710], [1000, 1010]]);
+        $this->assertSame([[55, 100]], $this->spans(self::COLE));
+        // Pope Adams isn't presiding, so a short clip is kept.
+        $this->hear(self::POPE_ADAMS, [[180, 190]]);
+        $this->assertSame([[175, 190]], $this->spans(self::POPE_ADAMS));
+
+        // Nor does it apply to a floor session.
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'UPDATE files SET title = "Senate Session", committee_id = NULL WHERE id = ?',
+            [self::FILE_ID]
+        );
+        $this->assertCount(2, $this->spans(self::COLE));
+    }
+
+    /**
+     * Without a record of voices, there's no telling how long a chair spoke, so all are kept.
+     */
+    public function testAChairsClipsAreAllKeptWithoutTheirVoice(): void
+    {
+        $this->makeCommitteeMeeting();
+        $this->assertCount(2, $this->spans(self::COLE));
+        $this->hear(self::POPE_ADAMS, [[180, 190]]);
+        $this->assertCount(2, $this->spans(self::COLE));
+    }
+
+    /**
+     * Where the voices don't show who presides, it's the committee's recorded chair, if they were
+     * on it that day; where they show that somebody else does, it isn't.
+     */
+    public function testTheCommitteesChairPresidesUnlessSomebodyElseIsHeardTo(): void
+    {
+        $this->makeCommitteeMeeting();
+        $this->hear(self::COLE, [[60, 100], [400, 410]]);
+        $this->assertCount(2, $this->spans(self::COLE));
+
+        $this->makeChair(self::COLE);
+        $this->assertSame([[55, 100]], $this->spans(self::COLE));
+
+        $end = fn(?string $date) => mysqli_execute_query(
+            $GLOBALS['db'],
+            'UPDATE committee_members SET date_ended = ? WHERE committee_id = ? AND representative_id = ?',
+            [$date, self::COMMITTEE, self::COLE]
+        );
+        $end('2026-06-19');
+        $this->assertCount(2, $this->spans(self::COLE));
+
+        $end(null);
+        $this->hear(self::POPE_ADAMS, [[180, 190], [480, 490], [780, 790], [1080, 1090]]);
+        $this->assertCount(2, $this->spans(self::COLE));
+    }
+
+    /**
+     * Nor are the clips in which whoever presides mostly takes motions and votes, by the transcript
+     * of what they say. What others say meanwhile doesn't count.
+     */
+    public function testAChairsMotionsAndVotesAreNotClips(): void
+    {
+        $this->makeCommitteeMeeting();
+        $this->hear(self::COLE, [[60, 100], [400, 440], [700, 710], [1000, 1010]]);
+        $this->assertCount(2, $this->spans(self::COLE));
+
+        $this->say('00:01:10', '00:01:20', 'There’s a motion and a second. All in favor, say aye.');
+        $this->say('00:06:50', '00:07:00', 'I worry that this would cost localities more than they can afford.');
+        $this->assertSame([[395, 440]], $this->spans(self::COLE));
+
+        // Pope Adams isn't presiding, so it doesn't apply.
+        $this->hear(self::POPE_ADAMS, [[180, 220]]);
+        $this->say('00:03:10', '00:03:20', 'I move to report the bill.');
+        $this->assertCount(1, $this->spans(self::POPE_ADAMS));
+
+        // What's said after Cole stops, though still in the clip, isn't Cole's.
+        mysqli_execute_query($GLOBALS['db'], 'DELETE FROM voice_turns WHERE file_id = ? AND start_seconds = 400', [self::FILE_ID]);
+        $this->hear(self::COLE, [[400, 420], [430, 450]]);
+        $this->say('00:07:01', '00:07:08', 'So moved. Second. I move that we adopt the substitute and then report the bill.');
+        $this->assertSame([[395, 450]], $this->spans(self::COLE));
+    }
+
+    private function say(string $start, string $end, string $text): void
+    {
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'INSERT INTO video_transcript SET file_id = ?, text = ?, time_start = ?, time_end = ?,
+                date_created = NOW()',
+            [self::FILE_ID, $text, $start, $end]
+        );
+    }
+
+    /** Make the video a committee's, with no transcript yet, in which Cole is also named at 6:40. */
+    private function makeCommitteeMeeting(): void
+    {
+        mysqli_execute_query($GLOBALS['db'], 'DELETE FROM video_transcript WHERE file_id = ?', [self::FILE_ID]);
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'UPDATE files SET chamber = "senate", title = "Senate Test Committee", committee_id = ? WHERE id = ?',
+            [self::COMMITTEE, self::FILE_ID]
+        );
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'INSERT INTO video_index SET file_id = ?, time = "00:06:40", screenshot = "400",
+                raw_text = "Del. Nicole Cole", type = "legislator", linked_id = ?, date_created = NOW()',
+            [self::FILE_ID, self::COLE]
+        );
+    }
+
+    private function makeChair(int $person_id): void
+    {
+        mysqli_execute_query(
+            $GLOBALS['db'],
+            'INSERT INTO committee_members SET committee_id = ?, representative_id = ?, position = "chair",
+                date_started = "2026-01-14", date_created = NOW()',
+            [self::COMMITTEE, $person_id]
+        );
+    }
+
+    /** @param list<array{0: int, 1: int}> $turns When their voice is recognized, in seconds */
+    private function hear(int $person_id, array $turns): void
+    {
+        foreach ($turns as [$start, $end]) {
+            mysqli_execute_query(
+                $GLOBALS['db'],
+                'INSERT INTO voice_turns SET file_id = ?, person_id = ?, start_seconds = ?, end_seconds = ?,
+                    similarity = 0.7, date_created = NOW()',
+                [self::FILE_ID, $person_id, $start, $end]
+            );
+        }
+    }
+
+    /** @return list<array{0: int, 1: int}> When a legislator's clips of this video start and end */
+    private function spans(int $person_id): array
+    {
+        return array_values(array_map(
+            fn($clip) => [$clip['start'], $clip['end']],
+            array_filter(Video::person_clips($person_id), fn($clip) => $clip['file_id'] === self::FILE_ID)
+        ));
     }
 
     /**
