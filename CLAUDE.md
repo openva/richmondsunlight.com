@@ -160,7 +160,11 @@ JSON, a row as each speaker starts) or OCR of name plates (a row every few secon
 shown); nothing records which, so `VideoPassages::is_speaker_list()` tells by their text. Neither says when
 somebody stops speaking, so `VideoPassages::by_voice()` takes that from `voice_turns`, where
 rs-video-processor recognized their voice, and otherwise it's a guess. Legislators' clips
-(`Video::person_clips()`) use the same rule; keep the two alike. A voice turn with no row naming that
+(`Video::person_clips()`) use the same rule; keep the two alike. A row that names nobody we know ends a
+turn only where the voice wasn't recognized: it's often a banner, or the speaker's own name misread.
+The one difference: where a legislator presides over a committee meeting (`VideoPassages::presider()`: the
+one voice heard throughout it, or, where that's unclear, the committee's recorded chair), their page shows only the clips in which they're
+heard for 30 seconds and that aren't mostly motions and votes (`Procedure`, a list of phrases), and search still finds the rest. A voice turn with no row naming that
 legislator must never be shown as them speaking: voices are only matched, not confirmed. The bills and videos indexes store words by their lemmas (`lemmatize_en_all`, so "geese"
 finds "goose"), and as written, for `=geese`; the lemmatizer knows only real words, so a test of
 it needs one (see `quibbleton` in the fixtures). The tests of bills and videos search for invented words in

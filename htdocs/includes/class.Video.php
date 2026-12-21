@@ -28,6 +28,13 @@ class Video
     private const int BILL_LOOKBACK = 300;
     private const int BILL_LOOKAHEAD = 30;
     private const int BILL_RUN_GAP = 300;
+
+    /**
+     * The least that a legislator must be heard speaking, in seconds, in a clip from a committee
+     * meeting that they preside over (see person_clips()).
+     */
+    private const int PRESIDING_CLIP_MIN = 30;
+
     private const int SPEAKER_MATCH_START_THRESHOLD = 20;
     private const int SPEAKER_MATCH_END_THRESHOLD = 10;
     private const int MAX_PHRASE_LENGTH_FOR_SPEAKER_ID = 400;
@@ -975,6 +982,13 @@ class Video
      * under discussion: the one recorded in video_clips, or else the one whose chyron was shown in
      * the five minutes beforehand.
      *
+     * Whoever presides over a committee's meeting (presided_over()) is named every time they call
+     * on somebody or take a vote, so of those meetings' clips, only the ones in which they're heard
+     * for at least PRESIDING_CLIP_MIN seconds, and aren't mostly taking motions and votes
+     * (Procedure), are included. (Of 28 such clips listened to in December 2026, the first of those
+     * kept 7 of the 8 worth keeping, and dropped 12 of the 20 others.) Search still finds what they
+     * say in the rest.
+     *
      * @param int $person_id The legislator's people.id
      * @return array A list of clips, each with file_id, slug, path, date, chamber, meeting, start,
      *               end, duration, and bill (null, or an array of number, year, and catch_line)
@@ -1034,11 +1048,12 @@ class Video
             $files[(int) $file['id']] = $file;
         }
 
-        // When other people were identified as speaking in these recordings, and which
-        // recordings' speakers are a House speaker list (see VideoPassages::is_speaker_list()),
-        // with when each entry in it starts. They're read as they're sent (MYSQLI_USE_RESULT),
+        // When other people were identified as speaking in these recordings, and when those we know
+        // were ($known), and which recordings' speakers are a House speaker list (see
+        // VideoPassages::is_speaker_list()), with when each entry in it starts. They're read as they're sent (MYSQLI_USE_RESULT),
         // since the name plates in a senator's recordings are read every few seconds.
         $others = [];
+        $known = [];
         $listed = [];
         $entries = [];
         $result = mysqli_query($GLOBALS['db'], 'SELECT file_id, TIME_TO_SEC(time) AS seconds, linked_id, raw_text
@@ -1049,6 +1064,9 @@ class Video
             $file_id = (int) $row['file_id'];
             if ($row['linked_id'] === null || (int) $row['linked_id'] !== $person_id) {
                 $others[$file_id][] = (int) $row['seconds'];
+                if ($row['linked_id'] !== null) {
+                    $known[$file_id][] = (int) $row['seconds'];
+                }
             }
             $file = $files[$file_id] ?? null;
             if ($file === null || !VideoPassages::may_have_speaker_list(
@@ -1132,16 +1150,18 @@ class Video
                 }
                 $last = $end = $limit ?? $segment['last'] + VideoPassages::TURN_MAX;
             } else {
-                foreach ($others[$segment['file_id']] ?? [] as $time) {
-                    if ($time > $segment['last']) {
-                        $limit = max($time - 1, $segment['last'] + VideoPassages::TURN_MIN);
-                        break;
-                    }
-                }
+                // The next text on screen ends it, whoever it names, but only somebody we know
+                // ends it if this legislator's voice goes on (the limit; see by_voice()).
+                $next_after = fn(array $times): ?int => array_find($times, fn($time) => $time > $segment['last']);
+                $latest = fn(?int $time): ?int => $time === null
+                    ? null
+                    : max($time - 1, $segment['last'] + VideoPassages::TURN_MIN);
+                $next = $latest($next_after($others[$segment['file_id']] ?? []));
+                $limit = $latest($next_after($known[$segment['file_id']] ?? []));
                 $end = $segment['last'] + (isset($others[$segment['file_id']])
                     ? VideoPassages::TURN_MAX
                     : VideoPassages::TURN_MAX_ALONE);
-                $end = min($end, $limit ?? $end);
+                $end = min($end, $next ?? $end);
             }
             $turn = VideoPassages::by_voice([
                 'start' => max(0, $segment['first'] - VideoPassages::TURN_LEAD),
@@ -1190,6 +1210,14 @@ class Video
         // Join those of one speech. (They're all one legislator's, so it's the recordings that
         // have to be told apart.)
         $clips = VideoPassages::join_heard($clips);
+
+        // Where they preside, leave out the clips of them only running the meeting.
+        $presided = self::presided_over($person_id, array_intersect_key($files, $voices));
+        $clips = array_values(array_filter(
+            $clips,
+            fn($clip) => !isset($presided[$clip['file_id']])
+                || self::is_worth_showing($clip, $voices[$clip['file_id']])
+        ));
         foreach ($clips as &$clip) {
             $clip['duration'] = $clip['end'] - $clip['start'];
             unset($clip['heard'], $clip['speaker']);
@@ -1217,6 +1245,90 @@ class Video
         usort($clips, fn($a, $b) => [$a['date'], $a['file_id'], $a['start']] <=> [$b['date'], $b['file_id'], $b['start']]);
 
         return $clips;
+    }
+
+    /**
+     * Whether a clip of whoever presides over a meeting has something to show: whether they're
+     * heard for long enough, and what they say, by its transcript (if there is one), isn't mostly
+     * procedure.
+     *
+     * @param array{file_id: int, start: int, end: int} $clip
+     * @param list<array{start: int, end: int}> $voice When their voice was recognized in the recording
+     */
+    private static function is_worth_showing(array $clip, array $voice): bool
+    {
+        if (VideoPassages::spoken($voice, $clip['start'], $clip['end']) < self::PRESIDING_CLIP_MIN) {
+            return false;
+        }
+        $lines = [];
+        $result = mysqli_execute_query(
+            $GLOBALS['db'],
+            'SELECT TIME_TO_SEC(time_start) AS start, TIME_TO_SEC(time_end) AS end, text
+            FROM video_transcript
+            WHERE file_id = ? AND time_start <= SEC_TO_TIME(?) AND time_end >= SEC_TO_TIME(?)
+            ORDER BY time_start ASC, id ASC',
+            [$clip['file_id'], $clip['end'], max(0, $clip['start'] - 1)]
+        );
+        while ($result && $line = mysqli_fetch_assoc($result)) {
+            $lines[] = ['start' => (float) $line['start'], 'end' => (float) $line['end'], 'text' => $line['text']];
+        }
+        $substance = Procedure::substance(Procedure::heard($lines, $voice, $clip['start'], $clip['end']));
+        return $substance === null || $substance >= Procedure::MIN_SUBSTANCE;
+    }
+
+    /**
+     * Which recordings are of committee meetings that a legislator presides over: those in which
+     * they're the one heard throughout (VideoPassages::presider()), or, where that isn't clear,
+     * those of a committee whose recorded chair they are, if they were on it that day. (They may
+     * not have been its chair yet: date_started is when they joined it. But it's likely, and a
+     * wrong guess only hides their short clips of that meeting.)
+     *
+     * @param int $person_id The legislator's people.id
+     * @param array<int, array> $files The recordings in which their voice was recognized, by ID,
+     *                                 each with title, chamber, committee_id, and date
+     * @return array<int, true> By the recordings' IDs
+     */
+    private static function presided_over(int $person_id, array $files): array
+    {
+        // A subcommittee's committee_id can be missing, so floor sessions are told by their titles.
+        $files = array_filter($files, fn($file) => $file['committee_id'] !== null
+            || !str_ends_with(self::meeting_label($file['title'], $file['chamber']), 'floor session'));
+        if (count($files) === 0) {
+            return [];
+        }
+        $file_ids = implode(',', array_keys($files));
+
+        $chaired = [];
+        $result = mysqli_query($GLOBALS['db'], 'SELECT DISTINCT files.id
+            FROM files
+            INNER JOIN committee_members
+                ON files.committee_id = committee_members.committee_id
+            WHERE files.id IN (' . $file_ids . ')
+                AND committee_members.representative_id = ' . $person_id . '
+                AND committee_members.position = "chair"
+                AND committee_members.date_started <= files.date
+                AND (committee_members.date_ended IS NULL OR committee_members.date_ended >= files.date)');
+        while ($result && $row = mysqli_fetch_row($result)) {
+            $chaired[(int) $row[0]] = true;
+        }
+
+        $voices = [];
+        $result = mysqli_query($GLOBALS['db'], 'SELECT file_id, person_id, start_seconds, end_seconds
+            FROM voice_turns
+            WHERE file_id IN (' . $file_ids . ')');
+        while ($result && $row = mysqli_fetch_row($result)) {
+            [$file_id, $speaker, $start, $end] = array_map(intval(...), $row);
+            $voices[$file_id][] = ['start' => $start, 'end' => $end, 'speaker' => $speaker];
+        }
+
+        $presided = [];
+        foreach ($voices as $file_id => $voice) {
+            $presider = VideoPassages::presider($voice);
+            if ($presider === $person_id || ($presider === null && isset($chaired[$file_id]))) {
+                $presided[$file_id] = true;
+            }
+        }
+        return $presided;
     }
 
     /**

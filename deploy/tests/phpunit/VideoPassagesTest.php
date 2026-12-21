@@ -233,6 +233,21 @@ class VideoPassagesTest extends TestCase
         $this->assertSame([55, 119], self::spans($turns)[0]);
     }
 
+    public function testTextNamingNobodyWeKnowDoesNotCutOffTheVoice(): void
+    {
+        // Often it's OCR's garbling of their own name, or a banner.
+        $rows = [[60, 1], [64, null], [75, null]];
+        $this->assertSame([[55, 158]], self::spans(VideoPassages::turns($rows, false, [self::voice(1, 60, 158)])));
+        // Somebody we know still does, after it.
+        $turns = VideoPassages::turns([...$rows, [120, 2]], false, [self::voice(1, 60, 158)]);
+        $this->assertSame([55, 119], self::spans($turns)[0]);
+        // Without the voice, it still ends the turn.
+        $this->assertSame([[55, 70]], self::spans(VideoPassages::turns($rows)));
+        // So does a speaker list's entry, which is a real person even if we don't know who.
+        $turns = VideoPassages::turns([[60, 1], [100, null]], true, [self::voice(1, 60, 158)]);
+        $this->assertSame([[55, 99]], self::spans($turns));
+    }
+
     public function testTheVoiceNamesNobody(): void
     {
         // Somebody else's voice, and this legislator's at another time, change nothing.
@@ -291,5 +306,40 @@ class VideoPassagesTest extends TestCase
         $this->assertFalse(VideoPassages::is_speaker_list('house', null, ["Del. Ward Armstrong\n10th District"]));
         // And anything else read from the screen.
         $this->assertFalse(VideoPassages::is_speaker_list('house', null, [...$listed, 'Public Testimony']));
+    }
+
+    public function testWhoeverIsHeardThroughoutAMeetingPresides(): void
+    {
+        // One short remark in each five minutes of half an hour, and one long speech.
+        $chair = array_map(fn($i) => self::voice(1, $i * 300 + 10, $i * 300 + 20), range(0, 5));
+        $speech = self::voice(2, 400, 1100);
+        $this->assertSame(1, VideoPassages::presider([...$chair, $speech]));
+        $this->assertSame(1, VideoPassages::presider([$speech, ...array_reverse($chair)]));
+
+        // Officials, like the clerk who calls every roll, don't count.
+        $clerk = array_map(fn($i) => self::voice(-102, $i * 300 + 30, $i * 300 + 40), range(0, 5));
+        $this->assertSame(1, VideoPassages::presider([...$chair, ...$clerk]));
+    }
+
+    public function testNobodyPresidesWhenItIsNotClear(): void
+    {
+        $throughout = fn(int $person, int $count) => array_map(
+            fn($i) => self::voice($person, $i * 300 + $person * 10, $i * 300 + $person * 10 + 10),
+            range(0, $count - 1)
+        );
+        $this->assertNull(VideoPassages::presider([]));
+        // Two people heard throughout.
+        $this->assertNull(VideoPassages::presider([...$throughout(1, 6), ...$throughout(2, 5)]));
+        // Nobody heard in enough of it.
+        $this->assertNull(VideoPassages::presider([...$throughout(1, 4), self::voice(2, 1700, 1710)]));
+        // Too short a meeting to tell.
+        $this->assertNull(VideoPassages::presider($throughout(1, 2)));
+    }
+
+    public function testCountsOnlyTheVoiceWithinAClip(): void
+    {
+        $voice = [self::voice(1, 0, 15), self::voice(1, 40, 50), self::voice(1, 95, 200)];
+        $this->assertSame(20, VideoPassages::spoken($voice, 10, 100));
+        $this->assertSame(0, VideoPassages::spoken($voice, 55, 90));
     }
 }

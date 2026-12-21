@@ -888,7 +888,10 @@ if (isset($legislator['bills']) && count($legislator['bills']) > 0) {
         $page_body .= '<div id="' . $year . '" class="bills"><ul>';
 
         foreach ($year_bills as $bill) {
-            $page_body .= '<li><a href="/bill/' . $bill['year'] . '/' . mb_strtolower($bill['number']) . '/" class="balloon">' . mb_strtoupper($bill['number']) . balloon($bill, 'bill-noleg') . '</a>: ' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</li>';
+            $number = mb_strtolower($bill['number']);
+            $page_body .= '<li><a href="/bill/' . $bill['year'] . '/' . $number . '/" class="balloon bill-number">'
+                . mb_strtoupper(preg_replace('/^([a-z]+)/', '$1 ', $number)) . balloon($bill, 'bill-noleg') . '</a>'
+                . '<span class="bill-catch-line">' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</span></li>';
         }
 
         $page_body .= '</ul></div>';
