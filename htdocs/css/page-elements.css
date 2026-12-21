@@ -57,8 +57,9 @@ table.sortable span.sortarrow {
 		column-gap: .5em;
 		padding: .3em .5em;
 	}
+		/* Lighter than the box, not darker: links (#8f6400) need 4.5:1, and the box only just gives it. */
 		#body-legislators div.bills li:nth-child(even) {
-			background-color: #ebe2d3;
+			background-color: #fdfbf8;
 		}
 		#body-legislators div.bills .bill-number {
 			font-weight: bold;
