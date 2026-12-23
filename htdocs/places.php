@@ -412,8 +412,9 @@ if ($requested !== '') {
  */
 else {
     $page_title = 'Virginia Counties and Cities';
-    $intro = 'The legislators who represent each of Virginia’s 95 counties and 38 independent '
-        . 'cities, and the bills that have named them.';
+    $intro = 'Virginia’s 95 counties and 38 independent cities, the legislators who represent them, ' .
+        'and the bills that propose to affect them. Beside each is the number of its bills in the ' .
+        SESSION_YEAR . ' session.';
     $html_head .= '
         <meta name="description" content="' . htmlspecialchars($intro) . '">
         <link rel="canonical" href="https://www.richmondsunlight.com/places/">';
