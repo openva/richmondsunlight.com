@@ -362,7 +362,7 @@ foreach ($legislators as $legislator) {
     $legislator['patron_shortname'] = $legislator['shortname'];
 
     $page_body .= '
-			<li><a href="/legislator/' . $legislator['shortname'] . '/" class="balloon">' . pivot($legislator['name']) .
+			<li><a href="/legislator/' . $legislator['shortname'] . '/" class="legislator">' . pivot($legislator['name']) .
              balloon($legislator, 'legislator') . ' ' . $legislator['patron_suffix'] . '</a></li>';
 }
 $page_body .= ($legislators === [] ? '' : '

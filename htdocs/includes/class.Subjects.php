@@ -142,12 +142,14 @@ class Subjects
         }
         $placeholders = implode(',', array_fill(0, count($subject['tags']), '?'));
         $sql = 'SELECT bills.id, bills.number, bills.chamber, bills.catch_line, bills.status,
-                    bills.outcome, people.name AS patron, people.shortname AS patron_shortname
+                    bills.outcome, COALESCE(terms.name_formatted, people.name_formal) AS patron,
+                    people.name AS patron_sort, people.shortname AS patron_shortname
                 FROM bills
                 INNER JOIN sessions
                     ON bills.session_id = sessions.id
                 LEFT JOIN people
-                    ON bills.chief_patron_id = people.id
+                    ON bills.chief_patron_id = people.id'
+            . Legislator::termJoin('bills.chief_patron_id', 'bills.date_introduced', 'bills.chamber') . '
                 WHERE sessions.year = ?
                     AND EXISTS (
                         SELECT 1 FROM tags

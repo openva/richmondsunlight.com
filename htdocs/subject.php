@@ -42,10 +42,10 @@ function subject_bill_table(array $bills, int $year): string
     foreach ($bills as $bill) {
         $html .= '
 				<tr>
-					<td><a href="/bill/' . $year . '/' . $bill['number'] . '/">' . mb_strtoupper($bill['number']) . '</a></td>
+					<td><a href="/bill/' . $year . '/' . $bill['number'] . '/" class="balloon">' . mb_strtoupper($bill['number']) . '</a></td>
 					<td>' . htmlspecialchars((string) $bill['catch_line'], ENT_QUOTES) . '</td>
-					<td>' . (!empty($bill['patron_shortname'])
-                        ? '<a href="/legislator/' . $bill['patron_shortname'] . '/">' . htmlspecialchars((string) $bill['patron']) . '</a>'
+					<td data-sort-value="' . htmlspecialchars((string) $bill['patron_sort'], ENT_QUOTES) . '">' . (!empty($bill['patron_shortname'])
+                        ? '<a href="/legislator/' . $bill['patron_shortname'] . '/" class="legislator">' . htmlspecialchars((string) $bill['patron']) . '</a>'
                         : '') . '</td>
 					<td>' . htmlspecialchars((string) $bill['status']) . '</td>
 				</tr>';
