@@ -30,7 +30,7 @@ $places = new Places($db);
 
 $page_body = '';
 $html_head = '';
-$site_section = 'bills';
+$site_section = 'places';
 
 /*
  * Old URLs used the place's name, with "+" for spaces (e.g., /places/fairfax+county/). Send those
