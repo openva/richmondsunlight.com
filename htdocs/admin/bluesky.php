@@ -83,33 +83,33 @@ $status_names = [
     'skipped' => 'Passed over',
 ];
 
-?><!DOCTYPE html>
-<html lang="en">
-<head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Posts to Bluesky, <?= h($date) ?></title>
-	<style>
-		body { font: 14px/1.4 sans-serif; margin: 1em; color: #222; }
-		table { border-collapse: collapse; width: 100%; margin-bottom: 1.5em; }
-		th, td { text-align: left; vertical-align: top; padding: .4em .5em; border-bottom: 1px solid #ddd; }
-		tr.post { background: #fbf3dc; }
-		tr.skipped td { color: #666; }
-		.signals, .why { font-size: .9em; color: #555; }
-		.problem { color: #a00; }
-		nav { margin: .5em 0 1em; display: flex; gap: 1em; flex-wrap: wrap; }
-		form { margin: 0; }
-	</style>
-</head>
-<body>
-	<h1>Posts to Bluesky, <?= h(date('l, F j, Y', strtotime($date))) ?></h1>
-	<nav>
+# PAGE METADATA
+$page_title = 'Posts to Bluesky, ' . date('l, F j, Y', strtotime($date));
+$browser_title = 'Posts to Bluesky, ' . $date;
+$site_section = 'admin';
+$html_head = '
+<style>
+	.admin-day { margin-bottom: 1em; display: flex; gap: 1em; flex-wrap: wrap; align-items: center; }
+	.admin-day form { display: inline; margin: 0; }
+	table.bluesky-posts { width: 100%; margin-bottom: 1.5em; }
+	table.bluesky-posts td { vertical-align: top; }
+	table.bluesky-posts tr.post { background-color: #e8d9b5; }
+	table.bluesky-posts tr.skipped td { color: #666; }
+	.signals, .why { font-size: .9em; color: #555; }
+	.problem { color: #a00; }
+	.bluesky-posts img { max-width: 100%; height: auto; }
+</style>';
+
+# PAGE CONTENT
+ob_start();
+?>
+	<div class="admin-day">
 		<a href="/admin/">Admin</a>
 		<?php if ($previous) { ?><a href="?date=<?= h($previous) ?>">← <?= h($previous) ?></a><?php } ?>
 		<?php if ($next) { ?><a href="?date=<?= h($next) ?>"><?= h($next) ?> →</a><?php } ?>
 		<a href="<?= h(Day::page_path($date)) ?>">The day’s page</a>
 		<form method="get"><label for="date">Another day</label> <input type="date" id="date" name="date" value="<?= h($date) ?>"> <button>Go</button></form>
-	</nav>
+	</div>
 <?php if (count($posts) === 0) { ?>
 	<p>Nothing was posted, or considered, on this day.</p>
 <?php } ?>
@@ -119,7 +119,7 @@ $status_names = [
 	<h2>Bill posts, <?= h(date('g:i a', strtotime($run))) ?></h2>
 	<p><?= h(count($candidates)) ?> candidates; <?= h($posted) ?> chosen. A post must score
 	<?= h(BillPosts::BAR) ?>, and a run’s second, <?= h(BillPosts::SECOND_BAR) ?>.</p>
-	<table>
+	<table class="bluesky-posts">
 		<thead><tr><th>Score</th><th>Post</th><th>Status</th></tr></thead>
 		<tbody>
 <?php foreach ($candidates as $post) {
@@ -182,6 +182,14 @@ $status_names = [
 		<span class="problem"><?= h($post['problems']) ?></span></p>
 	<?php } ?>
 	<?php if ($post['error'] !== null) { ?><p class="problem"><?= h($post['error']) ?></p><?php } ?>
-<?php } ?>
-</body>
-</html>
+<?php }
+$page_body = ob_get_clean();
+
+# OUTPUT THE PAGE
+$page = new Page();
+$page->page_title = $page_title;
+$page->browser_title = $browser_title;
+$page->page_body = $page_body;
+$page->site_section = $site_section;
+$page->html_head = $html_head;
+$page->process();

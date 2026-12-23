@@ -47,9 +47,11 @@ identical.
 - `bills.number` is case-sensitive (`utf8mb3_bin`) and stored lowercase: `strtolower()` bill numbers
   before querying.
 - The bill class is `Bill2`, deliberately. Don't rename it.
-- Admin pages (`htdocs/admin/`) don't use `Page` or check sessions (Basic Auth guards them): include
+- Admin pages (`htdocs/admin/`) don't check sessions (Basic Auth guards them): include
   `$_SERVER['DOCUMENT_ROOT'] . '/includes/settings.inc.php'` and `functions.inc.php`, connect with
-  `(new Database())->connect_mysqli()`, and print HTML.
+  `(new Database())->connect_mysqli()`, and render with `Page` (`site_section` `'admin'`), with
+  any styles of their own in `html_head`, like `admin/video/pipeline.php`. `Page` never lets them
+  be cached.
 - Browser-test login: POST to `/account/login/`, take `PHPSESSID` from `Set-Cookie`, add it to the
   context with `secure: false`. Test users are in `deploy/mysql/test-users.sql` (90001 is
   `testuser@example.com`).
