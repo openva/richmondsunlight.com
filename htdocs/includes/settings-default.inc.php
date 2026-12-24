@@ -132,7 +132,8 @@ rs_define('YOUTUBE_API_KEY', '');
 
 # Cloudflare API token (with the Zone > Cache Purge permission) and zone ID. If both are set,
 # adding or removing a comment or a tag expires Cloudflare's copies of the bill's page and the home
-# page (see class.Cloudflare.php).
+# page (see class.Cloudflare.php). With the Zone > Zone Settings > Edit permission, too, the server
+# turns on Under Attack Mode when it's overloaded or out of Apache workers (see docs/under-attack-mode.md).
 rs_define('CLOUDFLARE_API_TOKEN', '');
 rs_define('CLOUDFLARE_ZONE_ID', '');
 

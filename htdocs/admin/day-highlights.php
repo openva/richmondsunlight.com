@@ -48,40 +48,40 @@ $scores = DayHighlights::scores($date);
 $previous = Day::adjacent($date, false);
 $next = Day::adjacent($date, true);
 
-?><!DOCTYPE html>
-<html lang="en">
-<head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Highlights of <?= h($date) ?></title>
-	<style>
-		body { font: 14px/1.4 sans-serif; margin: 1em; color: #222; }
-		table { border-collapse: collapse; width: 100%; }
-		th, td { text-align: left; vertical-align: top; padding: .4em .5em; border-bottom: 1px solid #ddd; }
-		tr.highlight { background: #fbf3dc; }
-		tr.hidden td { color: #999; }
-		.signals { font-size: .9em; color: #555; }
-		.labels { font-size: .9em; }
-		nav { margin: .5em 0 1em; display: flex; gap: 1em; flex-wrap: wrap; }
-		form { margin: 0; }
-	</style>
-</head>
-<body>
-	<h1>Highlights of <?= h(date('l, F j, Y', strtotime($date))) ?></h1>
-	<nav>
+# PAGE METADATA
+$page_title = 'Highlights of ' . date('l, F j, Y', strtotime($date));
+$browser_title = 'Highlights of ' . $date;
+$site_section = 'admin';
+$html_head = '
+<style>
+	.admin-day { margin-bottom: 1em; display: flex; gap: 1em; flex-wrap: wrap; align-items: center; }
+	.admin-day form { display: inline; margin: 0; }
+	#day-highlights { width: 100%; }
+	#day-highlights td { vertical-align: top; }
+	#day-highlights tr.highlight { background-color: #e8d9b5; }
+	#day-highlights tr.hidden td { color: #666; }
+	#day-highlights .signals { font-size: .9em; color: #555; }
+	#day-highlights .labels { font-size: .9em; }
+	#day-highlights form { margin: 0; }
+</style>';
+
+# PAGE CONTENT
+ob_start();
+?>
+	<div class="admin-day">
 		<a href="/admin/">Admin</a>
 		<?php if ($previous) { ?><a href="?date=<?= h($previous) ?>">← <?= h($previous) ?></a><?php } ?>
 		<?php if ($next) { ?><a href="?date=<?= h($next) ?>"><?= h($next) ?> →</a><?php } ?>
 		<a href="<?= h(Day::page_path($date)) ?>">The day’s page</a>
 		<form method="get"><label for="date">Another day</label> <input type="date" id="date" name="date" value="<?= h($date) ?>"> <button>Go</button></form>
-	</nav>
+	</div>
 <?php if (count($scores) === 0) { ?>
 	<p>No bills have been scored for this day. (rs-machine’s <code>cron/day_highlights.php</code>
 	scores the past two weeks, and <code>utilities/backfill_day_highlights.php</code> earlier days.)</p>
 <?php } else { ?>
 	<p>Scored at <?= h(max(array_column($scores, 'date_modified'))) ?>. The page’s API response is
 	cached for up to 15 minutes, so a change may take that long to show.</p>
-	<table>
+	<table id="day-highlights">
 		<thead><tr><th>#</th><th>Bill</th><th>Score</th><th>What happened, and why</th><th>Highlight</th></tr></thead>
 		<tbody>
 <?php foreach ($scores as $row) {
@@ -118,6 +118,14 @@ $next = Day::adjacent($date, true);
 <?php } ?>
 		</tbody>
 	</table>
-<?php } ?>
-</body>
-</html>
+<?php }
+$page_body = ob_get_clean();
+
+# OUTPUT THE PAGE
+$page = new Page();
+$page->page_title = $page_title;
+$page->browser_title = $browser_title;
+$page->page_body = $page_body;
+$page->site_section = $site_section;
+$page->html_head = $html_head;
+$page->process();

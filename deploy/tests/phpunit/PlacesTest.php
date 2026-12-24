@@ -15,7 +15,7 @@ class PlacesTest extends TestCase
     {
         try {
             $db = (new Database())->connect();
-        } catch (PDOException $e) {
+        } catch (PDOException) {
             return;
         }
         if ($db === false || (int) $db->query('SELECT COUNT(*) FROM gazetteer')->fetchColumn() === 0) {
@@ -188,10 +188,11 @@ class PlacesTest extends TestCase
     }
 
     /**
-     * Bills are listed from every year that has them, not only from 2024 on. (This adds a bill from
-     * 2010, and removes it afterward.)
+     * A place's page lists bills from every year that has them, not only from 2024 on, but the list
+     * of places counts only the current session's. (This adds a bill from 2010 and one from the
+     * current session, and removes them afterward.)
      */
-    public function testBillsFromOlderYearsAreListedAndCounted(): void
+    public function testBillsFromOlderYearsAreListedButNotCounted(): void
     {
         $this->places();   // Skips this test where there's no database
         $db = (new Database())->connect();
@@ -199,21 +200,24 @@ class PlacesTest extends TestCase
         if (!$session) {
             $this->markTestSkipped('There is no 2010 session in the database');
         }
+        $before = (new Places($db, false))->find('highland-county')['bill_count'];
 
         try {
-            $db->prepare('INSERT INTO bills (id, number, session_id, chief_patron_id, catch_line, date_created)
-                VALUES (990001, "hb9990", ?, 16, "A bill from 2010", NOW())')->execute([$session]);
+            $insert = $db->prepare('INSERT INTO bills (id, number, session_id, chief_patron_id, catch_line, date_created)
+                VALUES (?, ?, ?, 16, "A bill about Highland County", NOW())');
+            $insert->execute([990001, 'hb9990', $session]);
+            $insert->execute([990002, 'hb9991', SESSION_ID]);
             $db->exec('INSERT INTO bills_places (bill_id, placename, latitude, longitude)
-                VALUES (990001, "Highland County", 38.3, -79.5)');
+                VALUES (990001, "Highland County", 38.3, -79.5), (990002, "Highland County", 38.3, -79.5)');
 
             $places = new Places($db, false);
             $bills = $places->bills('Highland County');
-            $this->assertSame([2010], array_keys($bills));
+            $this->assertContains(2010, array_keys($bills));
             $this->assertSame('hb9990', $bills[2010][0]['number']);
-            $this->assertSame(1, $places->find('highland-county')['bill_count']);
+            $this->assertSame($before + 1, $places->find('highland-county')['bill_count']);
         } finally {
-            $db->exec('DELETE FROM bills_places WHERE bill_id = 990001');
-            $db->exec('DELETE FROM bills WHERE id = 990001');
+            $db->exec('DELETE FROM bills_places WHERE bill_id IN (990001, 990002)');
+            $db->exec('DELETE FROM bills WHERE id IN (990001, 990002)');
         }
     }
 

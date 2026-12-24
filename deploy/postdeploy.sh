@@ -159,7 +159,19 @@ then
     if ! systemctl is-active --quiet memcached; then
         sudo systemctl start memcached
     fi
-    
+
+    # Every minute, check whether the server is overloaded, and turn Cloudflare's Under Attack Mode
+    # on or off to suit (see docs/under-attack-mode.md). The timer is enabled only when it's first
+    # installed, so that if somebody disables it, deployments don't enable it again.
+    UNDER_ATTACK_NEW=0
+    [[ -f /etc/systemd/system/under-attack-mode.timer ]] || UNDER_ATTACK_NEW=1
+    sudo cp "$SITE_PATH"/deploy/systemd/under-attack-mode.service \
+        "$SITE_PATH"/deploy/systemd/under-attack-mode.timer /etc/systemd/system/
+    sudo systemctl daemon-reload
+    if [[ "$UNDER_ATTACK_NEW" -eq 1 ]]; then
+        sudo systemctl enable --now under-attack-mode.timer
+    fi
+
 fi
 
 # Populate the template with the list of legislators. If that fails, keep the menu that's there,

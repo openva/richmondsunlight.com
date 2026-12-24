@@ -215,7 +215,8 @@ class Page
         # Pages for anybody with a session (who has logged in, or commented, tagged, or voted in a
         # poll) may be personalized, so mustn't be cached. Anybody else gets the same page, which
         # Cloudflare may keep for 10 minutes, while browsers check back for a new one each time.
-        if (session_status() === PHP_SESSION_ACTIVE) {
+        # Nor may the admin pages (behind Basic Auth, which Cloudflare's cache doesn't heed).
+        if (session_status() === PHP_SESSION_ACTIVE || str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/admin/')) {
             header('Cache-Control: private, no-store');
         } elseif ($this->is_archival()) {
             # A page about a session that's long over doesn't change, so Cloudflare may keep it

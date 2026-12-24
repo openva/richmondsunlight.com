@@ -32,7 +32,7 @@ class Places
     /**
      * The SQL condition that selects counties and independent cities (but not towns).
      */
-    private const LOCALITY_SQL = '(gazetteer.municipality IS NULL
+    private const string LOCALITY_SQL = '(gazetteer.municipality IS NULL
         OR gazetteer.municipality = CONCAT(gazetteer.name, " (city)"))';
 
     protected ?PDO $db;
@@ -59,9 +59,7 @@ class Places
      */
     private function db(): PDO
     {
-        if ($this->db === null) {
-            $this->db = (new Database())->connect();
-        }
+        $this->db ??= (new Database())->connect();
         return $this->db;
     }
 
@@ -93,14 +91,14 @@ class Places
     }
 
     /**
-     * List every county and independent city, alphabetically, with how many bills (from any year)
-     * have named it.
+     * List every county and independent city, alphabetically, with how many bills of the current
+     * session have named it.
      *
      * @return array<int, array{id: int, name: string, display_name: string, type: string, slug: string, bill_count: int}>
      */
     public function listAll(): array
     {
-        return $this->cached('places-list-v2', self::CACHE_BILLS, function () {
+        return $this->cached('places-list-v3', self::CACHE_BILLS, function () {
             # Count every place's bills in one pass, rather than once per place, which, with no
             # index on bills_places.placename, read the whole table 133 times.
             $sql = 'SELECT
@@ -114,15 +112,14 @@ class Places
                         FROM bills_places
                         JOIN bills
                             ON bills.id = bills_places.bill_id
-                        JOIN sessions
-                            ON sessions.id = bills.session_id
+                        WHERE bills.session_id = ?
                         GROUP BY bills_places.placename
                     ) AS counts
                         ON counts.placename = gazetteer.name COLLATE utf8mb3_bin
                     WHERE ' . self::LOCALITY_SQL . '
                     ORDER BY gazetteer.name ASC';
             $stmt = $this->db()->prepare($sql);
-            $stmt->execute();
+            $stmt->execute([SESSION_ID]);
 
             $places = [];
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {

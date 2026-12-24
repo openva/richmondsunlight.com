@@ -1,0 +1,18 @@
+# Turns Cloudflare's Under Attack Mode on when the server is overloaded, and off again once it isn't
+# (see docs/under-attack-mode.md). Run every minute by under-attack-mode.timer. Installed by
+# deploy/postdeploy.sh.
+
+[Unit]
+Description=Turn Cloudflare's Under Attack Mode on or off, depending on the load
+
+[Service]
+Type=oneshot
+# As deploy/postdeploy.sh runs, since only it and Apache can read settings.inc.php.
+User=ubuntu
+Group=www-data
+# /var/lib/rs-under-attack-mode, which remembers whether this turned it on
+StateDirectory=rs-under-attack-mode
+ExecStart=/usr/bin/php /var/www/richmondsunlight.com/deploy/under-attack-mode.php
+TimeoutStartSec=50
+# Run ahead of Apache's workers, since this matters most when they're using all of the CPU.
+Nice=-10
