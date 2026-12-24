@@ -35,6 +35,13 @@ class Video
      */
     private const int PRESIDING_CLIP_MIN = 30;
 
+    /**
+     * The least that a bill's patron must speak at a stretch, in seconds, in a clip of the bill for
+     * it to count as one of them speaking (see default_bill_clip()). Less is likely a passing
+     * remark, or the edge of a speech about the bill before or after.
+     */
+    private const int PATRON_SPEAKS_MIN = 30;
+
     private const int SPEAKER_MATCH_START_THRESHOLD = 20;
     private const int SPEAKER_MATCH_END_THRESHOLD = 10;
     private const int MAX_PHRASE_LENGTH_FOR_SPEAKER_ID = 400;
@@ -990,16 +997,24 @@ class Video
      * say in the rest.
      *
      * @param int $person_id The legislator's people.id
+     * @param list<int>|null $only_files Look only in these recordings (files.id), rather than all
      * @return array A list of clips, each with file_id, slug, path, date, chamber, meeting, start,
      *               end, duration, and bill (null, or an array of number, year, and catch_line)
      */
-    public static function person_clips(int $person_id): array
+    public static function person_clips(int $person_id, ?array $only_files = null): array
     {
+        if ($only_files === []) {
+            return [];
+        }
+        $in_files = $only_files === null
+            ? ''
+            : ' AND file_id IN (' . implode(',', array_map(intval(...), $only_files)) . ')';
+
         $sightings = [];
         $sql = 'SELECT video_index.file_id, video_index.time
                 FROM video_index
                 WHERE video_index.type = "legislator" AND video_index.linked_id = ' . $person_id . '
-                    AND video_index.ignored != "y"
+                    AND video_index.ignored != "y"' . $in_files . '
                 ORDER BY video_index.file_id ASC, video_index.time ASC';
         $result = mysqli_query($GLOBALS['db'], $sql);
         while ($result && $row = mysqli_fetch_assoc($result)) {
@@ -1023,7 +1038,7 @@ class Video
         // Add clips from video_clips for any recordings that aren't in the index.
         $sql = 'SELECT file_id, time_start, time_end, bill_id
                 FROM video_clips
-                WHERE legislator_id = ' . $person_id
+                WHERE legislator_id = ' . $person_id . $in_files
             . (count($sightings) > 0 ? ' AND file_id NOT IN (' . implode(',', array_keys($sightings)) . ')' : '');
         $result = mysqli_query($GLOBALS['db'], $sql);
         while ($result && $row = mysqli_fetch_assoc($result)) {
@@ -1245,6 +1260,43 @@ class Video
         usort($clips, fn($a, $b) => [$a['date'], $a['file_id'], $a['start']] <=> [$b['date'], $b['file_id'], $b['start']]);
 
         return $clips;
+    }
+
+    /**
+     * Which of a bill's clips to show first: the longest of those in which its patron speaks, or
+     * else the first. The patron speaks in a clip if any of person_clips() is in it for at least
+     * PATRON_SPEAKS_MIN seconds.
+     *
+     * @param list<array> $clips The bill's clips, as by_bill() returns, each with file_id, start,
+     *                           end, and duration
+     * @param int $patron_id The patron's people.id
+     * @return int The clip's index in $clips
+     */
+    public static function default_bill_clip(array $clips, int $patron_id): int
+    {
+        if (count($clips) < 2 || $patron_id <= 0) {
+            return 0;
+        }
+
+        $speeches = [];
+        $file_ids = array_values(array_unique(array_map(intval(...), array_column($clips, 'file_id'))));
+        foreach (self::person_clips($patron_id, $file_ids) as $speech) {
+            $speeches[$speech['file_id']][] = $speech;
+        }
+
+        $default = null;
+        foreach ($clips as $i => $clip) {
+            $speaks = array_any(
+                $speeches[(int) $clip['file_id']] ?? [],
+                fn($speech) => min($speech['end'], $clip['end']) - max($speech['start'], $clip['start'])
+                    >= self::PATRON_SPEAKS_MIN
+            );
+            if ($speaks && ($default === null || $clip['duration'] > $clips[$default]['duration'])) {
+                $default = $i;
+            }
+        }
+
+        return $default ?? 0;
     }
 
     /**

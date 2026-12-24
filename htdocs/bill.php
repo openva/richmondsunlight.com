@@ -1293,9 +1293,10 @@ if (($bill['video'] !== false) && (count($bill['video']) > 0)) {
     $clip_count = count($clips);
 
     $html_head .= '
-		<script src="/js/clip-player.js" defer></script>';
+		<script src="/js/clip-player.js?v=' . Page::asset_version() . '" defer></script>';
 
-    $first = $clips[0];
+    // The clips are in order of date, but the one shown first is of the bill's patron, if any is.
+    $default = Video::default_bill_clip($clips, (int) $bill['chief_patron_id']);
     $page_body .= '
 	<section id="video" class="clip-player" aria-labelledby="video-heading">
 		<h2 id="video-heading">Video</h2>
@@ -1304,7 +1305,7 @@ if (($bill['video'] !== false) && (count($bill['video']) > 0)) {
         . ($clip_count > 1 ? ' Choose a clip to watch it and follow along with its transcript.' : '')
         . '</p>
 
-' . Video::player_html($first) . '
+' . Video::player_html($clips[$default]) . '
 
 		<ol class="clip-player-clips">';
 
@@ -1312,7 +1313,7 @@ if (($bill['video'] !== false) && (count($bill['video']) > 0)) {
         $number = $i + 1;
         $id = 'video-clip-' . $number;
         $page_body .= '
-			<li class="clip-player-clip' . ($i === 0 ? ' is-active' : '') . '" id="' . $id . '"
+			<li class="clip-player-clip' . ($i === $default ? ' is-active' : '') . '" id="' . $id . '"
 				data-src="' . htmlspecialchars($clip['path']) . '"
 				data-start="' . $clip['start'] . '" data-end="' . $clip['end'] . '"
 				data-poster="' . htmlspecialchars($clip['screenshot']) . '"
@@ -1320,7 +1321,7 @@ if (($bill['video'] !== false) && (count($bill['video']) > 0)) {
 				data-label="' . htmlspecialchars($clip['meeting'] . ', ' . date('F j, Y', strtotime($clip['date']))) . '">
 				<h3>
 					<button type="button" class="clip-player-select" aria-controls="' . $id . '-transcript"
-						aria-expanded="' . ($i === 0 ? 'true' : 'false') . '">
+						aria-expanded="' . ($i === $default ? 'true' : 'false') . '">
 						' . ($clip_count > 1 ? '<span class="clip-player-number">Clip ' . $number . '</span>' : '') . '
 						<span class="clip-player-meeting">' . htmlspecialchars($clip['meeting']) . '</span>
 						<span class="clip-player-meta"><time datetime="' . htmlspecialchars($clip['date']) . '">'

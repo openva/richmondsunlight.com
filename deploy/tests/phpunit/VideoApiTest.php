@@ -467,6 +467,35 @@ class VideoApiTest extends TestCase
      * A legislator's page gets their clips from Memcached, where they're kept as person_clips()
      * found them.
      */
+    public function testALegislatorsClipsCanBeOfOnlySomeRecordings(): void
+    {
+        $this->assertSame([self::FILE_ID], array_column(Video::person_clips(self::COLE, [self::FILE_ID]), 'file_id'));
+        $this->assertSame([], Video::person_clips(self::COLE, [self::FILE_ID - 1]));
+        $this->assertSame([], Video::person_clips(self::COLE, []));
+    }
+
+    /** Cole speaks from 0:55 to 2:59, and Pope Adams from 2:55. */
+    public function testABillsDefaultClipIsTheLongestOfItsPatronSpeaking(): void
+    {
+        $clip = fn(int $start, int $end, int $file_id = self::FILE_ID): array => [
+            'file_id' => (string) $file_id, 'start' => $start, 'end' => $end, 'duration' => $end - $start,
+        ];
+        $clips = [$clip(0, 50), $clip(60, 95), $clip(90, 150), $clip(1000, 2000), $clip(60, 900, self::FILE_ID - 1)];
+
+        $this->assertSame(2, Video::default_bill_clip($clips, self::COLE));
+
+        // The first, if the patron doesn't speak in any, or there's no patron.
+        $this->assertSame(0, Video::default_bill_clip($clips, self::POPE_ADAMS));
+        $this->assertSame(0, Video::default_bill_clip($clips, 0));
+
+        // The first of two as long as each other.
+        $this->assertSame(1, Video::default_bill_clip([$clip(0, 50), $clip(60, 95), $clip(100, 135)], self::COLE));
+
+        // Speaking for less than 30 seconds of it isn't enough.
+        $this->assertSame(0, Video::default_bill_clip([$clip(400, 500), $clip(150, 400)], self::COLE));
+        $this->assertSame(1, Video::default_bill_clip([$clip(400, 500), $clip(149, 400)], self::COLE));
+    }
+
     public function testALegislatorsClipsAreCached(): void
     {
         if (MEMCACHED_SERVER == '') {

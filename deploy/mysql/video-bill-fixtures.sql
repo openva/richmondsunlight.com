@@ -11,6 +11,9 @@
 --        of the cell phone law that SB738 created. (Chosen to exercise multi-file playback.)
 --   SB805 (2025), one clip:
 --     1. Senate floor, April 2, 2025: debate on the governor's amendments.
+--   SB793 (2025), three made-up clips, of which its patron, Sen. Head (people.id 360), speaks in the
+--   last two. The first is the longest, and the second is the longer of his, so it's shown first.
+--   They're in recordings from search-fixtures.sql, which is loaded before this file.
 --
 -- Transcript lines are taken verbatim from each file's WebVTT captions, split into speaker turns
 -- at the captions' ">>" markers. Speaker IDs are terms.id values (530 = Pekarsky, 342 = Surovell).
@@ -236,3 +239,13 @@ VALUES
 (900135,5175,'Senate Bill 838 be agreed to. And speaking to that.','02:17:19.32','02:17:21.62','n',NULL,'2026-10-17 00:00:00','2026-10-17 00:00:00'),
 (900136,5175,'The Senator MAY continue.','02:17:21.62','02:17:22.96','y',NULL,'2026-10-17 00:00:00','2026-10-17 00:00:00'),
 (900137,5175,'Thank you, MADAM PRESIDENT.','02:17:22.96','02:17:24.29','y',NULL,'2026-10-17 00:00:00','2026-10-17 00:00:00');
+
+INSERT IGNORE INTO `video_clips`
+    (`id`, `legislator_id`, `bill_id`, `file_id`, `time_start`, `time_end`, `screenshot`,
+     `date_created`)
+VALUES
+(1300001,NULL,76972,9901,'00:30:00','00:35:00','/house/floor/20250210/00001800.jpg','2026-12-24 00:00:00'),
+(1300002,NULL,76972,9903,'00:30:00','00:32:00','/house/committee/20250301/00001800.jpg','2026-12-24 00:00:00'),
+(1300003,NULL,76972,9903,'00:40:00','00:41:00','/house/committee/20250301/00002400.jpg','2026-12-24 00:00:00'),
+(1300004,360,76972,9903,'00:30:10','00:30:40','/house/committee/20250301/00001810.jpg','2026-12-24 00:00:00'),
+(1300005,360,76972,9903,'00:40:05','00:40:55','/house/committee/20250301/00002405.jpg','2026-12-24 00:00:00');
