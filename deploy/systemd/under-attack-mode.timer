@@ -1,0 +1,12 @@
+# Runs under-attack-mode.service every minute. Installed by deploy/postdeploy.sh.
+
+[Unit]
+Description=Check every minute whether the server is overloaded
+
+[Timer]
+OnCalendar=*:*:30
+# Otherwise, systemd may run it up to a minute late.
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
