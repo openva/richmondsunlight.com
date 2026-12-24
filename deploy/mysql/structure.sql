@@ -989,6 +989,23 @@ CREATE TABLE `minutes` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `openai_usage`
+--
+
+DROP TABLE IF EXISTS `openai_usage`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `openai_usage` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `seconds` decimal(9,2) NOT NULL COMMENT 'Seconds of audio sent, which OpenAI bills for',
+  `dollars` decimal(8,4) NOT NULL COMMENT 'Their cost at the price of the time',
+  `date_created` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `date_created` (`date_created`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Used by rs-video-processor: each Whisper request sent to OpenAI, for its monthly budget (OpenAIBudget). Timestamps are UTC, written by PHP.';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `polls`
 --
 
