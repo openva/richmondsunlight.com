@@ -127,6 +127,7 @@ Classes live in `htdocs/includes/class.*.php` and are autoloaded via SPL:
 - **DayPost** - Each evening's Bluesky post about the day, written by a model and checked like the day's brief, or made from the day's summary (posted by rs-machine's day_post task; see docs/bluesky.md)
 - **Video** - Legislative video interaction and metadata
 - **Vote** - Vote tallies and detailed voting records
+- **UnderAttackMode** - Turns on Cloudflare's Under Attack Mode while the server is overloaded or Apache's workers are all busy (run every minute by systemd; see docs/under-attack-mode.md)
 - **Import** - Imports/normalizes data from external sources (LIS API)
 - **Log** - Multi-backend logging (filesystem, Slack, stdout)
 - **CommentSubscription** - Comment notification management
