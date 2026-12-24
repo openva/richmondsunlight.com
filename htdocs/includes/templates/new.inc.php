@@ -182,13 +182,16 @@
 
                 <p>A program of <a href="http://www.openva.com/">Open Virginia</a>. Created by
                 <a href="https://waldo.jaquith.org/">Waldo Jaquith</a>. Design by <a
-                href="http://www.meticulous.com/">Meticulous Design Group</a>. All data is released
-                under a <a href="https://creativecommons.org/publicdomain/zero/1.0/">Creative
-                Commons Zero license</a>. All creative content published under a
-                <a href="https://creativecommons.org/licenses/by-sa/3.0/us/">CC BY-SA 3.0 US</a>
-                license. <a href="https://github.com/openva/richmondsunlight.com">All source code is
-                available on GitHub</a> — pull requests welcome! — published under the MIT License.
-                <a href="https://updown.io/vyvj">See our system status dashboard</a>.</p>
+                href="http://www.meticulous.com/">Meticulous Design Group</a>. Visitors are not
+                tracked, either by Richmond Sunlight or any third parties—we go to unusual lengths
+                to protect your privacy. There are no ads, we have nothing to sell, it’s all a
+                labor of love. All data is released under a
+                <a href="https://creativecommons.org/publicdomain/zero/1.0/">Creative Commons Zero
+                license</a>. All creative content published under a <a
+                href="https://creativecommons.org/licenses/by-sa/3.0/us/">CC BY-SA 3.0 US</a>
+                license. <a href="https://github.com/openva/richmondsunlight.com">All source code
+                is available on GitHub</a> — pull requests welcome! — published under the MIT
+                License. <a href="https://updown.io/vyvj">See our system status dashboard</a>.</p>
 
                 <p
                 class="quote">“Sunlight is said to be the best of disinfectants.” —Justice Louis
