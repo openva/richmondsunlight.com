@@ -1060,6 +1060,139 @@ function bill_sections($bill_id)
 }
 
 /**
+ * The number of the section that a bill adds to the Code of Virginia, if it adds exactly one, or
+ * null if it adds none, or several, or its text doesn't say which.
+ *
+ * That's from its enacting clauses, such as "That the Code of Virginia is amended by adding in
+ * Chapter 28 of Title 2.2 a section numbered 2.2-2833 as follows:", of which it may have several.
+ * The bill may amend existing sections, too.
+ *
+ * @param string|null $text The bill's text, as HTML (bills_full_text.text).
+ */
+function new_section_number(?string $text): ?string
+{
+    // Not the bill's title, which has the same wording but isn't always changed when the bill is.
+    $start = stripos((string) $text, 'Be it enacted');
+    if ($start === false) {
+        return null;
+    }
+    $text = html_entity_decode(strip_tags(substr((string) $text, $start)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = preg_replace('/(?:\s|\\\\n)+/u', ' ', $text) ?? '';
+
+    if (!preg_match_all('/\bamended by adding\b.*?(?:\bas follows\b|\.(?= )|$)/iu', $text, $clauses)) {
+        return null;
+    }
+
+    $added = [];
+    foreach ($clauses[0] as $clause) {
+        // Each addition in the clause: "by adding in Title 2.2 a chapter numbered 57, consisting of
+        // a section numbered 2.2-5700, and by adding sections numbered 3.2-100 and 3.2-101".
+        foreach (preg_split('/\bby adding\b/iu', $clause, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $addition) {
+            $number = '\d[\d.A-Z]*-\d+(?:[.:]\d+)*';
+            preg_match_all(
+                '/\bsections? numbered (' . $number . '(?:(?:,? and |, | through )' . $number . ')*)/iu',
+                $addition,
+                $lists
+            );
+            // A chapter or article whose sections aren't listed.
+            if ($lists[1] === [] && preg_match('/\b(?:titles?|chapters?|articles?) numbered\b/iu', $addition)) {
+                return null;
+            }
+            foreach ($lists[1] as $list) {
+                // However many sections a range has, it's more than one.
+                if (stripos($list, ' through ') !== false) {
+                    return null;
+                }
+                preg_match_all('/' . $number . '/iu', $list, $numbers);
+                array_push($added, ...$numbers[0]);
+            }
+        }
+    }
+    $added = array_values(array_unique($added));
+
+    return count($added) === 1 ? $added[0] : null;
+}
+
+/**
+ * Whether a section of the Code is the one that a bill added with that number, going by its catch
+ * line. The Code Commission may give a bill's section another number, and the bill's to another
+ * law, and a section may be repealed, and its number used again.
+ *
+ * Catch lines are often edited on their way into the Code, so they needn't be identical. (Of the
+ * laws of 2011, 2020, 2024, and 2025, the same section's were at least 62% alike, and different
+ * sections' at most 50%.)
+ *
+ * @param string $text The bill's text, as HTML.
+ * @param string $catch_line The section's, in the Code (code_sections.catch_line).
+ */
+function is_section_in_bill(string $text, string $number, string $catch_line): bool
+{
+    // Without a note of when it's in effect, such as "(Expires July 1, 2029)".
+    $catch_line = html_entity_decode($catch_line, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $catch_line = trim(preg_replace('/^\([^)]*\b(?:effective|expires)\b[^)]*\)\s*/iu', '', $catch_line) ?? '');
+    if ($catch_line === '' || preg_match('/^(?:repealed|reserved|expired|not set out)\b/i', $catch_line) === 1) {
+        return false;
+    }
+
+    $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = preg_replace('/(?:\s|\\\\n)+/u', ' ', $text) ?? '';
+
+    // Some bills' text has the number twice: "§ 9.1-601. § 9.1-601. Law-enforcement…".
+    $heading = '/(?:§ ?' . preg_quote($number, '/') . '\. ?)+(.{1,' . mb_strlen($catch_line) . '})/iu';
+    preg_match_all($heading, $text, $headings);
+    foreach ($headings[1] as $heading) {
+        similar_text(mb_strtolower($catch_line), mb_strtolower($heading), $percent);
+        if ($percent >= 60) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The section of the Code of Virginia that a bill that became law established, if it established
+ * exactly one, and it's in the current Code (which new laws aren't until vacode.org is updated).
+ *
+ * @return array{section_number: string, catch_line: string, cited_by: int|string}|null
+ */
+function established_section(int $bill_id): ?array
+{
+    // The text as enacted: the chapter of the Acts of Assembly, or else the latest version.
+    // (bills.full_text is, for older bills, the text as introduced.)
+    $result = mysqli_execute_query(
+        $GLOBALS['db'],
+        'SELECT text
+        FROM bills_full_text
+        WHERE bill_id = ? AND text IS NOT NULL AND text != ""
+        ORDER BY number LIKE "CHAP%" DESC, date_introduced DESC, id DESC
+        LIMIT 1',
+        [$bill_id]
+    );
+    $text = $result === false ? null : (mysqli_fetch_assoc($result)['text'] ?? null);
+    $number = new_section_number($text);
+    if ($number === null) {
+        return null;
+    }
+
+    $result = mysqli_execute_query(
+        $GLOBALS['db'],
+        'SELECT section_number, catch_line,
+            (SELECT COUNT(*) FROM code_references
+                WHERE code_references.cites = code_sections.section_number) AS cited_by
+        FROM code_sections
+        WHERE section_number = ?',
+        [$number]
+    );
+    $section = $result === false ? null : mysqli_fetch_assoc($result);
+    if (!is_array($section) || !is_section_in_bill($text, $number, $section['catch_line'])) {
+        return null;
+    }
+
+    return $section;
+}
+
+/**
  * A link to a section of the Code of Virginia on vacode.org. Its tooltip (see the template's script)
  * shows the section's catch line, the title, chapter, and so on, that it's in, and how many other
  * sections cite it.

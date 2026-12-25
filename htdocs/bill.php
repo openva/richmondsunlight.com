@@ -1000,6 +1000,22 @@ if ($bill['word_count'] > 0) {
     $page_body .= ' <a href="/bill/' . $bill['year'] . '/' . mb_strtolower($bill['number']) . '/fulltext/">Read&nbsp;the&nbsp;Bill&nbsp;»</a></p>';
 }
 
+// If this became law, and established one new section of the Code, link to that law.
+if (($bill['outcome'] ?? null) === 'passed') {
+    $established = established_section((int) $bill['id']);
+    if ($established !== null) {
+        $number = $established['section_number'];
+        $page_body .= '
+        <p id="new-law">Read the law that this bill created: '
+            . code_section_link(
+                $established,
+                code_section_units([$number])[$number] ?? [],
+                '§&nbsp;' . htmlspecialchars($number) . ', '
+                    . htmlspecialchars(html_entity_decode($established['catch_line'], ENT_QUOTES | ENT_HTML5, 'UTF-8'))
+            ) . '</p>';
+    }
+}
+
 /*
  * Show an anti-disinformation warning on vaccine bills.
  */

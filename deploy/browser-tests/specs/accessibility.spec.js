@@ -13,6 +13,7 @@ const PAGES = [
   ['the home page', '/'],
   ['bills', '/bills/'],
   ['a bill, with its poll, tags, and comment form', '/bill/2025/hb41/'],
+  ['a bill that created a law', '/bill/2025/sb738/'],
   ['a subject', '/bills/subject/'],
   ['a tag', '/bills/tags/firearms/'],
   ['legislators: Names', '/legislators/'],
