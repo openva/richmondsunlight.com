@@ -57,4 +57,38 @@ class BillRecordTest extends TestCase
 
         $this->assertSame(3600, $cache->expirations['bill-' . self::HB41]);
     }
+
+    /**
+     * HB41 has a status narrative and news articles, and no video.
+     */
+    public function testARecordHasTheBillsNarrativeAndNews(): void
+    {
+        $bill = Bill2::record(2025, 'hb41');
+
+        $this->assertSame(self::HB41, (int) $bill['id']);
+        $this->assertSame('hb41', $bill['number']);
+        $this->assertSame('2025', $bill['year']);
+        $this->assertNotEmpty($bill['status_history']);
+        $this->assertStringStartsWith('<p>', $bill['narrative']);
+        $this->assertCount(5, $bill['news']);
+        $this->assertFalse($bill['video']);
+    }
+
+    /**
+     * 2025's SB738 has video (from video-bill-fixtures.sql), and no news articles.
+     */
+    public function testARecordHasTheBillsVideo(): void
+    {
+        $bill = Bill2::record('2025', 'SB738');
+
+        $this->assertNotEmpty($bill['video']);
+        $this->assertArrayNotHasKey('news', $bill);
+    }
+
+    public function testABillThatDoesntExistHasNoRecord(): void
+    {
+        $this->assertNull(Bill2::record(2025, 'hb99999'));
+        $this->assertNull(Bill2::record(2025, 'not a bill'));
+        $this->assertNull(Bill2::record('', ''));
+    }
 }
