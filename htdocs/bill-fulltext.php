@@ -80,6 +80,7 @@ if (
  * If this bill isn't amending existing law, but instead is adding a new one, we don't want to
  * highlight every line of text, because that's annoying.
  */
+$html_head = '';
 if ($bill['amends'] == false) {
     $html_head = '
     <style>
