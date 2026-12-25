@@ -127,6 +127,23 @@ ul#nav > li > ul > li {
 	#nav .nav-section-link {
 		display: none;
 	}
+
+	/* Past Years: balanced columns, read down and then across. (Phones get a grid, below.) */
+	#nav li.past-years > ul {
+		width: 168px;
+		columns: 3;
+		column-gap: 0;
+		background: #234053;
+	}
+		#nav li.past-years > ul > li {
+			float: none;
+			width: auto;
+			break-inside: avoid;
+		}
+		#nav li.past-years > ul > li > a {
+			width: auto;
+			text-align: center;
+		}
 }
 
 #nav ul ul {                   /* higher-level list containers */
