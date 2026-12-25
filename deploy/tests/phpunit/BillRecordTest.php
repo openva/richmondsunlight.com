@@ -106,7 +106,7 @@ class BillRecordTest extends TestCase
             'catch_line' => 'string', 'summary' => '?string', 'summary_hash' => '?string',
             'full_text' => '?string', 'word_count' => 'int', 'version' => '?string', 'notes' => '?string',
             'date_introduced' => 'string', 'status' => 'string', 'status_detail' => '?string',
-            'status_detail_date' => '?string', 'outcome' => '?string', 'incorporated_into' => '?int',
+            'status_detail_date' => '?string', 'outcome' => '?string', 'incorporated_into' => '?string',
             'chief_patron_id' => 'int', 'patron' => 'string', 'patron_name_formatted' => 'string',
             'patron_shortname' => 'string', 'patron_prefix' => 'string', 'patron_suffix' => 'string',
             'patron_party' => 'string', 'patron_chamber' => 'string', 'patron_district' => 'int',
