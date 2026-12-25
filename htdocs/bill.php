@@ -55,27 +55,23 @@ $bill = mb_strtolower(mysqli_real_escape_string($GLOBALS['db'], $_REQUEST['bill'
 $html_head = '';
 $page_body = '';
 
-// Get the bill's content from the API.
-// We append a query string, containing the current time, to avoid getting a cached copy.
-$json_url = API_URL . '1.1/bill/' . $year . '/' . $bill . '.json';
-$json = get_content($json_url);
+// Get the bill.
+$bill = Bill2::record($year, $bill);
 
-$debug_timing['JSON retrieved'] = microtime(true);
-
-$bill = json_decode($json);
+$debug_timing['bill retrieved'] = microtime(true);
 
 /*
  * This bill does not exist, so return a 404
  */
-if ($json === null || $bill == false || isset($bill->error)) {
+if ($bill === null) {
     http_response_code(404);
     include '404.php';
     exit();
 }
 
-// Cast this bill as an array, rather than an object, in which the array is wrapped as a result of
-// being stored in JSON.
-$bill = (array) $bill;
+// The lists within the bill (its copatrons, status history, and so on) are used below as objects, as
+// they are in the API's JSON.
+$bill = (array) json_decode(json_encode($bill, JSON_THROW_ON_ERROR));
 $session_year = $bill['year'];
 
 // There's a bit of Unicode (a non-breaking space) included in summaries. Realistically, those
