@@ -511,8 +511,9 @@ class Bill2
             return;
         }
 
-        // Cache this bill for one week
-        $cache->set('bill-' . $id, serialize($bill), (60 * 60 * 24 * 7));
+        // Cache this bill for an hour. rs-machine clears most bills that it changes, but not all, and a
+        // record includes details of other bills, legislators, and committees, which change separately.
+        $cache->set('bill-' . $id, serialize($bill), (60 * 60));
 
         // Cache the bill's ID by its year and number indefinitely, if it's from this year
         if ($bill['year'] == SESSION_YEAR) {
