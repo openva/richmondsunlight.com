@@ -150,6 +150,9 @@ while ($version = mysqli_fetch_array($result, MYSQLI_ASSOC)) {
         $version['text'] = preg_replace_callback($term_pcres, replace_terms(...), $version['text']);
     }
 
+    # Link sections of the Code to vacode.org, not to LIS.
+    $version['text'] = link_text_to_vacode($version['text']);
+
     # Every set of centered hyphens should become an HR.
     $version['text'] = str_replace('<center>----------</center>', '<hr>', $version['text']);
 
@@ -237,7 +240,8 @@ if ($bill['amends'] == true) {
 
 $page_sidebar .= '
 		<p>The numbers with the § symbol before them are references to existing laws, and
-		if you click on them they’ll take you to that section of the Code of Virginia.</p>
+		if you click on them they’ll take you to that section of the Code of Virginia. (Those that
+		aren’t links aren’t in the current Code, often because the bill would create them.)</p>
 	</div>';
 
 # PAGE CONTENT

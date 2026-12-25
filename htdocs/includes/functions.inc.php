@@ -1060,6 +1060,69 @@ function bill_sections($bill_id)
 }
 
 /**
+ * A link to a section of the Code of Virginia on vacode.org. Its tooltip (see the template's script)
+ * shows the section's catch line, the title, chapter, and so on, that it's in, and how many other
+ * sections cite it.
+ *
+ * @param array{section_number: string, catch_line: ?string, cited_by: int|string} $section
+ * @param list<array{label: string, identifier: string, name: ?string}> $units Those that it's in, as
+ *     code_section_units() has them.
+ * @param string $html What to link, as HTML.
+ */
+function code_section_link(array $section, array $units, string $html): string
+{
+    $location = array_map(
+        static fn(array $unit): string => ucfirst($unit['label']) . ' ' . $unit['identifier']
+            . ($unit['name'] !== null && $unit['name'] !== '' ? ', ' . $unit['name'] : ''),
+        $units
+    );
+    $number = htmlspecialchars($section['section_number']);
+
+    return '<a href="https://vacode.org/' . $number . '/" class="code"'
+        . ' data-section="' . $number . '"'
+        . ' data-catch-line="' . htmlspecialchars((string) $section['catch_line']) . '"'
+        . ' data-location="' . htmlspecialchars(json_encode($location)) . '"'
+        . ' data-cited-by="' . (int) $section['cited_by'] . '">' . $html . '</a>';
+}
+
+/**
+ * The HTML of a bill's text with its links to sections of the Code of Virginia, which LIS writes to
+ * its own site (law.lis.virginia.gov/vacode/), going to vacode.org instead, with tooltips (see
+ * code_section_link()). As on bill pages, a section that isn't in the current Code (see bill_sections()) has no page there, so it isn't linked.
+ */
+function link_text_to_vacode(string $html): string
+{
+    $pattern = '~<a\s[^>]*?href=(["\'])https?://law\.lis\.virginia\.gov/vacode/(\d[^/"\'\s]*)/?\1[^>]*>(.*?)</a>~is';
+    if (!preg_match_all($pattern, $html, $matches)) {
+        return $html;
+    }
+
+    $numbers = array_values(array_unique(array_map(rawurldecode(...), $matches[2])));
+    $result = mysqli_execute_query(
+        $GLOBALS['db'],
+        'SELECT section_number, catch_line,
+            (SELECT COUNT(*) FROM code_references
+                WHERE code_references.cites = code_sections.section_number) AS cited_by
+        FROM code_sections
+        WHERE section_number IN (' . implode(',', array_fill(0, count($numbers), '?')) . ')',
+        $numbers
+    );
+    if ($result === false) {
+        return $html;
+    }
+    $sections = array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), null, 'section_number');
+    $units = code_section_units(array_keys($sections));
+
+    return preg_replace_callback($pattern, static function (array $link) use ($sections, $units): string {
+        $number = rawurldecode($link[2]);
+        if (!isset($sections[$number])) {
+            return '<span title="Not in the current Code of Virginia">' . $link[3] . '</span>';
+        }
+        return code_section_link($sections[$number], $units[$number] ?? [], $link[3]);
+    }, $html) ?? $html;
+}
+
+/**
  * The units of the Code of Virginia that each of these sections is in, from its title down to the
  * smallest (code_sections.structure_token, and code_structure), for those that are in the Code.
  *

@@ -400,8 +400,9 @@
                 });
             });
 
-            /* Sections of the Code of Virginia that a bill amends: its catch line, where in the
-               Code it is, and how many sections cite it, all of which the bill page gives. */
+            /* Sections of the Code of Virginia that a bill amends, or that its text cites: its catch
+               line, where in the Code it is, and how many sections cite it, all of which are in the
+               link (see code_section_link()). */
             $(canHover ? "a.code[data-catch-line]" : null).each(function() {
                 var $link = $(this);
                 tooltip(this, {

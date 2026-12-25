@@ -9,13 +9,13 @@ use PHPUnit\Framework\TestCase;
 class BillSectionsTest extends TestCase
 {
     /** HB2049 (2025), made to name sections of a title that doesn't exist. */
-    private const BILL = 77600;
+    private const int BILL = 77600;
 
     /** In the Code. */
-    private const EXISTING = ['99.9-999.13' => 'Cats', '99.9-999.2' => 'Dogs'];
+    private const array EXISTING = ['99.9-999.13' => 'Cats', '99.9-999.2' => 'Dogs'];
 
     /** Not in the Code. */
-    private const ADDED = '99.9-1000';
+    private const string ADDED = '99.9-1000';
 
     protected function setUp(): void
     {
@@ -87,6 +87,30 @@ class BillSectionsTest extends TestCase
         mysqli_execute_query($GLOBALS['db'], 'INSERT INTO bills_section_numbers SET full_text_id = 0, bill_id = ?,
             section_number = "99.9-12of", date_created = NOW()', [self::BILL]);
         $this->assertNotContains('99.9-12of', array_column(bill_sections(self::BILL), 'section_number'));
+    }
+
+    /**
+     * In a bill's text, LIS's links to sections, in both the forms it has used, go to vacode.org,
+     * except for sections that aren't in the Code, which aren't linked. Other links are left alone.
+     */
+    public function testLinksInABillsTextGoToVacode(): void
+    {
+        $lis = 'law.lis.virginia.gov/vacode/';
+        $other = '<a href="https://law.lis.virginia.gov/constitution/article4/section6/">Article IV</a>';
+
+        $this->assertSame(
+            '<p>§§ <a href="https://vacode.org/99.9-999.2/" class="code" data-section="99.9-999.2"'
+                . ' data-catch-line="Dogs" data-location="[]" data-cited-by="1">99.9-999.2</a>, '
+                . '<a href="https://vacode.org/99.9-999.13/" class="code" data-section="99.9-999.13"'
+                . ' data-catch-line="Cats" data-location="[]" data-cited-by="0">99.9-999.13</a>, and '
+                . '<span title="Not in the current Code of Virginia">99.9-1000</span>; ' . $other . '</p>',
+            link_text_to_vacode(
+                '<p>§§ <a href="http://' . $lis . '99.9-999.2">99.9-999.2</a>, '
+                . "<a href='https://" . $lis . "99.9-999.13/'>99.9-999.13</a>, and "
+                . "<a href='https://" . $lis . "99.9-1000/'>99.9-1000</a>; " . $other . '</p>'
+            )
+        );
+        $this->assertSame('<p>No links.</p>', link_text_to_vacode('<p>No links.</p>'));
     }
 
     public function testABillThatNamesNoSectionsHasNone(): void

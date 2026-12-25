@@ -980,16 +980,7 @@ if ($code_sections !== false) {
             $cited[] = '<span class="code" title="Not in the current Code of Virginia">' . $number . '</span>';
             continue;
         }
-        $location = array_map(
-            static fn(array $unit): string => ucfirst($unit['label']) . ' ' . $unit['identifier']
-                . ($unit['name'] !== null && $unit['name'] !== '' ? ', ' . $unit['name'] : ''),
-            $units[$section['section_number']] ?? []
-        );
-        $cited[] = '<a href="' . htmlspecialchars($section['url']) . '" class="code"'
-            . ' data-section="' . htmlspecialchars($section['section_number']) . '"'
-            . ' data-catch-line="' . htmlspecialchars((string) $section['catch_line']) . '"'
-            . ' data-location="' . htmlspecialchars(json_encode($location)) . '"'
-            . ' data-cited-by="' . $section['cited_by'] . '">' . $number . '</a>';
+        $cited[] = code_section_link($section, $units[$section['section_number']] ?? [], $number);
     }
     $page_body .= ' <em>Amends ' . implode(', ', $cited)
         . ' of the <a href="https://vacode.org/">Code of Virginia</a>.';

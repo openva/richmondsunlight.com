@@ -84,6 +84,22 @@ test.describe('Tooltips', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a section of the Code cited in the text of a bill shows its catch line and place on hover', async ({ page }) => {
+    const errors = collectErrors(page);
+    // The version of the bill that cites the section, which isn't the one shown first.
+    await page.goto('/bill/2025/sb1031/fulltext/#SB1031');
+    const tip = page.locator('.tooltip');
+
+    await page.locator('a.code[href="https://vacode.org/18.2-77/"]:visible').first().hover();
+    await expect(tip.getByText('§ 18.2-77. Burning or destroying dwelling house, etc')).toBeVisible();
+    await expect(tip.getByText('Title 18.2, Crimes and Offenses Generally › Chapter 5, Crimes Against '
+      + 'Property › Article 1, Arson and Related Crimes')).toBeVisible();
+
+    await moveAway(page);
+    await expect(tip.getByText(/Burning or destroying/)).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
   test('a help icon shows its help on hover, and clicking it stays on the page', async ({ page }) => {
     await page.goto('/legislator/aqaskew/');
     // The image, because the link around it, which it floats in, has no size of its own.
