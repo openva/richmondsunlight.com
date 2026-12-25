@@ -599,6 +599,10 @@ class Bill2
             $url .= $code_sections[0]['section_number'];
             $response = $this->fetchTerms(urldecode($url));
             $decoded = $response === false ? null : json_decode($response, true);
+            if (is_array($decoded)) {
+                // The API adds its version to the end of the list.
+                unset($decoded['api_version']);
+            }
 
             // The terms: a list of words and phrases. (Anything else in a reply isn't a term.)
             $terms = array_values(array_filter(
