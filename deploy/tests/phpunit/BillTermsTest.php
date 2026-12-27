@@ -133,6 +133,16 @@ class BillTermsTest extends TestCase
     }
 
     /**
+     * Virginia Decoded numbers its terms, and ends the list with its API's version, which isn't one.
+     */
+    public function testTheApisVersionIsntATerm(): void
+    {
+        $bill = $this->terms('{"0":"person","1":"Board","api_version":"1.0"}');
+
+        $this->assertSame(['/(?<!\w)(?:(?i:person)|Board)(s?)(?!\w)(?![^<]*>)/u'], $bill->term_pcres);
+    }
+
+    /**
      * Where a longer term is marked, a shorter one in it isn't marked within it.
      */
     public function testATermInALongerTermIsntMarkedAgain(): void
@@ -160,7 +170,7 @@ class BillTermsTest extends TestCase
      */
     public function testNoTerms(): void
     {
-        foreach ([null, '', '[]', '{"error": "Invalid key"}', '[null, 3]'] as $reply) {
+        foreach ([null, '', '[]', '{"error": "Invalid key"}', '[null, 3]', '{"terms":"Term list not available.","api_version":"1.0"}'] as $reply) {
             $bill = $this->terms($reply);
             $this->assertNull($bill->term_pcres ?? null, var_export($reply, true));
         }
