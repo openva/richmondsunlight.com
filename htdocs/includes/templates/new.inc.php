@@ -428,7 +428,9 @@
                 });
             });
 
-            /* Words for which we have dictionary terms. */
+            /* Words for which we have dictionary terms. The page gives the section of the Code that
+               the bill amends (see Bill2::get_terms()): without one, vacode.org replies with a list
+               of every definition of the term, instead of the one that applies there. */
             $("span.dictionary").each(function() {
 
                 var term = $(this).text();
@@ -438,13 +440,13 @@
                         $.ajax({
                             url: 'https://vacode.org/api/dictionary/' + encodeURI(term) + '/',
                             type: 'GET',
-                            data: { fields: 'definition,url,section_number,source', key: <?php echo json_encode(VA_DECODED_KEY); ?> },
-                            dataType: 'jsonp',
+                            data: { fields: 'definition,url,section_number,source', key: <?php echo json_encode(VA_DECODED_KEY); ?>, section: window.section_number },
+                            dataType: 'json',
                         })
                         .then(function(data) {
                             var content = data.definition;
                             if (data.section_number != null) {
-                                content = content + ' (<a href="http://vacode.org' + data.url + '">§&nbsp;' + data.section_number + '</a>)';
+                                content = content + ' (<a href="https://vacode.org' + data.url + '">§&nbsp;' + data.section_number + '</a>)';
                             }
                             else if (data.source) {
                                 content = content + ' (Source: <a href="' + data.url + '">' + data.source + '</a>)';
