@@ -76,6 +76,10 @@ rs_define('API_URL', '');
 rs_define('MEMCACHED_SERVER', '');
 rs_define('MEMCACHED_PORT', '11211');
 
+# The server that Manticore, the search engine, is on, for SearchServer. If it's empty, it's this one.
+# (rs-machine's deployment sets it.)
+rs_define('MANTICORE_SERVER', '');
+
 # Where visitors' sessions (who's logged in) are kept: a SQLite database (see
 # class.SqliteSessionHandler.php), one for each site, since production and staging share a server.
 # deploy/postdeploy.sh makes its directory. If this is empty, sessions are kept in Memcached.

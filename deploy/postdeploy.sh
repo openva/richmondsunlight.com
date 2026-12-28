@@ -142,6 +142,10 @@ then
         "$SITE_PATH"/deploy/systemd/manticore-reindex.timer \
         "$SITE_PATH"/deploy/systemd/manticore-delta.service \
         "$SITE_PATH"/deploy/systemd/manticore-delta.timer /etc/systemd/system/
+
+    # Let only this server and rs-machine connect to searchd.
+    sudo mkdir -p /etc/systemd/system/manticore.service.d
+    sudo cp "$SITE_PATH"/deploy/systemd/manticore-access.conf /etc/systemd/system/manticore.service.d/access.conf
     sudo systemctl daemon-reload
     sudo systemctl enable --now manticore-reindex.timer manticore-delta.timer
     sudo systemctl enable manticore

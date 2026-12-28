@@ -81,6 +81,10 @@ rs_define('COMMENTS_PER_FIVE_MINUTES', 1000);
 rs_define('MEMCACHED_SERVER', 'memcached');
 rs_define('MEMCACHED_PORT', '11211');
 
+# The server that Manticore, the search engine, is on, for SearchServer. If it's empty, it's this one.
+# (rs-machine's deployment sets it.)
+rs_define('MANTICORE_SERVER', '');
+
 # Keep visitors' sessions in a SQLite database, as production does (see settings-default.inc.php).
 # The tests, run by root, start sessions too, and get a database of their own: one that root made
 # would be one that Apache couldn't write to. docker-setup-site.sh makes /var/lib/rs-sessions/.
