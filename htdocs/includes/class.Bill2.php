@@ -191,6 +191,47 @@ class Bill2
     }
 
     /**
+     * Everything that a bill's page needs to know about it: its info(), the narrative of its status,
+     * news articles about it, and clips of video of it. The API's record of a bill (rs-api's
+     * 1.1/bill.php) has all of this, and the bill's changes to the law.
+     *
+     * @param int|string $year   Four-digit session year (e.g. 2024).
+     * @param string     $number Bill number (e.g. HB1 or SB250).
+     *
+     * @return array|null The bill, or null if there's no such bill.
+     */
+    public static function record($year, $number): ?array
+    {
+        $bill2 = new self();
+        $bill2->id = $bill2->getid($year, $number);
+        if ($bill2->id === false) {
+            return null;
+        }
+
+        $bill = $bill2->info();
+        if ($bill === false) {
+            return null;
+        }
+        $bill['year'] = (string) $bill['year'];
+
+        $narrative = $bill2->statusNarrative();
+        if ($narrative !== false) {
+            $bill['narrative'] = nl2p(htmlspecialchars($narrative, ENT_QUOTES, 'UTF-8'));
+        }
+
+        $news = $bill2->news();
+        if ($news !== false) {
+            $bill['news'] = $news;
+        }
+
+        $video = new Video();
+        $video->bill_id = $bill['id'];
+        $bill['video'] = $video->by_bill();
+
+        return $bill;
+    }
+
+    /**
      * Retrieve the current status narrative text for a bill.
      *
      * @param int|string|null $bill_id Bill ID to query; defaults to the instance ID.
@@ -511,8 +552,9 @@ class Bill2
             return;
         }
 
-        // Cache this bill for one week
-        $cache->set('bill-' . $id, serialize($bill), (60 * 60 * 24 * 7));
+        // Cache this bill for an hour. rs-machine clears most bills that it changes, but not all, and a
+        // record includes details of other bills, legislators, and committees, which change separately.
+        $cache->set('bill-' . $id, serialize($bill), (60 * 60));
 
         // Cache the bill's ID by its year and number indefinitely, if it's from this year
         if ($bill['year'] == SESSION_YEAR) {

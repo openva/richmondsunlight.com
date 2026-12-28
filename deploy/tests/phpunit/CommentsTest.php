@@ -4,8 +4,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Comments::get(): a bill's comments, and those on its companions (bills in the same session with
- * the same summary). The bills, user, and comments are the test's own, deleted afterward. They can't
- * be in a transaction, because get() reads the bill through a connection of its own.
+ * the same summary). The test covers both isolated bills it creates and the comments in test-records.sql.
  */
 class CommentsTest extends TestCase
 {
@@ -15,6 +14,13 @@ class CommentsTest extends TestCase
     private const int LAST_YEARS = 16777103;
     private const int UNRELATED = 16777104;
     private const array BILLS = [self::BILL, self::COMPANION, self::LAST_YEARS, self::UNRELATED];
+
+    /** 2024's HB1 and SB1, which are identical. Each has one comment. */
+    private const int HB1 = 72883;
+    private const int SB1 = 72954;
+
+    /** 2024's HB858, which has three published comments, and a deleted one. */
+    private const int HB858 = 74117;
 
     private ?int $user_id = null;
 
@@ -106,7 +112,46 @@ class CommentsTest extends TestCase
 
         $comments = new Comments();
         $comments->bill_id = self::BILL;
+        $this->assertFalse($comments->get());
+    }
 
+    /**
+     * When each of a bill's comments was posted, in order.
+     *
+     * @return string[]
+     */
+    private function dates(int $bill_id): array
+    {
+        $comments = new Comments();
+        $comments->bill_id = $bill_id;
+        $dates = array_column($comments->get() ?: [], 'date_created');
+        sort($dates);
+
+        return $dates;
+    }
+
+    public function testIdenticalBillsShareTheirComments(): void
+    {
+        $both = ['2023-12-31 15:16:06', '2023-12-31 15:17:08'];
+
+        $this->assertSame($both, $this->dates(self::HB1));
+        $this->assertSame($both, $this->dates(self::SB1));
+    }
+
+    public function testOnlyPublishedCommentsAreIncluded(): void
+    {
+        $this->assertSame(
+            ['2024-02-11 01:32:39', '2024-02-17 03:35:00', '2024-08-09 14:49:26'],
+            $this->dates(self::HB858)
+        );
+    }
+
+    public function testABillThatDoesntExistHasNoComments(): void
+    {
+        $comments = new Comments();
+        $this->assertFalse($comments->get());
+
+        $comments->bill_id = 16777214;
         $this->assertFalse($comments->get());
     }
 
@@ -188,5 +233,24 @@ class CommentsTest extends TestCase
         foreach (['email', 'url', 'timestamp'] as $field) {
             $this->assertArrayHasKey($field, $found[0]);
         }
+    }
+
+    /**
+     * Building a bill's whole record takes many queries, and bill pages already have it, so getting
+     * its comments doesn't build it (which would leave it in Memcached).
+     */
+    public function testTheBillsWholeRecordIsntBuilt(): void
+    {
+        if (MEMCACHED_SERVER == '' || !class_exists('Memcached')) {
+            $this->markTestSkipped('Memcached is not available');
+        }
+        $cache = new Memcached();
+        $cache->addServer(MEMCACHED_SERVER, (int) MEMCACHED_PORT);
+        $cache->delete('bill-' . self::HB1);
+
+        $this->assertCount(2, $this->dates(self::HB1));
+
+        $cache->get('bill-' . self::HB1);
+        $this->assertSame(Memcached::RES_NOTFOUND, $cache->getResultCode());
     }
 }

@@ -42,16 +42,19 @@ class Comments
             $this->config->get_photosynthesis = true;
         }
 
-        // We need to get the summary hash and bill ID to gather comments from identical bills.
-        $bill = new Bill2();
-        $bill->id = $this->bill_id;
-        $billInfo = $bill->info();
-        if ($billInfo === false) {
-            return false;
-        }
-
         $database = new Database();
         $database->connect_mysqli();
+
+        // We need the bill's summary hash and session to gather comments from identical bills.
+        $result = mysqli_execute_query(
+            $GLOBALS['db'],
+            'SELECT id, summary_hash, session_id FROM bills WHERE id = ?',
+            [(int) $this->bill_id]
+        );
+        $billInfo = mysqli_fetch_assoc($result);
+        if (!is_array($billInfo)) {
+            return false;
+        }
 
         // Initialize the array to store comments.
         $comments = [];
