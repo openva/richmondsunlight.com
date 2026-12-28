@@ -135,7 +135,8 @@ EOD;
 		<li>copatron (each copatron’s name and shortname)</li>
 		<li>tags</li>
 		<li>places (those that the bill names, with their latitude and longitude)</li>
-		<li>duplicates (bills with the same summary), and related (other bills like it)</li>
+		<li>duplicates (bills with the same summary), related (other bills like it from the same
+		session), and similar (bills like it from past years that didn’t become law)</li>
 		<li>news (articles about the bill)</li>
 		<li>video (clips of the bill being discussed, each with its date, chamber, screenshot, and path,
 		and its start, end, and duration in seconds)</li>

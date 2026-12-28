@@ -125,6 +125,8 @@ class BillRecordTest extends TestCase
             ['2025', 'hb41', 'text', ['date', 'number']],
             ['2025', 'hb41', 'related', ['id', 'number', 'catch_line', 'date_introduced', 'name', 'year',
                 'status']],
+            ['2025', 'sb738', 'similar', ['id', 'number', 'year', 'chamber', 'catch_line', 'date_introduced',
+                'status', 'outcome', 'patron', 'patron_shortname']],
             ['2025', 'hb41', 'news', ['publication', 'title', 'url', 'date', 'image', 'description']],
             ['2025', 'sb738', 'video', ['file_id', 'path', 'date', 'chamber', 'screenshot', 'start', 'end',
                 'duration']],

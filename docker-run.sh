@@ -89,6 +89,7 @@ cp deploy/mysql/day-page-fixtures.sql api/deploy/day-page-fixtures.sql
 cp deploy/mysql/news-card-fixtures.sql api/deploy/news-card-fixtures.sql
 cp deploy/mysql/patron-and-vote-fixtures.sql api/deploy/patron-and-vote-fixtures.sql
 cp deploy/mysql/search-fixtures.sql api/deploy/search-fixtures.sql
+cp deploy/mysql/similar-bills-fixtures.sql api/deploy/similar-bills-fixtures.sql
 cp deploy/mysql/zz-video-slugs.sql api/deploy/zz-video-slugs.sql
 cp deploy/mysql/zz-legislator-news.sql api/deploy/zz-legislator-news.sql
 

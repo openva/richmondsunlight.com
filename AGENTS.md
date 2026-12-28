@@ -114,6 +114,7 @@ Classes live in `htdocs/includes/class.*.php` and are autoloaded via SPL:
 
 - **Bill2** - Bill lookup, enrichment, related data (named "Bill2" to avoid naming conflicts)
 - **Legislator** - Member lookup and details
+- **SimilarBills** - Chooses each bill's similar bills from past years, for rs-machine's nightly similar_bills task (see docs/similar-bills.md)
 - **User** - User queries, personalization, bill recommendations, tagging
 - **Database** - Database connection management (PDO and MySQLi)
 - **Page** - Template rendering and page assembly

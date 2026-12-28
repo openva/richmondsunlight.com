@@ -184,6 +184,9 @@ class Bill2
         $this->related($bill);
         $bill['related'] = $this->related_bills;
 
+        // Fetch bills like it from past years
+        $bill['similar'] = $this->similar($id);
+
         // Cache the result
         $this->cacheResult($id, $bill, $cache);
 
@@ -1122,6 +1125,41 @@ class Bill2
         }
 
         return $this->related_bills;
+    }
+
+    /**
+     * Bills like this one from past years, which didn't become law: those that SimilarBills chose
+     * (rs-machine's similar_bills task), from bills_similar, latest first.
+     *
+     * @param int $id Bill ID.
+     *
+     * @return list<array<string, mixed>> Empty if there are none.
+     */
+    public function similar(int $id): array
+    {
+        $stmt = $this->getDb()->prepare('SELECT
+                bills.id,
+                bills.number,
+                sessions.year,
+                bills.chamber,
+                bills.catch_line,
+                bills.date_introduced,
+                bills.status,
+                bills.outcome,
+                people.name AS patron,
+                people.shortname AS patron_shortname
+            FROM bills_similar
+            JOIN bills
+                ON bills.id = bills_similar.similar_id
+            JOIN sessions
+                ON sessions.id = bills.session_id
+            LEFT JOIN people
+                ON people.id = bills.chief_patron_id
+            WHERE bills_similar.bill_id = :bill_id
+            ORDER BY sessions.year DESC, bills.number');
+        $stmt->execute(['bill_id' => $id]);
+
+        return $stmt->fetchAll();
     }
 
     /**

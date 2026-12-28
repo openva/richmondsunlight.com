@@ -763,6 +763,28 @@ if (isset($bill['related']) && count($bill['related']) > 0) {
 		</div>';
 }
 
+// Bills like this one from past years, and what became of them (see SimilarBills). A bill cached
+// before there were any has none.
+if (!empty($bill['similar'])) {
+    $page_sidebar .= '
+		<div class="box" id="similar-bills">
+			<h3>Similar Bills from Past Years</h3>
+			<ul>';
+    foreach ($bill['similar'] as $similar_bill) {
+        $similar_bill = (array) $similar_bill;
+        $page_sidebar .= '
+			<li>' . $similar_bill['year'] . ': <a href="/bill/' . $similar_bill['year'] . '/'
+            . $similar_bill['number'] . '/">' . mb_strtoupper((string) $similar_bill['number']) . '</a>: '
+            . htmlspecialchars((string) $similar_bill['catch_line'], ENT_QUOTES)
+            . ' <span class="related-reason">('
+            . htmlspecialchars(explain_status($similar_bill['status']) ?: 'Did not become law', ENT_QUOTES)
+            . ')</span></li>';
+    }
+    $page_sidebar .= '
+			</ul>
+		</div>';
+}
+
 // PAGE CONTENT
 $page_body .= '
 
