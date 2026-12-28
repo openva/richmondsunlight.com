@@ -10,8 +10,8 @@ use PHPUnit\Framework\TestCase;
  */
 class PortfolioTest extends TestCase
 {
-    private const USER = 90001;
-    private const OTHER_USER = 90004;
+    private const int USER = 90001;
+    private const int OTHER_USER = 90004;
 
     /** Users made by a test, deleted afterward. */
     private array $users = [];
@@ -85,7 +85,7 @@ class PortfolioTest extends TestCase
     {
         $criteria = Portfolio::criteria(['tag' => ' Education ', 'status' => 'introduced', 'patron_id' => '12x']);
         // Tags are lowercase; only a tag, a patron, and a committee are criteria.
-        $this->assertSame(['tags' => ['education'], 'patron_id' => null, 'committee_id' => null], $criteria);
+        $this->assertSame(['tags' => ['education'], 'patron_id' => null, 'committee_id' => null, 'keywords' => null], $criteria);
 
         $portfolio = $this->make(self::USER, ['name' => 'Education'], $criteria);
         $this->assertSame('smart', $portfolio['type']);
@@ -694,5 +694,118 @@ class PortfolioTest extends TestCase
         $_SESSION = [];
         $_POST = ['csrf_token' => ''];
         $this->assertFalse(Csrf::valid());
+    }
+
+    /**
+     * The numbers of a portfolio's bills, in order.
+     *
+     * @return list<string>
+     */
+    private function bills(array $portfolio): array
+    {
+        $result = mysqli_execute_query($GLOBALS['db'], 'SELECT bills.number FROM dashboard_bills
+            JOIN bills ON bills.id = dashboard_bills.bill_id
+            WHERE dashboard_bills.portfolio_id = ? ORDER BY bills.number', [$portfolio['id']]);
+        return array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), 'number');
+    }
+
+    private function needSearch(): void
+    {
+        if (SearchServer::connect() === null) {
+            $this->markTestSkipped('Manticore is not available');
+        }
+    }
+
+    public function testKeywordsAreSearchedForAsWordsAndPhrases(): void
+    {
+        $fields = '@(catch_line,summary,tags) ';
+        $this->assertSame($fields . 'solar', Portfolio::keyword_query('Solar'));
+        $this->assertSame($fields . '"data center" water', Portfolio::keyword_query('"Data Center" water'));
+        $this->assertSame($fields . '"e cigarettes"', Portfolio::keyword_query('e-cigarettes'));
+        $this->assertSame($fields . '"data center"', Portfolio::keyword_query('"data center'));
+        // Manticore's operators aren't.
+        $this->assertSame($fields . '"near 3" solar farm full', Portfolio::keyword_query("NEAR/3 -solar | !farm @full \\' ("));
+        // Words too short to be indexed are ignored, but not in a phrase with others.
+        $this->assertSame($fields . 'chatbot', Portfolio::keyword_query('AI chatbot'));
+        $this->assertSame($fields . '"ai chatbot"', Portfolio::keyword_query('"AI chatbot"'));
+        $this->assertNull(Portfolio::keyword_query('AI'));
+        $this->assertNull(Portfolio::keyword_query('"" --'));
+    }
+
+    public function testKeywordsFromAForm(): void
+    {
+        $this->assertSame('"data center" water', Portfolio::criteria(['keywords' => "  “data  center”\nwater "])['keywords']);
+        $this->assertNull(Portfolio::criteria(['keywords' => '  '])['keywords']);
+        $this->assertNull(Portfolio::criteria(['keywords' => ['solar']])['keywords']);
+        $this->assertSame(Portfolio::MAX_KEYWORDS_LENGTH, mb_strlen(Portfolio::criteria(['keywords' => str_repeat('é', 500)])['keywords']));
+
+        $this->assertNull(Portfolio::criteria_problem(Portfolio::criteria(['keywords' => 'solar'])));
+        $this->assertStringContainsString('three letters', Portfolio::criteria_problem(Portfolio::criteria(['keywords' => 'AI', 'tag' => 'gun'])));
+        $this->assertNull(Portfolio::create(self::USER, ['name' => 'Too short'], Portfolio::criteria(['keywords' => 'AI'])));
+    }
+
+    /**
+     * The bills are deploy/mysql/search-fixtures.sql's.
+     */
+    public function testKeywordsGatherBills(): void
+    {
+        $this->needSearch();
+
+        // Only this session's (HB 9966 is 2024's).
+        $all = $this->make(self::USER, ['name' => 'Keyword'], Portfolio::criteria(['keywords' => 'skrellwort']));
+        $this->assertSame(['hb9961', 'hb9962', 'hb9963', 'hb9964', 'sb9965'], $this->bills($all));
+        $this->assertSame('Bills mentioning <em>skrellwort</em>', Portfolio::describe($all['criteria']));
+        $this->assertSame('skrellwort', Portfolio::record_for_api($all['hash'])['criteria']['keywords']);
+
+        // With other criteria, a bill must match all of them.
+        $both = $this->make(self::USER, ['name' => 'Both'], Portfolio::criteria(['keywords' => 'skrellwort', 'tag' => 'tax']));
+        $this->assertSame(['hb9963', 'sb9965'], $this->bills($both));
+
+        // In the title, summary, and tags, but not only in the full text (HB 9904 and 9905).
+        $zorblat = $this->make(self::USER, ['name' => 'Fields'], Portfolio::criteria(['keywords' => 'zorblat']));
+        $this->assertSame(['hb9901', 'hb9902', 'hb9903'], $this->bills($zorblat));
+
+        // Nothing found is no bills, not every bill.
+        $none = $this->make(self::USER, ['name' => 'None'], Portfolio::criteria(['keywords' => 'xyzzyplugh']));
+        $this->assertSame([], $this->bills($none));
+    }
+
+    public function testChangingKeywordsTakesOutBillsThatNoLongerMatch(): void
+    {
+        $this->needSearch();
+        $portfolio = $this->make(self::USER, ['name' => 'Changing'], Portfolio::criteria(['keywords' => 'skrellwort']));
+
+        $changed = Portfolio::update($portfolio['hash'], self::USER, [], Portfolio::criteria(['keywords' => 'skrellwort dealers']));
+
+        $this->assertSame('skrellwort dealers', $changed['criteria']['keywords']);
+        $this->assertSame(['sb9965'], $this->bills($changed));
+    }
+
+    /**
+     * Without the search engine, a portfolio keeps its bills, isn't changed, and can still be made.
+     * It's run by itself, since MANTICORE_SERVER is a constant.
+     */
+    public function testWithoutTheSearchEngineAPortfolioKeepsItsBills(): void
+    {
+        $this->needSearch();
+        $portfolio = $this->make(self::USER, ['name' => 'Kept'], Portfolio::criteria(['keywords' => 'skrellwort']));
+        $code = 'define("MANTICORE_SERVER", "search.invalid");
+            chdir("/var/www/htdocs"); set_include_path("/var/www/htdocs/includes"); $_SERVER["DOCUMENT_ROOT"] = "/var/www/htdocs";
+            require "/var/www/htdocs/includes/settings.inc.php"; require "/var/www/htdocs/includes/functions.inc.php";
+            new Database()->connect_mysqli();
+            $hash = $argv[1]; $user = (int) $argv[2]; $id = (int) $argv[3];
+            $out = ["reached" => SearchServer::connect() !== null];
+            try { Portfolio::populate($id, true); $out["threw"] = false; } catch (RuntimeException) { $out["threw"] = true; }
+            $out["updated"] = Portfolio::update($hash, $user, ["name" => "Changed"], Portfolio::criteria(["keywords" => "dealers"])) !== null;
+            $made = Portfolio::create($user, ["name" => "Later"], Portfolio::criteria(["keywords" => "skrellwort"]));
+            $out["made"] = $made !== null;
+            if ($made) { Portfolio::delete($made["hash"], $user); }
+            echo json_encode($out);';
+        $output = shell_exec(PHP_BINARY . ' -d display_errors=0 -r ' . escapeshellarg($code) . ' ' . escapeshellarg($portfolio['hash'])
+            . ' ' . self::USER . ' ' . $portfolio['id']);
+
+        $this->assertSame(['reached' => false, 'threw' => true, 'updated' => false, 'made' => true], json_decode((string) $output, true), (string) $output);
+        $this->assertCount(5, $this->bills($portfolio));
+        $this->assertSame('Kept', Portfolio::find($portfolio['hash'], self::USER)['name']);
     }
 }

@@ -151,8 +151,9 @@ if (isset($_POST['add-portfolio'])) {
     finish($portfolio !== null, 422, ['error' => 'A portfolio needs a name.'], '/portfolios/#' . ($portfolio['hash'] ?? ''));
 }
 if (isset($_POST['add-smart-portfolio'])) {
-    $portfolio = Portfolio::create($user_id, $form_data, Portfolio::criteria($form_data));
-    finish($portfolio !== null, 422, ['error' => 'A smart portfolio needs a name, and a tag, a patron, or a committee.'],
+    $criteria = Portfolio::criteria($form_data);
+    $portfolio = Portfolio::create($user_id, $form_data, $criteria);
+    finish($portfolio !== null, 422, ['error' => Portfolio::criteria_problem($criteria) ?? 'A smart portfolio needs a name.'],
         '/portfolios/#' . ($portfolio['hash'] ?? ''));
 }
 

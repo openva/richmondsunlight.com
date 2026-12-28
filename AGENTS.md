@@ -298,8 +298,10 @@ tables (`dashboard_*`), directory (`htdocs/photosynthesis/`), rs-machine task, a
 (`/1.1/photosynthesis/{hash}.json`) still say Photosynthesis. See `docs/portfolios.md`.
 
 - A portfolio is ordinary (bills added by hand) or smart: filled with the session's bills that
-  have every one of its tags (up to `Portfolio::MAX_TAGS`), its patron, and its committee, each
-  optional. rs-machine's `photosynthesis` task fills smart portfolios hourly.
+  have every one of its tags (up to `Portfolio::MAX_TAGS`), its patron, its committee, and its
+  keywords, each optional. rs-machine's `photosynthesis` task fills smart portfolios hourly. Keywords
+  are searched for in Manticore (`SearchServer`), in bills' titles, summaries, and tags. If it can't
+  be reached, a portfolio with keywords keeps the bills it has, and can't be edited.
 - Pages are at `/portfolios/...` (old `/photosynthesis/...` addresses redirect); forms post to
   `/photosynthesis/process-actions.php`. Portfolios are identified by 5-character hashes.
 - Notes on bills in public portfolios are shown among the bill's comments.

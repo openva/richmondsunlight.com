@@ -690,6 +690,7 @@ CREATE TABLE `dashboard_watch_lists` (
   `user_id` int(5) unsigned NOT NULL,
   `patron_id` smallint(6) DEFAULT NULL,
   `committee_id` smallint(5) unsigned DEFAULT NULL,
+  `keywords` varchar(120) DEFAULT NULL COMMENT 'Words that a bill''s title, summary, or tags must have.',
   `date_created` datetime NOT NULL,
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
