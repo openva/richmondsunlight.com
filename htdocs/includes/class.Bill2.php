@@ -1034,6 +1034,10 @@ class Bill2
             return false;
         }
 
+        /*
+         * Only bills that score at least as high as the last one shown (which may be more than are
+         * shown, if some tie) are joined to bills, whose rows are big, and slow to read from disk.
+         */
         $stmt = $this->getDb()->prepare('SELECT
                 bills.id,
                 bills.number,
@@ -1057,9 +1061,16 @@ class Bill2
             LEFT JOIN committees
                 ON bills.last_committee_id = committees.id
             WHERE bills_related.bill_id = :bill_id
+                AND bills_related.score >= COALESCE((
+                    SELECT last_shown.score
+                    FROM bills_related AS last_shown
+                    WHERE last_shown.bill_id = :last_shown_bill_id
+                    ORDER BY last_shown.score DESC
+                    LIMIT 1 OFFSET ' . (RelatedBills::SHOWN - 1) . '
+                ), 0)
             ORDER BY bills_related.score DESC, bills.number
             LIMIT ' . RelatedBills::SHOWN);
-        $stmt->execute(['bill_id' => $bill['id']]);
+        $stmt->execute(['bill_id' => $bill['id'], 'last_shown_bill_id' => $bill['id']]);
         $related = $stmt->fetchAll();
 
         if (count($related) > 0) {

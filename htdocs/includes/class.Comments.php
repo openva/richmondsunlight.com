@@ -58,22 +58,25 @@ class Comments
 
         // If instructed to retrieve directly posted comments.
         if ($this->config->get_comments === true) {
-            // Start with directly posted comments.
+            // Start with directly posted comments: this bill's, and its companions'. The bills are
+            // found first, by their indexes. Matching either in the WHERE, with OR, reads every
+            // comment on the site.
             $sql = 'SELECT comments.name, comments.date_created, comments.email, comments.url,
 					comments.comment, UNIX_TIMESTAMP(comments.date_created) AS timestamp,
 					comments.editors_pick, users.representative_id
-					FROM comments
+					FROM (
+						SELECT ' . (int) $this->bill_id . ' AS id
+						UNION
+						SELECT id
+						FROM bills
+						WHERE session_id=' . (int) $billInfo['session_id'] . '
+						AND summary_hash="' . mysqli_real_escape_string($GLOBALS['db'], (string) $billInfo['summary_hash']) . '"
+					) AS companions
+					INNER JOIN comments
+						ON comments.bill_id = companions.id
 					LEFT JOIN users
 						ON comments.user_id = users.id
-					LEFT JOIN bills
-						ON comments.bill_id=bills.id
-					WHERE
-					(comments.bill_id=' . mysqli_real_escape_string($GLOBALS['db'], (string)$this->bill_id) . '
-					OR
-						(bills.summary_hash = "' . $billInfo['summary_hash'] . '"
-						AND bills.session_id=' . $billInfo['session_id'] . ')
-					)
-					AND comments.status="published"
+					WHERE comments.status="published"
 					ORDER BY comments.date_created ASC';
             $result = mysqli_query($GLOBALS['db'], $sql);
             if (mysqli_num_rows($result) > 0) {

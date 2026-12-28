@@ -300,13 +300,11 @@ CREATE TABLE `bills_status` (
   `date_created` datetime NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `bills_status_unique` (`bill_id`,`session_id`,`status`,`date`),
-  UNIQUE KEY `combo` (`bill_id`,`session_id`,`status`,`date`) USING BTREE,
   KEY `lis_vote_id` (`lis_vote_id`),
   KEY `session_id` (`session_id`),
-  KEY `bill_id` (`bill_id`),
   KEY `date` (`date`) USING BTREE,
   KEY `date_created` (`date_created`),
-  KEY `chamber` (`id`)
+  KEY `latest_translation` (`bill_id`,`date`,`id`,`translation`)
 ) ENGINE=InnoDB AUTO_INCREMENT=128340368 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
