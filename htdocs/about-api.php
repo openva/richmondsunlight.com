@@ -119,14 +119,30 @@ EOD;
 
 	<h3>Returns</h3>
 	<ul>
-		<li>number</li>
-		<li>catch line</li>
-		<li>summary</li>
-		<li>status</li>
-		<li>outcome</li>
-		<li>patron</li>
-		<li>associated video clips (URL, screenshot, start/end time)</li>
+		<li>number, year, chamber, type (<code>bill</code> or <code>resolution</code>), and url (the
+		bill’s page on Richmond Sunlight)</li>
+		<li>catch_line, summary, and notes</li>
+		<li>full_text (the bill’s text, as HTML), and text (each version of it, with its date, number,
+		and maybe a PDF’s URL)</li>
+		<li>changes (the additions to and deletions from the law that the bill would make, as found by
+		a program, which misses the additions in most bills from before 2013)</li>
+		<li>date_introduced, status, and outcome (<code>passed</code>, <code>failed</code>, or null)</li>
+		<li>status_history (everything that has happened to the bill, latest first), and narrative (an
+		account of it, written by a language model)</li>
+		<li>committee (the last one that the bill was in)</li>
+		<li>patron (the chief patron’s name), and their patron_shortname, patron_party,
+		patron_district, and so on</li>
+		<li>copatron (each copatron’s name and shortname)</li>
+		<li>tags</li>
+		<li>places (those that the bill names, with their latitude and longitude)</li>
+		<li>duplicates (bills with the same summary), and related (other bills like it)</li>
+		<li>news (articles about the bill)</li>
+		<li>video (clips of the bill being discussed, each with its date, chamber, screenshot, and path,
+		and its start, end, and duration in seconds)</li>
 	</ul>
+
+	<p>Some of these are left out if the bill doesn’t have them. There are a few other fields, too,
+	such as IDs.</p>
 
 	<p>Returns 404 if no bill is found.</p>
 
