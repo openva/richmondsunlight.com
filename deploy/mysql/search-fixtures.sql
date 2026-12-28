@@ -25,6 +25,15 @@
 --              words are indexed by their lemmas (deploy/manticore.conf), but "quibbleton =goose"
 --              doesn't. ("goose" is a real word, since the lemmatizer knows only those; "quibbleton"
 --              keeps any real bill about geese out of the results.)
+-- skrellwort   HB 9961 to 9964 and SB 9965 (2025), and HB 9966 (2024): the filters, and their counts.
+--                          outcome  patron      last committee                          tags
+--              HB 9961     passed   Srinivasan  House Courts of Justice (5)             gun, firearms
+--              HB 9962     failed   Srinivasan  House Courts of Justice (5)             gun
+--              HB 9963     failed   Herring     House Education (6)                     tax
+--              HB 9964     none     Herring     none                                    none
+--              SB 9965     passed   Surovell    Senate Courts of Justice, ended (17)    tax, gun
+--              HB 9966     passed   Srinivasan  House Courts of Justice (5)             tax
+--              "gun" and "firearms" are both in the subject of guns, in which HB 9961 counts once.
 --
 -- Videos (files 9901 to 9905; their slugs come from zz-video-slugs.sql):
 --
@@ -140,8 +149,39 @@ VALUES
     'Be it enacted by the General Assembly of Virginia: That geese may be hunted on quibbleton farms in November.',
     523,'house','introduced','2025-01-08','2025-01-08 00:00:00');
 
+-- HB 9961 to 9966: the filters.
+INSERT IGNORE INTO `bills`
+    (`id`, `number`, `session_id`, `chamber`, `catch_line`, `summary`, `full_text`, `chief_patron_id`,
+     `last_committee_id`, `current_chamber`, `status`, `outcome`, `date_introduced`, `date_created`)
+VALUES
+(995161,'hb9961',31,'house','Skrellwort sales; background checks.','Requires a check for each sale of skrellwort.',
+    'Be it enacted by the General Assembly of Virginia: That skrellwort shall be sold only after a check.',
+    523,5,'house','approved','passed','2025-01-08','2025-01-08 00:00:00'),
+(995162,'hb9962',31,'house','Skrellwort storage; penalty.','Sets a penalty for the careless storage of skrellwort.',
+    'Be it enacted by the General Assembly of Virginia: That skrellwort shall be stored with care.',
+    523,5,'house','failed','failed','2025-01-08','2025-01-08 00:00:00'),
+(995163,'hb9963',31,'house','Skrellwort tax; established.','Establishes a tax on skrellwort.',
+    'Be it enacted by the General Assembly of Virginia: That skrellwort shall be taxed.',
+    327,6,'house','failed','failed','2025-01-08','2025-01-08 00:00:00'),
+(995164,'hb9964',31,'house','Skrellwort Day; designated.','Designates a day for skrellwort.',
+    'Be it enacted by the General Assembly of Virginia: That the first of May is Skrellwort Day.',
+    327,NULL,'house','introduced',NULL,'2025-01-08','2025-01-08 00:00:00'),
+(995165,'sb9965',31,'senate','Skrellwort dealers; tax credit.','Gives a tax credit to skrellwort dealers.',
+    'Be it enacted by the General Assembly of Virginia: That each skrellwort dealer may claim a credit.',
+    342,17,'senate','approved','passed','2025-01-08','2025-01-08 00:00:00'),
+(995166,'hb9966',30,'house','Skrellwort permits; fees.','Sets a fee for skrellwort permits.',
+    'Be it enacted by the General Assembly of Virginia: That a skrellwort permit shall have a fee.',
+    523,5,'house','approved','passed','2024-01-10','2024-01-10 00:00:00');
+
 INSERT IGNORE INTO `tags` (`bill_id`, `tag`, `date_created`)
 VALUES
+(995161,'gun','2025-01-08 00:00:00'),
+(995161,'firearms','2025-01-08 00:00:00'),
+(995162,'gun','2025-01-08 00:00:00'),
+(995163,'tax','2025-01-08 00:00:00'),
+(995165,'tax','2025-01-08 00:00:00'),
+(995165,'gun','2025-01-08 00:00:00'),
+(995166,'tax','2024-01-10 00:00:00'),
 (995101,'zorblat','2025-01-08 00:00:00'),
 (995102,'zorblat','2025-01-08 00:00:00'),
 (995103,'zorblat','2025-01-08 00:00:00');

@@ -536,6 +536,21 @@ a.balloon div {
 		column-gap: .5em;
 		margin-top: .25em;
 	}
+		#sidebar .search-years-list:has(.count) {
+			grid-template-columns: repeat(auto-fill, minmax(7em, 1fr));
+		}
+	/* The bills' filters: menus, each under its label. */
+	#sidebar .search-filters label {
+		margin-top: .4em;
+	}
+	#sidebar .search-filters select {
+		width: 100%;
+		font: inherit;
+	}
+	#sidebar .search-filters p {
+		margin: .75em 0 0;
+		padding: 0;
+	}
 	#sidebar .search-options input.submit {
 		font: inherit;
 		font-weight: bold;

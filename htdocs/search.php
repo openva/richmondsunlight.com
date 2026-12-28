@@ -11,7 +11,8 @@
 #
 # The sidebar's checkboxes (in[]) limit the search to some of these, and to bills or their fiscal
 # impact statements, which are in bills' index, not one of their own. With neither of those, only
-# the others are listed, or, if only one other is chosen, all of it, as if by ?type=.
+# the others are listed, or, if only one other is chosen, all of it, as if by ?type=. The sidebar also
+# has filters that narrow the bills, with how many each would find (see class.BillSearch.php).
 #
 ###
 
@@ -72,9 +73,10 @@ $sections = [
 ];
 
 /**
- * Set up the search client for a search of bills, as /search/ has always searched them.
+ * Set up the search client for a search of bills, narrowed by a year (or 0, for all of them) and by
+ * any filters (BillSearch::filters()).
  */
-function search_bills_settings(SphinxClient $manticore, int $offset, int $limit, $year): void
+function search_bills_settings(SphinxClient $manticore, int $offset, int $limit, int $year, array $filters): void
 {
     $manticore->ResetFilters();
     $manticore->ResetGroupBy();
@@ -92,10 +94,7 @@ function search_bills_settings(SphinxClient $manticore, int $offset, int $limit,
         ]
     );
 
-    # If a year has been specified in which to search, filter against that.
-    if (!empty($year)) {
-        $manticore->SetFilter('year', [$year]);
-    }
+    BillSearch::apply($manticore, $filters, $year);
 }
 
 /**
@@ -346,6 +345,10 @@ if (!$search_bills && $type === '') {
 # Video's filters, which apply only to all of the video results.
 $video_filters = $type === 'video' ? VideoSearch::filters($_REQUEST) : [];
 
+# Bills' filters, and how many bills each of their choices would find, by filter (see BillSearch).
+$bill_filters = $type === '' && $search_bills ? BillSearch::filters($_REQUEST) : [];
+$bill_counts = [];
+
 # A search of video for a speaker, without any words, lists everything they said, newest first.
 $speaker_only = isset($video_filters['speaker_id']) && trim((string) ($q ?? '')) === '';
 if ($speaker_only) {
@@ -368,42 +371,6 @@ if (!isset($year) || !is_numeric($p)) {
     $year = SESSION_YEAR;
 }
 
-
-# SIDEBAR
-# What to search (the kinds of material), and, for bills, which year, oldest first, or all of them.
-$page_sidebar = '
-
-	<div class="box">
-		<h3>Options</h3>
-		<form method="get" action="/search/" class="search-options">'
-    . (isset($q) && is_string($q) ? '
-			<input type="hidden" name="q" value="' . htmlspecialchars(trim($q)) . '" />' : '') . '
-			<fieldset class="search-kinds">
-				<legend>Search</legend>';
-foreach ($kinds as $kind => $title) {
-    $page_sidebar .= '
-				<label for="in-' . $kind . '"><input type="checkbox" name="in[]" id="in-' . $kind . '" value="'
-        . $kind . '"' . (in_array($kind, $in) ? ' checked="checked"' : '') . ' /> ' . $title . '</label>';
-}
-$page_sidebar .= '
-			</fieldset>
-			<fieldset class="search-years">
-				<legend>Year</legend>
-				<label for="year-all" class="all"><input type="radio" name="year" id="year-all" value=""'
-    . ($year == '' ? ' checked="checked"' : '') . ' /> All years</label>
-				<div class="search-years-list">';
-for ($i = 2006; $i <= SESSION_YEAR; $i++) {
-    $page_sidebar .= '
-					<label for="year-' . $i . '"><input type="radio" name="year" id="year-' . $i . '" value="' . $i . '"'
-        . ($year == $i ? ' checked="checked"' : '') . ' /> ' . $i . '</label>';
-}
-$page_sidebar .= '
-				</div>
-			</fieldset>
-			<input type="submit" value="Search" class="submit" />
-		</form>
-	</div>
-';
 
 # PAGE CONTENT
 
@@ -438,9 +405,16 @@ if (!empty($q) || $speaker_only) {
         } elseif ($fiscal_only) {
             $bills_query = '@fiscal_summaries (' . $q . ')';
         }
-        $searches['bills'] = [function () use ($manticore, $p, $per_page, $year) {
-            search_bills_settings($manticore, (($p - 1) * $per_page), $per_page, $year);
+        $searches['bills'] = [function () use ($manticore, $p, $per_page, $year, $bill_filters) {
+            search_bills_settings($manticore, (($p - 1) * $per_page), $per_page, (int) $year, $bill_filters);
         }, 'bills bills_delta', $bills_query];
+
+        # And how many bills each filter would find.
+        foreach (BillSearch::counted() as $name) {
+            $searches['count_' . $name] = [function () use ($manticore, $name, $year, $bill_filters) {
+                BillSearch::apply_count($manticore, $name, $bill_filters, (int) $year);
+            }, 'bills bills_delta', $bills_query];
+        }
     }
     foreach ($sections as $name => $section) {
         if ($type === $name) {
@@ -493,6 +467,14 @@ if (!empty($q) || $speaker_only) {
             $results[$name] = is_array($found)
                 ? $found
                 : ['status' => SEARCHD_ERROR, 'error' => $manticore->GetLastError()];
+        }
+    }
+
+    # How many bills each filter would find. (They're taken out of the results, which are lists.)
+    foreach (BillSearch::counted() as $name) {
+        if (isset($results['count_' . $name])) {
+            $bill_counts[$name] = BillSearch::counts($name, $results['count_' . $name]);
+            unset($results['count_' . $name]);
         }
     }
 
@@ -711,7 +693,7 @@ if (!empty($q) || $speaker_only) {
             if (isset($year)) {
                 $url .= '&amp;year=' . urlencode($year);
             }
-            $page_body .= search_paging($result['total_found'], $per_page, $p, $url . $in_query);
+            $page_body .= search_paging($result['total_found'], $per_page, $p, $url . $in_query . BillSearch::query_string($bill_filters));
 
             # Close the results DIV.
             $page_body .= '</div>';
@@ -727,6 +709,59 @@ else {
     # Display a blank form.
     $page_body = search_form();
 }
+
+# SIDEBAR
+# What to search (the kinds of material), and, for bills, which year, oldest first, or all of them,
+# and the filters, once there's been a search. It's made after the search, for its counts.
+$page_sidebar = '
+
+	<div class="box">
+		<h3>Options</h3>
+		<form method="get" action="/search/" class="search-options">'
+    . (isset($q) && is_string($q) ? '
+			<input type="hidden" name="q" value="' . htmlspecialchars(trim($q)) . '" />' : '') . '
+			<fieldset class="search-kinds">
+				<legend>Search</legend>';
+foreach ($kinds as $kind => $title) {
+    $page_sidebar .= '
+				<label for="in-' . $kind . '"><input type="checkbox" name="in[]" id="in-' . $kind . '" value="'
+        . $kind . '"' . (in_array($kind, $in) ? ' checked="checked"' : '') . ' /> ' . $title . '</label>';
+}
+$page_sidebar .= '
+			</fieldset>
+			<fieldset class="search-years">
+				<legend>Year</legend>
+				<label for="year-all" class="all"><input type="radio" name="year" id="year-all" value=""'
+    . ($year == '' ? ' checked="checked"' : '') . ' /> All years</label>
+				<div class="search-years-list">';
+for ($i = 2006; $i <= SESSION_YEAR; $i++) {
+    $page_sidebar .= '
+					<label for="year-' . $i . '"><input type="radio" name="year" id="year-' . $i . '" value="' . $i . '"'
+        . ($year == $i ? ' checked="checked"' : '') . ' /> ' . $i
+        . (isset($bill_counts['year'][$i]) ? ' <span class="count">(' . number_format($bill_counts['year'][$i]) . ')</span>' : '')
+        . '</label>';
+}
+$page_sidebar .= '
+				</div>
+			</fieldset>';
+$bill_fields = BillSearch::fields_html($bill_filters, $bill_counts);
+if ($bill_fields !== '') {
+    $page_sidebar .= '
+			<fieldset class="search-filters">
+				<legend>Narrow the Bills</legend>' . $bill_fields;
+    if ($bill_filters !== []) {
+        $page_sidebar .= '
+				<p><a href="/search/?q=' . urlencode((string) $q) . '&amp;year=' . urlencode((string) $year) . $in_query
+            . '">Clear these filters</a></p>';
+    }
+    $page_sidebar .= '
+			</fieldset>';
+}
+$page_sidebar .= '
+			<input type="submit" value="Search" class="submit" />
+		</form>
+	</div>
+';
 
 // OUTPUT THE PAGE
 $page = new Page();
