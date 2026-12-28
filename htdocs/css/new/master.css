@@ -485,7 +485,54 @@ a.balloon div {
 	overflow: scroll;
 }
 
+/* Suggestions as you type in a search box, listed beneath it (js/search-suggest.js). */
+form.has-search-suggestions {
+	position: relative;
+}
+/* (With #page, to outweigh the lists' styles in the header, content, and phone layout.) */
+#page ul.search-suggestions {
+	position: absolute;
+	z-index: 1000;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 13px;
+	line-height: 1.35;
+	text-align: left;
+	color: #222;
+	background-color: #fff;
+	border: 1px solid #aaa;
+	box-shadow: 0 3px 6px rgba(0, 0, 0, .2);
+}
+	#page ul.search-suggestions[hidden] {
+		display: none;
+	}
+	#page form ul.search-suggestions > li {
+		margin: 0;
+		list-style: none;
+		padding: .4em .6em;
+		cursor: pointer;
+		overflow-wrap: anywhere;
+	}
+		#page ul.search-suggestions li:hover,
+		#page ul.search-suggestions li.active {
+			background-color: #dccbaf;
+		}
+		ul.search-suggestions .kind {
+			color: #555;
+			font-size: 11px;
+			white-space: nowrap;
+		}
+		ul.search-suggestions li:hover .kind,
+		ul.search-suggestions li.active .kind {
+			color: #333;
+		}
+
 /* The search page. */
+#body-search .did-you-mean {
+	font-size: 1.1em;
+}
 #body-search .results h2 {
 	color: #8f6400;
 	font-size: 125%;

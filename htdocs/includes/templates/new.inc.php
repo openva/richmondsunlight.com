@@ -14,6 +14,7 @@
     
 <script src="/js/vendor/jquery/dist/jquery.min.js"></script>
 <script src="/js/functions.js?v=%asset_version%"></script>
+<script src="/js/search-suggest.js?v=%asset_version%" defer></script>
 
 <!-- For IE 11, Chrome, Firefox, Safari, Opera -->
 <link rel="icon" type="image/png" href="/images/favicons/16.png" sizes="16x16">
@@ -56,7 +57,7 @@
                     <form id="search" method="get" action="/search/">
                         <label for="search-box"><img src="/images/templates/new/search-label.gif"
                             width="56" height="20" alt="Search"></label>
-                        <input type="search" name="q" id="search-box" placeholder="Search bills and more" aria-label="Search">
+                        <input type="search" name="q" id="search-box" placeholder="Search bills and more" aria-label="Search" data-suggest>
                         <input type="image" src="/images/templates/new/go-search.gif" alt="Go">
                     </form>
                 </div>

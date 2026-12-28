@@ -167,6 +167,7 @@ RewriteRule ^rss/comments/?/?$ /rss/comments.php [QSA]
 RewriteRule ^rss/days/?$ /rss/days.php [QSA]
 
 # Misc. Pages
+RewriteRule ^search/suggest/?$ /search-suggest.php [QSA,L]
 RewriteRule ^search/(.*)$ /search.php?$1 [QSA]
 RewriteRule ^about?/?$ /about.php [QSA]
 RewriteRule ^about/site?/?$ /about-site.php [QSA]

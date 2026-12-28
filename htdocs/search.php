@@ -527,6 +527,17 @@ if (!empty($q) || $speaker_only) {
         $excerpt_query = $q;
     }
 
+    # If a word seems to be misspelled, offer the same search with it corrected.
+    $corrected = $result !== false && $p == 1 && $q !== '' ? SearchSpelling::correct($q) : null;
+    if ($corrected !== null) {
+        $page_body .= '
+		<p class="did-you-mean">Did you mean <a href="/search/?q=' . urlencode($corrected)
+            . '&amp;year=' . urlencode((string) $year) . $in_query
+            . ($type !== '' ? '&amp;type=' . urlencode($type) : '')
+            . BillSearch::query_string($bill_filters) . VideoSearch::query_string($video_filters) . '">'
+            . htmlspecialchars($corrected) . '</a>?</p>';
+    }
+
     # If there's an error, return a warning and bail.
     if ($result === false) {
         $page_body .= '<p>An error occurred, so no results could be found.</p>';
