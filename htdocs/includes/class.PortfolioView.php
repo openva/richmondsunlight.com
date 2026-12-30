@@ -56,7 +56,7 @@ class PortfolioView
 
     /**
      * The form for creating or editing a smart portfolio: its name, description, visibility, and
-     * email, and its criteria (tags, a patron, and a committee, any of which may be left blank),
+     * email, and its criteria (keywords, tags, a patron, and a committee, any of which may be blank),
      * each showing what's saved. With an id, it edits that portfolio.
      */
     public static function smart_form(array $form_data = [], string $prefix = '', bool $dialog = false): string
@@ -64,6 +64,7 @@ class PortfolioView
         $form_data = array_merge([
             'name' => '',
             'notes' => '',
+            'keywords' => '',
             'tags' => [],
             'patron_id' => '',
             'committee_id' => '',
@@ -86,6 +87,11 @@ class PortfolioView
 						<tr><td><textarea name="form_data[notes]" id="' . $p . 'notes">' . Portfolio::text($form_data['notes']) . '</textarea></td></tr>
 						<tr><td><p class="criteria-help">Gather every bill of this session that matches
 							all of these. Choose at least one.</p></td></tr>
+						<tr><td><label for="' . $p . 'keywords">Keywords</label></td></tr>
+						<tr><td><input type="text" size="20" maxlength="' . Portfolio::MAX_KEYWORDS_LENGTH . '" name="form_data[keywords]" id="' . $p . 'keywords" value="' . Portfolio::text($form_data['keywords']) . '" aria-describedby="' . $p . 'keywords-help" />
+							<br /><small id="' . $p . 'keywords-help">Words that a bill’s title, summary, or tags must all have.
+							Put a phrase in quotation marks: "data center". Words shorter than three
+							letters are ignored.</small></td></tr>
 						<tr><td><label for="' . $p . 'tag-1">Tags</label></td></tr>
 						<tr><td class="tags">' . self::tag_inputs($form_data, $p) . '
 							<br /><small>A bill must have every tag you enter. A tag that no bill has yet is

@@ -84,6 +84,53 @@ test.describe('Tooltips', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a section of the Code cited in the text of a bill shows its catch line and place on hover', async ({ page }) => {
+    const errors = collectErrors(page);
+    // The version of the bill that cites the section, which isn't the one shown first.
+    await page.goto('/bill/2025/sb1031/fulltext/#SB1031');
+    const tip = page.locator('.tooltip');
+
+    await page.locator('a.code[href="https://vacode.org/18.2-77/"]:visible').first().hover();
+    await expect(tip.getByText('§ 18.2-77. Burning or destroying dwelling house, etc')).toBeVisible();
+    await expect(tip.getByText('Title 18.2, Crimes and Offenses Generally › Chapter 5, Crimes Against '
+      + 'Property › Article 1, Arson and Related Crimes')).toBeVisible();
+
+    await moveAway(page);
+    await expect(tip.getByText(/Burning or destroying/)).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
+  test('a defined term shows its definition in the section that the bill amends on hover', async ({ page }) => {
+    const errors = collectErrors(page);
+    // Which terms are marked depends on vacode.org, so mark one here, before the page's own scripts
+    // look for them.
+    await page.addInitScript(() => {
+      window.section_number = '18.2-77';
+      document.addEventListener('DOMContentLoaded', () => {
+        document.querySelector('h1').insertAdjacentHTML('beforebegin', '<p><span class="dictionary">quibbleton</span></p>');
+      });
+    });
+    // As vacode.org replies: JSON that browsers won't run as a script, and, without a section, a list.
+    await page.route('https://vacode.org/api/dictionary/quibbleton/**', (route) => {
+      const definition = { definition: '"Quibbleton" means a test.', section_number: '18.2-76', url: '/18.2-76/' };
+      const section = new URL(route.request().url()).searchParams.get('section');
+      return route.fulfill({
+        json: section === '18.2-77' ? definition : { 0: definition, api_version: '1.0' },
+        headers: { 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff' },
+      });
+    });
+    await page.goto('/bill/2025/sb1031/fulltext/');
+    const tip = page.locator('.tooltip');
+
+    await page.locator('span.dictionary', { hasText: 'quibbleton' }).hover();
+    await expect(tip.getByText('"Quibbleton" means a test.')).toBeVisible();
+    await expect(tip.locator('a[href="https://vacode.org/18.2-76/"]')).toBeVisible();
+
+    await moveAway(page);
+    await expect(tip.getByText(/means a test/)).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
   test('a help icon shows its help on hover, and clicking it stays on the page', async ({ page }) => {
     await page.goto('/legislator/aqaskew/');
     // The image, because the link around it, which it floats in, has no size of its own.

@@ -82,6 +82,9 @@ class Subjects
         'veterans' => ['name' => 'Veterans and the Military', 'tags' => ['veteran', 'veterans', 'military']],
     ];
 
+    /** How long counts() is kept in Memcached, in seconds: an hour. */
+    private const int COUNTS_TTL = 60 * 60;
+
     private static ?PDO $db = null;
 
     /**
@@ -173,9 +176,45 @@ class Subjects
     /**
      * How many bills each subject has, in each year, as [slug => [year => count]].
      *
+     * Counting them means reading every subject's tags in every session, which takes a second or
+     * more, so they're kept in Memcached, and can be an hour behind the bills and their tags.
+     *
      * @return array<string, array<int, int>>
      */
     public static function counts(): array
+    {
+        $mc = null;
+        if (MEMCACHED_SERVER != '' && class_exists('Memcached')) {
+            $mc = new Memcached();
+            $mc->addServer(MEMCACHED_SERVER, MEMCACHED_PORT);
+
+            $counts = $mc->get(self::counts_key());
+            if ($mc->getResultCode() == Memcached::RES_SUCCESS && is_array($counts)) {
+                return $counts;
+            }
+        }
+
+        $counts = self::count_bills();
+        $mc?->set(self::counts_key(), $counts, self::COUNTS_TTL);
+
+        return $counts;
+    }
+
+    /**
+     * Where Memcached keeps counts(). The key changes with the session and with SUBJECTS, so that a
+     * new session, or an edited subject, is counted at once.
+     */
+    private static function counts_key(): string
+    {
+        return 'subject-counts-' . SESSION_YEAR . '-' . md5(serialize(self::SUBJECTS));
+    }
+
+    /**
+     * counts(), from the database.
+     *
+     * @return array<string, array<int, int>>
+     */
+    private static function count_bills(): array
     {
         $tags = [];
         foreach (self::SUBJECTS as $slug => $subject) {

@@ -256,6 +256,18 @@ CREATE TABLE `bills_related` (
   KEY `related_id` (`related_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci COMMENT='Each bill''s related bills, chosen by RelatedBills, from rs-machine''s related_bills task';
 /*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `bills_similar`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `bills_similar` (
+  `bill_id` mediumint(8) unsigned NOT NULL,
+  `similar_id` mediumint(8) unsigned NOT NULL,
+  `score` decimal(4,3) unsigned NOT NULL COMMENT 'How alike the summaries are, up to 1',
+  `date_created` datetime NOT NULL,
+  PRIMARY KEY (`bill_id`,`similar_id`),
+  KEY `similar_id` (`similar_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci COMMENT='Bills like each bill from past years, chosen by SimilarBills, from rs-machine''s similar_bills task';
+/*!40101 SET character_set_client = @saved_cs_client */;
 
 --
 -- Table structure for table `bills_section_numbers`
@@ -300,13 +312,11 @@ CREATE TABLE `bills_status` (
   `date_created` datetime NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `bills_status_unique` (`bill_id`,`session_id`,`status`,`date`),
-  UNIQUE KEY `combo` (`bill_id`,`session_id`,`status`,`date`) USING BTREE,
   KEY `lis_vote_id` (`lis_vote_id`),
   KEY `session_id` (`session_id`),
-  KEY `bill_id` (`bill_id`),
   KEY `date` (`date`) USING BTREE,
   KEY `date_created` (`date_created`),
-  KEY `chamber` (`id`)
+  KEY `latest_translation` (`bill_id`,`date`,`id`,`translation`)
 ) ENGINE=InnoDB AUTO_INCREMENT=128340368 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -692,6 +702,7 @@ CREATE TABLE `dashboard_watch_lists` (
   `user_id` int(5) unsigned NOT NULL,
   `patron_id` smallint(6) DEFAULT NULL,
   `committee_id` smallint(5) unsigned DEFAULT NULL,
+  `keywords` varchar(120) DEFAULT NULL COMMENT 'Words that a bill''s title, summary, or tags must have.',
   `date_created` datetime NOT NULL,
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),

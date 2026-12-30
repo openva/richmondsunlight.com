@@ -2,7 +2,7 @@
 #
 # Rebuilds Manticore's search indexes: bills, every bill, nightly, and bills_delta, the bills
 # changed since bills was built, every five minutes (see deploy/manticore.conf). videos and
-# videos_delta are rebuilt in the same way, and people and committees nightly. Run by the systemd
+# videos_delta are rebuilt in the same way, and the rest nightly. Run by the systemd
 # units in deploy/systemd/, as the user searchd runs as; postdeploy.sh installs it as
 # /usr/local/sbin/rs-search-reindex.
 #
@@ -150,9 +150,10 @@ status=$?
 # Videos, the same way.
 pair videos videos_delta || status=1
 
-# The indexes of legislators and committees, each on its own, so that a new one is built in place
-# (and served once searchd restarts) while the other is swapped in.
-for name in people committees; do
+# The indexes of legislators and committees, and of what search suggests and corrects spelling by,
+# each on its own, so that a new one is built in place (and served once searchd restarts) while the
+# others are swapped in.
+for name in people committees suggestions spelling; do
     index "$name" || status=1
 done
 exit $status

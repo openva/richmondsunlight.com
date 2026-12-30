@@ -4,6 +4,8 @@ const { serveBlankVideo, serveBlankFrames } = require('../video-stubs');
 // Fixtures for these bills are in deploy/mysql/video-bill-fixtures.sql.
 const multiClipBill = '/bill/2025/sb738/';
 const singleClipBill = '/bill/2025/sb805/';
+// Its patron speaks in the last two of its three clips, the second of which is the longer.
+const patronClipBill = '/bill/2025/sb793/';
 
 test.describe('Bill video', () => {
   // The clips are on archive.org, and their posters on the production video server; a slow answer
@@ -78,6 +80,32 @@ test.describe('Bill video', () => {
     await page.goto(multiClipBill + '#video-clip-2');
     await expect(page.locator('#video-clip-2')).toHaveClass(/is-active/);
     await expect(page.locator('#video .clip-player-now')).toHaveText(/^Clip 2 of 2: /);
+  });
+
+  test('starts with the longest clip of the patron speaking, leaving the clips in order', async ({ page }) => {
+    await page.goto(patronClipBill);
+
+    const section = page.locator('#video');
+    const clips = section.locator('.clip-player-clip');
+    await expect(clips).toHaveCount(3);
+    await expect(clips.locator('time')).toHaveText(['February 10, 2025', 'March 1, 2025', 'March 1, 2025']);
+
+    await expect(section.locator('.clip-player-clip.is-active')).toHaveCount(1);
+    await expect(clips.nth(1)).toHaveClass(/is-active/);
+    await expect(section.locator('.clip-player-now')).toHaveText(/^Clip 2 of 3: /);
+    await expect(section.locator('video source')).toHaveAttribute('src', /9903\.mp4#t=1790,1930$/);
+    await expect(section.locator('.clip-player-prev')).toBeEnabled();
+
+    await section.locator('.clip-player-prev').click();
+    await expect(clips.nth(0)).toHaveClass(/is-active/);
+    await expect(section.locator('video')).toHaveAttribute('src', /9901\.mp4/);
+  });
+
+  test('opens the first clip when the URL names it, though the patron speaks in another', async ({ page }) => {
+    await page.goto(patronClipBill + '#video-clip-1');
+    await expect(page.locator('#video-clip-1')).toHaveClass(/is-active/);
+    await expect(page.locator('#video .clip-player-now')).toHaveText(/^Clip 1 of 3: /);
+    await expect(page.locator('#video video')).toHaveAttribute('src', /9901\.mp4/);
   });
 
   test('omits clip navigation when there is only one clip', async ({ page }) => {

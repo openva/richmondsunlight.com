@@ -113,7 +113,7 @@ then
     # every deployment after that failed.
     #
     # deploy/search-reindex.sh rebuilds bills and videos nightly, with their deltas (what's changed
-    # since) every five minutes, and people and committees nightly (see deploy/manticore.conf).
+    # since) every five minutes, and the rest nightly (see deploy/manticore.conf).
     sudo install -m 755 "$SITE_PATH"/deploy/search-reindex.sh /usr/local/sbin/rs-search-reindex
 
     # What the indexer runs to get the video index's documents (see deploy/manticore.conf), in one
@@ -142,6 +142,10 @@ then
         "$SITE_PATH"/deploy/systemd/manticore-reindex.timer \
         "$SITE_PATH"/deploy/systemd/manticore-delta.service \
         "$SITE_PATH"/deploy/systemd/manticore-delta.timer /etc/systemd/system/
+
+    # Let only this server and rs-machine connect to searchd.
+    sudo mkdir -p /etc/systemd/system/manticore.service.d
+    sudo cp "$SITE_PATH"/deploy/systemd/manticore-access.conf /etc/systemd/system/manticore.service.d/access.conf
     sudo systemctl daemon-reload
     sudo systemctl enable --now manticore-reindex.timer manticore-delta.timer
     sudo systemctl enable manticore
@@ -151,6 +155,7 @@ then
     # (Not with the delta service, which does nothing out of legislative season.)
     if [[ ! -f /var/lib/manticore/bills.sph || ! -f /var/lib/manticore/bills_delta.sph \
         || ! -f /var/lib/manticore/people.sph || ! -f /var/lib/manticore/committees.sph \
+        || ! -f /var/lib/manticore/suggestions.sph || ! -f /var/lib/manticore/spelling.sph \
         || ! -f /var/lib/manticore/videos.sph || ! -f /var/lib/manticore/videos_delta.sph ]]; then
         sudo systemctl start manticore-reindex.service
     fi

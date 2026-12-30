@@ -114,6 +114,9 @@ Classes live in `htdocs/includes/class.*.php` and are autoloaded via SPL:
 
 - **Bill2** - Bill lookup, enrichment, related data (named "Bill2" to avoid naming conflicts)
 - **Legislator** - Member lookup and details
+- **SearchSpelling** - Corrects misspelled searches ("Did you mean"; see docs/search.md)
+- **SearchSuggestions** - What search boxes suggest as somebody types (/search/suggest/; see docs/search.md)
+- **SimilarBills** - Chooses each bill's similar bills from past years, for rs-machine's nightly similar_bills task (see docs/similar-bills.md)
 - **User** - User queries, personalization, bill recommendations, tagging
 - **Database** - Database connection management (PDO and MySQLi)
 - **Page** - Template rendering and page assembly
@@ -190,6 +193,12 @@ $json_url = API_URL . '1.1/bill/' . $year . '/' . $bill . '.json';
 $json = get_content($json_url);  // CURL wrapper in functions.inc.php
 $bill = json_decode($json);
 ```
+
+Bill pages get the bill from `Bill2::record()` instead, without a request. The API must have
+whatever the site has, so:
+- A new public fact about a bill goes in `Bill2::record()`, not in a query in `bill.php`.
+- Its fields are the API's: don't remove or rename one, or change its type, without meaning to change
+  the API. `BillRecordTest` lists them; add new ones there.
 
 ### Caching Strategy
 
@@ -292,8 +301,10 @@ tables (`dashboard_*`), directory (`htdocs/photosynthesis/`), rs-machine task, a
 (`/1.1/photosynthesis/{hash}.json`) still say Photosynthesis. See `docs/portfolios.md`.
 
 - A portfolio is ordinary (bills added by hand) or smart: filled with the session's bills that
-  have every one of its tags (up to `Portfolio::MAX_TAGS`), its patron, and its committee, each
-  optional. rs-machine's `photosynthesis` task fills smart portfolios hourly.
+  have every one of its tags (up to `Portfolio::MAX_TAGS`), its patron, its committee, and its
+  keywords, each optional. rs-machine's `photosynthesis` task fills smart portfolios hourly. Keywords
+  are searched for in Manticore (`SearchServer`), in bills' titles, summaries, and tags. If it can't
+  be reached, a portfolio with keywords keeps the bills it has, and can't be edited.
 - Pages are at `/portfolios/...` (old `/photosynthesis/...` addresses redirect); forms post to
   `/photosynthesis/process-actions.php`. Portfolios are identified by 5-character hashes.
 - Notes on bills in public portfolios are shown among the bill's comments.

@@ -14,7 +14,7 @@ test('pages send one Cache-Control max-age, no unsafe-eval, and turn off X-XSS-P
 
 test('the search box is named', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('searchbox', { name: 'Search' })).toHaveCount(1);
+  await expect(page.getByRole('combobox', { name: 'Search' })).toHaveCount(1);
 });
 
 test('on a desktop, too, lists of links and form controls are at least 24 pixels tall', async ({ page }) => {

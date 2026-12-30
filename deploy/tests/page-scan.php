@@ -3,7 +3,7 @@
 // Figure out if this is running in Docker
 if (file_exists('/.dockerenv')) {
     $url_prefix = 'http://rs_web';
-} elseif (is_readable('/proc/1/cgroup') && strpos(file_get_contents('/proc/1/cgroup'), '/docker/') !== false) {
+} elseif (is_readable('/proc/1/cgroup') && str_contains(file_get_contents('/proc/1/cgroup'), '/docker/')) {
     $url_prefix = 'http://rs_web';
 } else {
     $url_prefix = 'http://localhost:8000';
@@ -32,6 +32,11 @@ $pages =
         'url' => '/search/?q=tax&year=',
         'http_status' => '200',
         'strings' => ['results found', '<strong>tax'],
+    ],
+    [
+        'url' => '/search/suggest/?q=deeds',
+        'http_status' => '200',
+        'string' => '/legislator/rcdeeds/',
     ],
     [
         'url' => '/search/?q=nosuchresult',

@@ -14,6 +14,7 @@
     
 <script src="/js/vendor/jquery/dist/jquery.min.js"></script>
 <script src="/js/functions.js?v=%asset_version%"></script>
+<script src="/js/search-suggest.js?v=%asset_version%" defer></script>
 
 <!-- For IE 11, Chrome, Firefox, Safari, Opera -->
 <link rel="icon" type="image/png" href="/images/favicons/16.png" sizes="16x16">
@@ -56,7 +57,7 @@
                     <form id="search" method="get" action="/search/">
                         <label for="search-box"><img src="/images/templates/new/search-label.gif"
                             width="56" height="20" alt="Search"></label>
-                        <input type="search" name="q" id="search-box" placeholder="Search bills and more" aria-label="Search">
+                        <input type="search" name="q" id="search-box" placeholder="Search bills and more" aria-label="Search" data-suggest>
                         <input type="image" src="/images/templates/new/go-search.gif" alt="Go">
                     </form>
                 </div>
@@ -182,13 +183,16 @@
 
                 <p>A program of <a href="http://www.openva.com/">Open Virginia</a>. Created by
                 <a href="https://waldo.jaquith.org/">Waldo Jaquith</a>. Design by <a
-                href="http://www.meticulous.com/">Meticulous Design Group</a>. All data is released
-                under a <a href="https://creativecommons.org/publicdomain/zero/1.0/">Creative
-                Commons Zero license</a>. All creative content published under a
-                <a href="https://creativecommons.org/licenses/by-sa/3.0/us/">CC BY-SA 3.0 US</a>
-                license. <a href="https://github.com/openva/richmondsunlight.com">All source code is
-                available on GitHub</a> — pull requests welcome! — published under the MIT License.
-                <a href="https://updown.io/vyvj">See our system status dashboard</a>.</p>
+                href="http://www.meticulous.com/">Meticulous Design Group</a>. Visitors are not
+                tracked, either by Richmond Sunlight or any third parties—we go to unusual lengths
+                to protect your privacy. There are no ads, we have nothing to sell, it’s all a
+                labor of love. All data is released under a
+                <a href="https://creativecommons.org/publicdomain/zero/1.0/">Creative Commons Zero
+                license</a>. All creative content published under a <a
+                href="https://creativecommons.org/licenses/by-sa/3.0/us/">CC BY-SA 3.0 US</a>
+                license. <a href="https://github.com/openva/richmondsunlight.com">All source code
+                is available on GitHub</a> — pull requests welcome! — published under the MIT
+                License. <a href="https://updown.io/vyvj">See our system status dashboard</a>.</p>
 
                 <p
                 class="quote">“Sunlight is said to be the best of disinfectants.” —Justice Louis
@@ -397,8 +401,9 @@
                 });
             });
 
-            /* Sections of the Code of Virginia that a bill amends: its catch line, where in the
-               Code it is, and how many sections cite it, all of which the bill page gives. */
+            /* Sections of the Code of Virginia that a bill amends, or that its text cites: its catch
+               line, where in the Code it is, and how many sections cite it, all of which are in the
+               link (see code_section_link()). */
             $(canHover ? "a.code[data-catch-line]" : null).each(function() {
                 var $link = $(this);
                 tooltip(this, {
@@ -424,7 +429,9 @@
                 });
             });
 
-            /* Words for which we have dictionary terms. */
+            /* Words for which we have dictionary terms. The page gives the section of the Code that
+               the bill amends (see Bill2::get_terms()): without one, vacode.org replies with a list
+               of every definition of the term, instead of the one that applies there. */
             $("span.dictionary").each(function() {
 
                 var term = $(this).text();
@@ -434,13 +441,13 @@
                         $.ajax({
                             url: 'https://vacode.org/api/dictionary/' + encodeURI(term) + '/',
                             type: 'GET',
-                            data: { fields: 'definition,url,section_number,source', key: <?php echo json_encode(VA_DECODED_KEY); ?> },
-                            dataType: 'jsonp',
+                            data: { fields: 'definition,url,section_number,source', key: <?php echo json_encode(VA_DECODED_KEY); ?>, section: window.section_number },
+                            dataType: 'json',
                         })
                         .then(function(data) {
                             var content = data.definition;
                             if (data.section_number != null) {
-                                content = content + ' (<a href="http://vacode.org' + data.url + '">§&nbsp;' + data.section_number + '</a>)';
+                                content = content + ' (<a href="https://vacode.org' + data.url + '">§&nbsp;' + data.section_number + '</a>)';
                             }
                             else if (data.source) {
                                 content = content + ' (Source: <a href="' + data.url + '">' + data.source + '</a>)';

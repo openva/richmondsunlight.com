@@ -44,11 +44,27 @@ class Portfolio
 
     /**
      * A smart portfolio's criteria: tags (dashboard_watch_list_tags), a patron (a people.id, as
-     * bills.chief_patron_id is, so it follows them from term to term), and a committee (a full
-     * committee's ID), the last two in dashboard_watch_lists. A bill has to match all that are
-     * set, and have every tag.
+     * bills.chief_patron_id is, so it follows them from term to term), a committee (a full
+     * committee's ID), and keywords (words and "quoted phrases"; see keyword_query()), the last
+     * three in dashboard_watch_lists. A bill has to match all that are set, and have every tag and
+     * keyword.
      */
-    const CRITERIA = ['tags', 'patron_id', 'committee_id'];
+    const CRITERIA = ['tags', 'patron_id', 'committee_id', 'keywords'];
+
+    /**
+     * How long a smart portfolio's keywords can be, in all.
+     */
+    const MAX_KEYWORDS_LENGTH = 120;
+
+    /**
+     * The shortest word that the search engine finds (min_word_len, in deploy/manticore.conf).
+     */
+    const MIN_KEYWORD_LENGTH = 3;
+
+    /**
+     * The most bills that keywords can find: more than a session has.
+     */
+    const MAX_KEYWORD_BILLS = 10000;
 
     /**
      * How many tags a smart portfolio can have.
@@ -152,12 +168,15 @@ class Portfolio
     }
 
     /**
-     * A smart portfolio's criteria, in words, as HTML: "Bills tagged <em>education</em>, in the
-     * House Education Committee".
+     * A smart portfolio's criteria, in words, as HTML: "Bills mentioning <em>solar</em>, tagged
+     * <em>education</em>, in the House Education Committee".
      */
     public static function describe(array $criteria): string
     {
         $parts = [];
+        if (!empty($criteria['keywords'])) {
+            $parts[] = 'mentioning <em>' . self::text($criteria['keywords']) . '</em>';
+        }
         $tags = array_map(fn($tag) => '<em>' . self::text($tag) . '</em>', $criteria['tags'] ?? []);
         if (count($tags) > 0) {
             $parts[] = 'tagged ' . self::and_list($tags);
@@ -398,7 +417,7 @@ class Portfolio
 
     /**
      * Smart portfolios' criteria, by watch list ID: tags (in the order they were added),
-     * patron_id, and committee_id. Only the user's own watch lists are found.
+     * patron_id, committee_id, and keywords. Only the user's own watch lists are found.
      *
      * @param int[] $watch_list_ids
      * @return array<int, array>
@@ -413,7 +432,7 @@ class Portfolio
         $criteria = [];
         $result = mysqli_execute_query(
             $GLOBALS['db'],
-            'SELECT id, patron_id, committee_id FROM dashboard_watch_lists WHERE user_id = ? AND id IN (' . $in . ')',
+            'SELECT id, patron_id, committee_id, keywords FROM dashboard_watch_lists WHERE user_id = ? AND id IN (' . $in . ')',
             [$user_id, ...$ids]
         );
         while ($result && ($row = mysqli_fetch_assoc($result))) {
@@ -421,6 +440,7 @@ class Portfolio
                 'tags' => [],
                 'patron_id' => $row['patron_id'] === null ? null : (int) $row['patron_id'],
                 'committee_id' => $row['committee_id'] === null ? null : (int) $row['committee_id'],
+                'keywords' => $row['keywords'],
             ];
         }
         $result = mysqli_execute_query(
@@ -441,7 +461,7 @@ class Portfolio
      */
     private static function no_criteria(): array
     {
-        return ['tags' => [], 'patron_id' => null, 'committee_id' => null];
+        return ['tags' => [], 'patron_id' => null, 'committee_id' => null, 'keywords' => null];
     }
 
     /**
@@ -450,18 +470,33 @@ class Portfolio
     public static function has_criteria(?array $criteria): bool
     {
         return $criteria !== null
-            && (!empty($criteria['tags']) || !empty($criteria['patron_id']) || !empty($criteria['committee_id']));
+            && (!empty($criteria['tags']) || !empty($criteria['patron_id']) || !empty($criteria['committee_id'])
+                || !empty($criteria['keywords']));
     }
 
     /**
-     * Save a watch list's criteria: its patron and committee, and its tags (replacing any it had).
+     * What's wrong with a smart portfolio's criteria, as a sentence, or null if they can be saved.
+     */
+    public static function criteria_problem(?array $criteria): ?string
+    {
+        if (!self::has_criteria($criteria)) {
+            return 'A smart portfolio needs a keyword, a tag, a patron, or a committee.';
+        }
+        if (!empty($criteria['keywords']) && self::keyword_query($criteria['keywords']) === null) {
+            return 'A smart portfolio’s keywords need a word of at least three letters.';
+        }
+        return null;
+    }
+
+    /**
+     * Save a watch list's criteria: its patron, committee, and keywords, and its tags (replacing any it had).
      */
     private static function save_criteria(int $watch_list_id, int $user_id, array $criteria): bool
     {
         $saved = mysqli_execute_query(
             $GLOBALS['db'],
-            'UPDATE dashboard_watch_lists SET patron_id = ?, committee_id = ? WHERE id = ? AND user_id = ?',
-            [$criteria['patron_id'] ?? null, $criteria['committee_id'] ?? null, $watch_list_id, $user_id]
+            'UPDATE dashboard_watch_lists SET patron_id = ?, committee_id = ?, keywords = ? WHERE id = ? AND user_id = ?',
+            [$criteria['patron_id'] ?? null, $criteria['committee_id'] ?? null, $criteria['keywords'] ?? null, $watch_list_id, $user_id]
         );
         if (!$saved) {
             return false;
@@ -485,7 +520,7 @@ class Portfolio
      * Purifier to make their HTML safe.
      *
      * @return array|null hash, name, notes, type ("normal" or "smart"), criteria (a smart
-     *     portfolio's: tag, patron, committee, and description, in words; null for a normal one),
+     *     portfolio's: tags, patron, committee, keywords, and description, in words; null for a normal one),
      *     owner, organization, url (the owner's), page (the portfolio's), and bills (the current
      *     session's, but those hidden from it: number, catch_line, year, notes, status, date, url).
      */
@@ -512,7 +547,7 @@ class Portfolio
 
     /**
      * A smart portfolio's criteria, as the API gives them: the tags; the patron's shortname and
-     * name; the committee's shortname, chamber, and name; and all of them in words. Those not set
+     * name; the committee's shortname, chamber, and name; the keywords; and all of them in words. Those not set
      * (or a patron or committee that's gone) are null.
      */
     private static function criteria_for_api(array $criteria): array
@@ -521,6 +556,7 @@ class Portfolio
             'tags' => array_values($criteria['tags'] ?? []),
             'patron' => null,
             'committee' => null,
+            'keywords' => $criteria['keywords'] ?? null,
             'description' => self::plain_text(self::describe($criteria)),
         ];
         $lookups = [
@@ -625,8 +661,8 @@ class Portfolio
 
     /**
      * A smart portfolio's criteria from a form: tags (from tags[], or a single tag), and a patron
-     * and a committee, named by their IDs. Tags are lowercase, at most 30 characters, each once,
-     * and at most MAX_TAGS of them. A patron or committee that wasn't given is null.
+     * and a committee, named by their IDs, and keywords. Tags are lowercase, at most 30 characters,
+     * each once, and at most MAX_TAGS of them. Those that weren't given are null.
      */
     public static function criteria(array $form): array
     {
@@ -646,6 +682,11 @@ class Portfolio
             $value = isset($form[$field]) && is_string($form[$field]) ? trim($form[$field]) : '';
             $criteria[$field] = ctype_digit($value) && $value !== '0' ? (int) $value : null;
         }
+        // With straight quotation marks, which phones and word processors curl.
+        $keywords = isset($form['keywords']) && is_string($form['keywords']) ? $form['keywords'] : '';
+        $keywords = trim(preg_replace('/\s+/u', ' ', str_replace(['“', '”'], '"', $keywords)) ?? '');
+        $keywords = trim(mb_substr($keywords, 0, self::MAX_KEYWORDS_LENGTH));
+        $criteria['keywords'] = $keywords === '' ? null : $keywords;
         return $criteria;
     }
 
@@ -663,7 +704,7 @@ class Portfolio
         if (($fields['name'] ?? '') === '') {
             return null;
         }
-        if ($criteria !== null && !self::has_criteria($criteria)) {
+        if ($criteria !== null && self::criteria_problem($criteria) !== null) {
             return null;
         }
 
@@ -707,7 +748,11 @@ class Portfolio
                 $portfolio_id = (int) mysqli_insert_id($GLOBALS['db']);
                 self::ensure_user_data($user_id);
                 if ($watch_list_id !== null) {
-                    self::populate($portfolio_id);
+                    try {
+                        self::populate($portfolio_id);
+                    } catch (RuntimeException) {
+                        // The search engine can't be reached. rs-machine fills it within the hour.
+                    }
                 }
                 return self::find($hash, $user_id);
             }
@@ -750,8 +795,17 @@ class Portfolio
         if (array_key_exists('notes', $fields) && $fields['notes'] === '') {
             $fields['notes'] = null;
         }
-        if ($criteria !== null && $portfolio['type'] == 'smart' && !self::has_criteria($criteria)) {
-            return null;
+        if ($criteria !== null && $portfolio['type'] == 'smart') {
+            if (self::criteria_problem($criteria) !== null) {
+                return null;
+            }
+            // If the search engine can't be reached, change nothing: the bills that no longer match
+            // are taken out only now, not when rs-machine fills it.
+            try {
+                self::matching($criteria);
+            } catch (RuntimeException) {
+                return null;
+            }
         }
 
         if (count($fields) > 0) {
@@ -779,6 +833,7 @@ class Portfolio
             $saved = $portfolio['criteria'];
             $changed = (string) ($saved['patron_id'] ?? '') !== (string) ($criteria['patron_id'] ?? '')
                 || (string) ($saved['committee_id'] ?? '') !== (string) ($criteria['committee_id'] ?? '')
+                || (string) ($saved['keywords'] ?? '') !== (string) ($criteria['keywords'] ?? '')
                 || self::sorted($saved['tags'] ?? []) !== self::sorted($criteria['tags'] ?? []);
             if ($changed) {
                 if (!self::save_criteria($portfolio['watch_list_id'], $user_id, $criteria)) {
@@ -809,6 +864,7 @@ class Portfolio
      * of one of its subcommittees, or if an action referred it there (see referrals()).
      *
      * @return array|null [string $sql, array $params]
+     * @throws RuntimeException If there are keywords, and the search engine can't be reached
      */
     public static function matching(array $criteria): ?array
     {
@@ -837,7 +893,69 @@ class Portfolio
             array_push($params, $committee_id, $committee_id, $committee_id);
             $any = true;
         }
+        if (!empty($criteria['keywords'])) {
+            $found = self::keyword_bills($criteria['keywords']);
+            $sql[] = count($found) > 0 ? 'bills.id IN (' . implode(', ', $found) . ')' : 'FALSE';
+            $any = true;
+        }
         return $any ? [implode(' AND ', $sql), $params] : null;
+    }
+
+    /**
+     * The search that finds keywords, for Manticore: every word, in any order, and every phrase
+     * (words in quotation marks, or joined by punctuation, as in "e-cigarettes"), each found by its
+     * other forms, too ("center" by "centers"). Null if there's nothing to search for.
+     *
+     * They're found in bills' titles, summaries, and tags. Their full text isn't searched, because
+     * it has the rest of each section of the Code that they amend, which is mostly about other
+     * things, nor their comments, or anybody could add a bill to somebody else's portfolio.
+     */
+    public static function keyword_query(string $keywords): ?string
+    {
+        // Lowercase, because Manticore reads some capitalized words, such as NEAR, as operators, and
+        // without punctuation, which it reads as operators too. (A phrase may lack its last quotation mark.)
+        preg_match_all('/"[^"]*"?|[^\s"]+/u', mb_strtolower($keywords), $terms);
+        $query = [];
+        foreach ($terms[0] as $term) {
+            $words = preg_split('/[^\p{L}\p{N}]+/u', $term, -1, PREG_SPLIT_NO_EMPTY);
+            // The index leaves out short words, so nothing would be found by them alone.
+            if (array_any($words, fn($word) => mb_strlen($word) >= self::MIN_KEYWORD_LENGTH)) {
+                $query[] = count($words) > 1 ? '"' . implode(' ', $words) . '"' : $words[0];
+            }
+        }
+        return $query === [] ? null : '@(catch_line,summary,tags) ' . implode(' ', $query);
+    }
+
+    /**
+     * The bills of the current session's year that keywords find, as IDs. The search engine is as
+     * much as five minutes behind the database, or, out of season, a day (see docs/search.md).
+     *
+     * @return list<int>
+     * @throws RuntimeException If the search engine can't be reached, or fails
+     */
+    private static function keyword_bills(string $keywords): array
+    {
+        $query = self::keyword_query($keywords);
+        if ($query === null) {
+            return [];
+        }
+        $search = SearchServer::connect();
+        if ($search === null) {
+            throw new RuntimeException('The search engine can’t be reached.');
+        }
+        try {
+            $result = @$search->query('SELECT id FROM bills, bills_delta
+                WHERE MATCH(\'' . $search->real_escape_string($query) . '\') AND year = ' . (int) SESSION_YEAR . '
+                LIMIT ' . self::MAX_KEYWORD_BILLS . ' OPTION max_matches = ' . self::MAX_KEYWORD_BILLS);
+            $error = $search->error;
+        } catch (mysqli_sql_exception $e) {
+            $result = false;
+            $error = $e->getMessage();
+        }
+        if (!$result instanceof mysqli_result) {
+            throw new RuntimeException('The search for keywords failed: ' . $error);
+        }
+        return array_map(intval(...), array_column($result->fetch_all(MYSQLI_ASSOC), 'id'));
     }
 
     /**
@@ -892,6 +1010,8 @@ class Portfolio
      *     those with notes. For when the criteria have changed.
      * @return array|null How many bills were added and removed, or null if it isn't a smart
      *     portfolio.
+     * @throws RuntimeException If it has keywords, and the search engine can't be reached. Its bills
+     *     are left as they are.
      */
     public static function populate(int $portfolio_id, bool $prune = false): ?array
     {
@@ -942,7 +1062,11 @@ class Portfolio
         $counts = ['portfolios' => 0, 'failed' => 0, 'added' => 0];
         $result = mysqli_query($GLOBALS['db'], 'SELECT id FROM dashboard_portfolios WHERE watch_list_id IS NOT NULL');
         while ($result && ($row = mysqli_fetch_assoc($result))) {
-            $populated = self::populate((int) $row['id']);
+            try {
+                $populated = self::populate((int) $row['id']);
+            } catch (RuntimeException) {
+                $populated = null;
+            }
             if ($populated === null) {
                 $counts['failed']++;
                 continue;

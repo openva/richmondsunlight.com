@@ -55,27 +55,23 @@ $bill = mb_strtolower(mysqli_real_escape_string($GLOBALS['db'], $_REQUEST['bill'
 $html_head = '';
 $page_body = '';
 
-// Get the bill's content from the API.
-// We append a query string, containing the current time, to avoid getting a cached copy.
-$json_url = API_URL . '1.1/bill/' . $year . '/' . $bill . '.json';
-$json = get_content($json_url);
+// Get the bill.
+$bill = Bill2::record($year, $bill);
 
-$debug_timing['JSON retrieved'] = microtime(true);
-
-$bill = json_decode($json);
+$debug_timing['bill retrieved'] = microtime(true);
 
 /*
  * This bill does not exist, so return a 404
  */
-if ($json === null || $bill == false || isset($bill->error)) {
+if ($bill === null) {
     http_response_code(404);
     include '404.php';
     exit();
 }
 
-// Cast this bill as an array, rather than an object, in which the array is wrapped as a result of
-// being stored in JSON.
-$bill = (array) $bill;
+// The lists within the bill (its copatrons, status history, and so on) are used below as objects, as
+// they are in the API's JSON.
+$bill = (array) json_decode(json_encode($bill, JSON_THROW_ON_ERROR));
 $session_year = $bill['year'];
 
 // There's a bit of Unicode (a non-breaking space) included in summaries. Realistically, those
@@ -767,6 +763,28 @@ if (isset($bill['related']) && count($bill['related']) > 0) {
 		</div>';
 }
 
+// Bills like this one from past years, and what became of them (see SimilarBills). A bill cached
+// before there were any has none.
+if (!empty($bill['similar'])) {
+    $page_sidebar .= '
+		<div class="box" id="similar-bills">
+			<h3>Similar Bills from Past Years</h3>
+			<ul>';
+    foreach ($bill['similar'] as $similar_bill) {
+        $similar_bill = (array) $similar_bill;
+        $page_sidebar .= '
+			<li>' . $similar_bill['year'] . ': <a href="/bill/' . $similar_bill['year'] . '/'
+            . $similar_bill['number'] . '/">' . mb_strtoupper((string) $similar_bill['number']) . '</a>: '
+            . htmlspecialchars((string) $similar_bill['catch_line'], ENT_QUOTES)
+            . ' <span class="related-reason">('
+            . htmlspecialchars(explain_status($similar_bill['status']) ?: 'Did not become law', ENT_QUOTES)
+            . ')</span></li>';
+    }
+    $page_sidebar .= '
+			</ul>
+		</div>';
+}
+
 // PAGE CONTENT
 $page_body .= '
 
@@ -980,16 +998,7 @@ if ($code_sections !== false) {
             $cited[] = '<span class="code" title="Not in the current Code of Virginia">' . $number . '</span>';
             continue;
         }
-        $location = array_map(
-            static fn(array $unit): string => ucfirst($unit['label']) . ' ' . $unit['identifier']
-                . ($unit['name'] !== null && $unit['name'] !== '' ? ', ' . $unit['name'] : ''),
-            $units[$section['section_number']] ?? []
-        );
-        $cited[] = '<a href="' . htmlspecialchars($section['url']) . '" class="code"'
-            . ' data-section="' . htmlspecialchars($section['section_number']) . '"'
-            . ' data-catch-line="' . htmlspecialchars((string) $section['catch_line']) . '"'
-            . ' data-location="' . htmlspecialchars(json_encode($location)) . '"'
-            . ' data-cited-by="' . $section['cited_by'] . '">' . $number . '</a>';
+        $cited[] = code_section_link($section, $units[$section['section_number']] ?? [], $number);
     }
     $page_body .= ' <em>Amends ' . implode(', ', $cited)
         . ' of the <a href="https://vacode.org/">Code of Virginia</a>.';
@@ -1007,6 +1016,22 @@ if ($code_sections !== false) {
 // Show a link to the view full text, but only if we *have* the full text.
 if ($bill['word_count'] > 0) {
     $page_body .= ' <a href="/bill/' . $bill['year'] . '/' . mb_strtolower($bill['number']) . '/fulltext/">Read&nbsp;the&nbsp;Bill&nbsp;»</a></p>';
+}
+
+// If this became law, and established one new section of the Code, link to that law.
+if (($bill['outcome'] ?? null) === 'passed') {
+    $established = established_section((int) $bill['id']);
+    if ($established !== null) {
+        $number = $established['section_number'];
+        $page_body .= '
+        <p id="new-law">Read the law that this bill created: '
+            . code_section_link(
+                $established,
+                code_section_units([$number])[$number] ?? [],
+                '§&nbsp;' . htmlspecialchars($number) . ', '
+                    . htmlspecialchars(html_entity_decode($established['catch_line'], ENT_QUOTES | ENT_HTML5, 'UTF-8'))
+            ) . '</p>';
+    }
 }
 
 /*
@@ -1293,9 +1318,10 @@ if (($bill['video'] !== false) && (count($bill['video']) > 0)) {
     $clip_count = count($clips);
 
     $html_head .= '
-		<script src="/js/clip-player.js" defer></script>';
+		<script src="/js/clip-player.js?v=' . Page::asset_version() . '" defer></script>';
 
-    $first = $clips[0];
+    // The clips are in order of date, but the one shown first is of the bill's patron, if any is.
+    $default = Video::default_bill_clip($clips, (int) $bill['chief_patron_id']);
     $page_body .= '
 	<section id="video" class="clip-player" aria-labelledby="video-heading">
 		<h2 id="video-heading">Video</h2>
@@ -1304,7 +1330,7 @@ if (($bill['video'] !== false) && (count($bill['video']) > 0)) {
         . ($clip_count > 1 ? ' Choose a clip to watch it and follow along with its transcript.' : '')
         . '</p>
 
-' . Video::player_html($first) . '
+' . Video::player_html($clips[$default]) . '
 
 		<ol class="clip-player-clips">';
 
@@ -1312,7 +1338,7 @@ if (($bill['video'] !== false) && (count($bill['video']) > 0)) {
         $number = $i + 1;
         $id = 'video-clip-' . $number;
         $page_body .= '
-			<li class="clip-player-clip' . ($i === 0 ? ' is-active' : '') . '" id="' . $id . '"
+			<li class="clip-player-clip' . ($i === $default ? ' is-active' : '') . '" id="' . $id . '"
 				data-src="' . htmlspecialchars($clip['path']) . '"
 				data-start="' . $clip['start'] . '" data-end="' . $clip['end'] . '"
 				data-poster="' . htmlspecialchars($clip['screenshot']) . '"
@@ -1320,7 +1346,7 @@ if (($bill['video'] !== false) && (count($bill['video']) > 0)) {
 				data-label="' . htmlspecialchars($clip['meeting'] . ', ' . date('F j, Y', strtotime($clip['date']))) . '">
 				<h3>
 					<button type="button" class="clip-player-select" aria-controls="' . $id . '-transcript"
-						aria-expanded="' . ($i === 0 ? 'true' : 'false') . '">
+						aria-expanded="' . ($i === $default ? 'true' : 'false') . '">
 						' . ($clip_count > 1 ? '<span class="clip-player-number">Clip ' . $number . '</span>' : '') . '
 						<span class="clip-player-meeting">' . htmlspecialchars($clip['meeting']) . '</span>
 						<span class="clip-player-meta"><time datetime="' . htmlspecialchars($clip['date']) . '">'

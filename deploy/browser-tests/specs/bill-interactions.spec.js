@@ -284,3 +284,24 @@ test.describe('Bill interactions', () => {
     expect(deleteAttempt.status()).toBe(403);
   });
 });
+
+test.describe('The law that a bill created', () => {
+  test('a bill that became law and added one section links to it, below its summary', async ({ page }) => {
+    await page.goto('/bill/2025/sb738/');
+    const link = page.locator('h2:text-is("Description") ~ #new-law a');
+    await expect(link).toHaveAttribute('href', 'https://vacode.org/22.1-79.3:1/');
+    await expect(link).toHaveText(/^§\s22\.1-79\.3:1, Student cell phone and smart device possession/);
+  });
+
+  test('a vetoed bill that would have added a section does not', async ({ page }) => {
+    await page.goto('/bill/2025/sb1350/');
+    await expect(page.getByRole('heading', { name: 'Description' })).toBeVisible();
+    await expect(page.locator('#new-law')).toHaveCount(0);
+  });
+
+  test('a law that added several sections does not', async ({ page }) => {
+    await page.goto('/bill/2025/hb2723/');
+    await expect(page.getByRole('heading', { name: 'Description' })).toBeVisible();
+    await expect(page.locator('#new-law')).toHaveCount(0);
+  });
+});

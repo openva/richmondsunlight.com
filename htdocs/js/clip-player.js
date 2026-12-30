@@ -11,7 +11,8 @@
  * .clip-player-clip items carrying data-src, data-start, data-end, data-poster, and data-label.
  * Each item's transcript is either in the page, or loaded when the clip is first selected from
  * the URL in a data-transcript-src attribute. Items may be grouped in <details> elements, which
- * are opened as playback reaches them.
+ * are opened as playback reaches them. The item with the class is-active is the one that
+ * Video::player_html() was given, and is where the player starts.
  */
 (function () {
     'use strict';
@@ -460,17 +461,20 @@
             });
         });
 
-        // Start with the clip named in the URL (e.g., #video-clip-2), or else the first one.
+        // Start with the clip named in the URL (e.g., #video-clip-2), or else the one that the page
+        // marks as active, whose video is already in the player.
+        current = Math.max(0, clips.findIndex(function (c) { return c.el.classList.contains('is-active'); }));
+        var initial = clips[current];
         var linked = clips.findIndex(function (c) { return '#' + c.el.id === window.location.hash; });
-        if (linked > 0) {
+        if (linked !== -1 && linked !== current) {
             select(linked);
         } else if (video.readyState >= 1) {
-            if (video.currentTime < clips[0].start || video.currentTime > clips[0].end) {
-                video.currentTime = clips[0].start;
+            if (video.currentTime < initial.start || video.currentTime > initial.end) {
+                video.currentTime = initial.start;
             }
             render();
         } else {
-            pendingSeek = clips[0].start;
+            pendingSeek = initial.start;
             render();
         }
     }

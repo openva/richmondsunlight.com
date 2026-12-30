@@ -9,13 +9,13 @@ use PHPUnit\Framework\TestCase;
 class BillSectionsTest extends TestCase
 {
     /** HB2049 (2025), made to name sections of a title that doesn't exist. */
-    private const BILL = 77600;
+    private const int BILL = 77600;
 
     /** In the Code. */
-    private const EXISTING = ['99.9-999.13' => 'Cats', '99.9-999.2' => 'Dogs'];
+    private const array EXISTING = ['99.9-999.13' => 'Cats', '99.9-999.2' => 'Dogs'];
 
     /** Not in the Code. */
-    private const ADDED = '99.9-1000';
+    private const string ADDED = '99.9-1000';
 
     protected function setUp(): void
     {
@@ -89,9 +89,108 @@ class BillSectionsTest extends TestCase
         $this->assertNotContains('99.9-12of', array_column(bill_sections(self::BILL), 'section_number'));
     }
 
+    /**
+     * In a bill's text, LIS's links to sections, in both the forms it has used, go to vacode.org,
+     * except for sections that aren't in the Code, which aren't linked. Other links are left alone.
+     */
+    public function testLinksInABillsTextGoToVacode(): void
+    {
+        $lis = 'law.lis.virginia.gov/vacode/';
+        $other = '<a href="https://law.lis.virginia.gov/constitution/article4/section6/">Article IV</a>';
+
+        $this->assertSame(
+            '<p>§§ <a href="https://vacode.org/99.9-999.2/" class="code" data-section="99.9-999.2"'
+                . ' data-catch-line="Dogs" data-location="[]" data-cited-by="1">99.9-999.2</a>, '
+                . '<a href="https://vacode.org/99.9-999.13/" class="code" data-section="99.9-999.13"'
+                . ' data-catch-line="Cats" data-location="[]" data-cited-by="0">99.9-999.13</a>, and '
+                . '<span title="Not in the current Code of Virginia">99.9-1000</span>; ' . $other . '</p>',
+            link_text_to_vacode(
+                '<p>§§ <a href="http://' . $lis . '99.9-999.2">99.9-999.2</a>, '
+                . "<a href='https://" . $lis . "99.9-999.13/'>99.9-999.13</a>, and "
+                . "<a href='https://" . $lis . "99.9-1000/'>99.9-1000</a>; " . $other . '</p>'
+            )
+        );
+        $this->assertSame('<p>No links.</p>', link_text_to_vacode('<p>No links.</p>'));
+    }
+
     public function testABillThatNamesNoSectionsHasNone(): void
     {
         $this->assertFalse(bill_sections(16777214));
         $this->assertFalse(bill_sections(0));
+    }
+
+    /**
+     * The section a bill adds, if it adds exactly one, in the wordings that bills use.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('enactingClauses')]
+    public function testFindsTheOneSectionThatABillAdds(?string $expected, string $clauses): void
+    {
+        $this->assertSame($expected, new_section_number(
+            '<i>An Act to amend the Code of Virginia by adding a section numbered 1-1, relating to cats.</i>'
+            . '<p>Be it enacted by the General Assembly of Virginia:</p>\n<p>' . $clauses . '</p>'
+        ));
+    }
+
+    /** @return array<string, array{?string, string}> */
+    public static function enactingClauses(): array
+    {
+        $add = '1. That the Code of Virginia is amended by adding ';
+        $chapter = 'in Title 2.2 a chapter numbered 57, consisting of ';
+
+        return [
+            'one' => ['22.1-79.3:1', $add . "a section numbered <a href='https://law.lis.virginia.gov/vacode/"
+                . "22.1-79.3:1/'>22.1-79.3:1</a> as follows:"],
+            'one, and amends others' => ['2.2-2833', '1. That § 54.1-3408 of the Code of Virginia is amended and '
+                . 'reenacted and that the Code of Virginia is amended by adding in Chapter 28 of Title 2.2 a section '
+                . 'numbered 2.2-2833 as follows:'],
+            'one, in a new chapter' => ['2.2-5700', $add . $chapter . 'a section numbered 2.2-5700, as follows:'],
+            'the same one twice' => ['2.2-5', $add . 'a section numbered 2.2-5 as follows:</p><p>2. That the Code of '
+                . 'Virginia is amended by adding a section numbered 2.2-5 as follows:'],
+            'two' => [null, $add . 'sections numbered 2.2-5 and 2.2-6 as follows:'],
+            'a range' => [null, $add . $chapter . 'sections numbered 2.2-5700 through 2.2-5705, as follows:'],
+            'two, separately' => [null, $add . 'a section numbered 2.2-5 and by adding in Chapter 3 of Title 4.1 a '
+                . 'section numbered 4.1-300 as follows:'],
+            'two, in separate clauses' => [null, $add . 'a section numbered 2.2-5 as follows:</p><p>2. That the Code '
+                . 'of Virginia is amended by adding a section numbered 2.2-6 as follows:'],
+            'one, and an article of who knows how many' => [null, $add . 'a section numbered 2.2-5 and by adding in '
+                . 'Chapter 3 of Title 4.1 an article numbered 4 as follows:'],
+            'none' => [null, '1. That § 2.2-5 of the Code of Virginia is amended and reenacted as follows:'],
+            "a city charter's" => [null, '1. That Chapter 5 of the Acts of Assembly of 1980 is amended by adding a '
+                . 'section numbered 15.1 as follows:'],
+        ];
+    }
+
+    public function testABillWithoutTextAddsNoSection(): void
+    {
+        $this->assertNull(new_section_number(null));
+        $this->assertNull(new_section_number(''));
+    }
+
+    /**
+     * A section in the Code is the bill's if their catch lines are alike, not just their numbers.
+     */
+    public function testASectionInTheCodeIsTheBillsOnlyIfTheirCatchLinesAreAlike(): void
+    {
+        $text = '<p>§ <a href="#">22.1-274.7</a>. School boards; bleeding control programs; bleeding control kits.'
+            . '</p><p>A. As used in this section, "bleeding control kit" means a first aid kit.</p>';
+        $matches = static fn(string $catchLine): bool => is_section_in_bill($text, '22.1-274.7', $catchLine);
+
+        $this->assertTrue($matches('School boards; bleeding control programs; bleeding control kits'));
+        $this->assertTrue($matches('(Expires July 1, 2029) School boards; bleeding control programs and kits'));
+        $this->assertTrue($matches('(Contingent effective date — See Article 11) School boards; bleeding control '
+            . 'programs; bleeding control kits'));
+        // The law that has the number that HB1700 (2025) gave its own.
+        $this->assertFalse($matches('Students with disabilities; individualized education programs; individualized '
+            . 'accommodations and supports during emergency situations and evacuations'));
+        $this->assertFalse($matches('Repealed'));
+    }
+
+    /**
+     * From the database: SB738 (2025) amended one section and added another. HB2049 has no such law.
+     */
+    public function testTheSectionThatABillEstablished(): void
+    {
+        $this->assertSame('22.1-79.3:1', established_section(76873)['section_number'] ?? null);
+        $this->assertNull(established_section(self::BILL));
     }
 }

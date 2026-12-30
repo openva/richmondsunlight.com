@@ -184,8 +184,52 @@ class Bill2
         $this->related($bill);
         $bill['related'] = $this->related_bills;
 
+        // Fetch bills like it from past years
+        $bill['similar'] = $this->similar($id);
+
         // Cache the result
         $this->cacheResult($id, $bill, $cache);
+
+        return $bill;
+    }
+
+    /**
+     * Everything that a bill's page needs to know about it: its info(), the narrative of its status,
+     * news articles about it, and clips of video of it. The API's record of a bill (rs-api's
+     * 1.1/bill.php) has all of this, and the bill's changes to the law.
+     *
+     * @param int|string $year   Four-digit session year (e.g. 2024).
+     * @param string     $number Bill number (e.g. HB1 or SB250).
+     *
+     * @return array|null The bill, or null if there's no such bill.
+     */
+    public static function record($year, $number): ?array
+    {
+        $bill2 = new self();
+        $bill2->id = $bill2->getid($year, $number);
+        if ($bill2->id === false) {
+            return null;
+        }
+
+        $bill = $bill2->info();
+        if ($bill === false) {
+            return null;
+        }
+        $bill['year'] = (string) $bill['year'];
+
+        $narrative = $bill2->statusNarrative();
+        if ($narrative !== false) {
+            $bill['narrative'] = nl2p(htmlspecialchars($narrative, ENT_QUOTES, 'UTF-8'));
+        }
+
+        $news = $bill2->news();
+        if ($news !== false) {
+            $bill['news'] = $news;
+        }
+
+        $video = new Video();
+        $video->bill_id = $bill['id'];
+        $bill['video'] = $video->by_bill();
 
         return $bill;
     }
@@ -511,8 +555,9 @@ class Bill2
             return;
         }
 
-        // Cache this bill for one week
-        $cache->set('bill-' . $id, serialize($bill), (60 * 60 * 24 * 7));
+        // Cache this bill for an hour. rs-machine clears most bills that it changes, but not all, and a
+        // record includes details of other bills, legislators, and committees, which change separately.
+        $cache->set('bill-' . $id, serialize($bill), (60 * 60));
 
         // Cache the bill's ID by its year and number indefinitely, if it's from this year
         if ($bill['year'] == SESSION_YEAR) {
@@ -599,6 +644,10 @@ class Bill2
             $url .= $code_sections[0]['section_number'];
             $response = $this->fetchTerms(urldecode($url));
             $decoded = $response === false ? null : json_decode($response, true);
+            if (is_array($decoded)) {
+                // The API adds its version to the end of the list.
+                unset($decoded['api_version']);
+            }
 
             // The terms: a list of words and phrases. (Anything else in a reply isn't a term.)
             $terms = array_values(array_filter(
@@ -1030,6 +1079,10 @@ class Bill2
             return false;
         }
 
+        /*
+         * Only bills that score at least as high as the last one shown (which may be more than are
+         * shown, if some tie) are joined to bills, whose rows are big, and slow to read from disk.
+         */
         $stmt = $this->getDb()->prepare('SELECT
                 bills.id,
                 bills.number,
@@ -1053,9 +1106,16 @@ class Bill2
             LEFT JOIN committees
                 ON bills.last_committee_id = committees.id
             WHERE bills_related.bill_id = :bill_id
+                AND bills_related.score >= COALESCE((
+                    SELECT last_shown.score
+                    FROM bills_related AS last_shown
+                    WHERE last_shown.bill_id = :last_shown_bill_id
+                    ORDER BY last_shown.score DESC
+                    LIMIT 1 OFFSET ' . (RelatedBills::SHOWN - 1) . '
+                ), 0)
             ORDER BY bills_related.score DESC, bills.number
             LIMIT ' . RelatedBills::SHOWN);
-        $stmt->execute(['bill_id' => $bill['id']]);
+        $stmt->execute(['bill_id' => $bill['id'], 'last_shown_bill_id' => $bill['id']]);
         $related = $stmt->fetchAll();
 
         if (count($related) > 0) {
@@ -1065,6 +1125,41 @@ class Bill2
         }
 
         return $this->related_bills;
+    }
+
+    /**
+     * Bills like this one from past years, which didn't become law: those that SimilarBills chose
+     * (rs-machine's similar_bills task), from bills_similar, latest first.
+     *
+     * @param int $id Bill ID.
+     *
+     * @return list<array<string, mixed>> Empty if there are none.
+     */
+    public function similar(int $id): array
+    {
+        $stmt = $this->getDb()->prepare('SELECT
+                bills.id,
+                bills.number,
+                sessions.year,
+                bills.chamber,
+                bills.catch_line,
+                bills.date_introduced,
+                bills.status,
+                bills.outcome,
+                people.name AS patron,
+                people.shortname AS patron_shortname
+            FROM bills_similar
+            JOIN bills
+                ON bills.id = bills_similar.similar_id
+            JOIN sessions
+                ON sessions.id = bills.session_id
+            LEFT JOIN people
+                ON people.id = bills.chief_patron_id
+            WHERE bills_similar.bill_id = :bill_id
+            ORDER BY sessions.year DESC, bills.number');
+        $stmt->execute(['bill_id' => $id]);
+
+        return $stmt->fetchAll();
     }
 
     /**

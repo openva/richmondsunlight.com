@@ -303,6 +303,43 @@ test.describe('Photosynthesis', () => {
     expect((await act(page, { 'delete-portfolio': hash })).success).toBe(true);
   });
 
+  // The bills are deploy/mysql/search-fixtures.sql's.
+  test('a smart portfolio made by keywords lists the bills that mention them, and its form shows them', async ({ page }) => {
+    await loginAs(page, 'testuser@example.com');
+    await page.goto('/portfolios/');
+    const name = `By keyword ${Date.now()}`;
+    await openCreate(page);
+    await page.locator('a[href="#create-smart-portfolio"]').click();
+    const form = page.locator('form:has(input[name="add-smart-portfolio"])');
+    await form.locator('input[name="form_data[name]"]').fill(name);
+    await form.locator('#new-smart-keywords').fill('“vexil plorn”');
+    await Promise.all([page.waitForNavigation(), form.locator('input[type="submit"]').click()]);
+
+    // HB9907 has the phrase; HB9908 has both words, but apart.
+    const hash = await hashOf(page, name);
+    const portfolio = page.locator('.portfolio', { has: page.locator('h1', { hasText: name }) });
+    await expect(portfolio.locator('.criteria')).toHaveText('Bills mentioning "vexil plorn".');
+    await expect(portfolio.locator(`#listing-${hash} tbody tr:not(.notes)`)).toHaveCount(1);
+    await expect(portfolio.getByRole('cell', { name: 'HB9907' })).toBeVisible();
+
+    // Changing them changes its bills.
+    await page.goto(`/portfolios/edit/${hash}/`);
+    await expect(page.locator('#keywords')).toHaveValue('"vexil plorn"');
+    await page.locator('#keywords').fill('vexil permit');
+    await Promise.all([page.waitForNavigation(), page.locator('#submit').click()]);
+    await expect(portfolio.getByRole('cell', { name: 'HB9909' })).toBeVisible();
+    await expect(portfolio.locator(`#listing-${hash} tbody tr:not(.notes)`)).toHaveCount(1);
+
+    // Keywords too short to be found are refused.
+    await page.goto(`/portfolios/edit/${hash}/`);
+    await page.locator('#keywords').fill('AI');
+    await Promise.all([page.waitForNavigation(), page.locator('#submit').click()]);
+    await expect(page.locator('#messages')).toContainText('at least three letters');
+
+    await page.goto('/portfolios/');
+    expect((await act(page, { 'delete-portfolio': hash })).success).toBe(true);
+  });
+
   test('a smart portfolio’s form shows what’s saved, and needs a criterion', async ({ page }) => {
     await loginAs(page, 'testuser@example.com');
     const name = `Saved ${Date.now()}`;
@@ -322,7 +359,7 @@ test.describe('Photosynthesis', () => {
     await page.locator('#committee').selectOption('');
     await page.locator('#submit').click();
     await expect(page).toHaveURL(new RegExp(`/portfolios/edit/${hash}/$`));
-    expect(await page.locator('#tag-1').evaluate((input) => input.validationMessage)).toContain('Choose a tag, a patron, or a committee');
+    expect(await page.locator('#keywords').evaluate((input) => input.validationMessage)).toContain('Enter a keyword or a tag, or choose a patron or a committee');
     await expect(page.locator('#messages')).toHaveCount(0);
 
     // And when it's saved, if it's sent anyway, as without the script. (The button, named "submit,"
@@ -332,7 +369,7 @@ test.describe('Photosynthesis', () => {
       button.form.append(pressed);
       HTMLFormElement.prototype.submit.call(button.form);
     })]);
-    await expect(page.locator('#messages')).toContainText('needs a tag, a patron, or a committee');
+    await expect(page.locator('#messages')).toContainText('needs a keyword, a tag, a patron, or a committee');
 
     // Without a criterion, it can't be made, either.
     expect((await act(page, { 'add-smart-portfolio': 'y', 'form_data[name]': name })).success).toBe(false);
@@ -348,6 +385,7 @@ test.describe('Photosynthesis', () => {
     const form = page.locator('form:has(input[name="add-smart-portfolio"])');
     const name = form.locator('input[name="form_data[name]"]');
     const tag = form.locator('#new-smart-tag-1');
+    const keywords = form.locator('#new-smart-keywords');
     const sent = [];
     page.on('request', (request) => {
       if (request.method() === 'POST') {
@@ -362,12 +400,12 @@ test.describe('Photosynthesis', () => {
     await form.locator('input[type="submit"]').click();
     expect(await message(name)).toContain('Give this portfolio a name');
 
-    // No tag, patron, or committee.
+    // No keyword, tag, patron, or committee.
     const title = `Checked ${Date.now()}`;
     await name.fill(title);
     await tag.fill('  ');
     await form.locator('input[type="submit"]').click();
-    expect(await message(tag)).toContain('Choose a tag, a patron, or a committee');
+    expect(await message(keywords)).toContain('Enter a keyword or a tag, or choose a patron or a committee');
     // Trying again, unchanged, still isn't sent.
     await form.locator('input[type="submit"]').click();
     expect(sent).toEqual([]);
@@ -375,7 +413,7 @@ test.describe('Photosynthesis', () => {
 
     // Choosing one clears the message, and it's sent.
     await form.locator('#new-smart-committee').selectOption('6');
-    expect(await message(tag)).toBe('');
+    expect(await message(keywords)).toBe('');
     await Promise.all([page.waitForNavigation(), form.locator('input[type="submit"]').click()]);
     await expect(page.locator('h1', { hasText: title })).toBeVisible();
     expect((await act(page, { 'delete-portfolio': await hashOf(page, title) })).success).toBe(true);
@@ -394,7 +432,7 @@ test.describe('Photosynthesis', () => {
     await dialog.locator(`#edit-${hash}-tag-1`).fill('');
     await dialog.locator('input[type="submit"]').click();
     await expect(dialog).toBeVisible();
-    expect(await dialog.locator(`#edit-${hash}-tag-1`).evaluate((input) => input.validationMessage)).toContain('Choose a tag');
+    expect(await dialog.locator(`#edit-${hash}-keywords`).evaluate((input) => input.validationMessage)).toContain('Enter a keyword or a tag');
 
     // Cancel closes it, checking nothing, and forgets the change.
     await dialog.locator('button.cancel').click();

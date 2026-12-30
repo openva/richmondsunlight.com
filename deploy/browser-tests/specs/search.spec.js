@@ -138,6 +138,103 @@ test.describe('Search', () => {
     });
   });
 
+  // The sidebar's menus, which narrow the bills. Each choice has how many bills it would find, given
+  // the other filters. The bills are listed in deploy/mysql/search-fixtures.sql.
+  test.describe('filters', () => {
+    // A menu's choices, but for "Any".
+    const choices = (page, name) => page.locator(`#filter-${name} option:not([value=""])`).allTextContents();
+
+    test('each filter counts the bills that it would find', async ({ page }) => {
+      await search(page, { q: 'skrellwort' });
+
+      expect(await totalFound(page)).toBe(5);
+      expect(await choices(page, 'outcome')).toEqual(['Passed (2)', 'Failed (2)', 'No final outcome (1)']);
+      expect(await choices(page, 'chamber')).toEqual(['House (4)', 'Senate (1)']);
+      // HB9961 has two of the tags that mean guns, but is counted once.
+      expect(await choices(page, 'subject')).toEqual(['Guns (3)', 'Taxes (2)']);
+      expect((await choices(page, 'patron')).map((name) => name.replace(/^(Sen|Del)\. (.*) \(.*\) (\(\d+\))$/, '$2 $3')))
+        .toEqual(['Charniele Herring (2)', 'Kannan Srinivasan (2)', 'Scott Surovell (1)']);
+      expect(await choices(page, 'committee')).toEqual(['House Courts of Justice (2)', 'House Education (1)',
+        'Senate Courts of Justice, until 2026 (1)']);
+      await expect(page.locator('label[for="year-2024"]')).toHaveText('2024 (1)');
+      await expect(page.locator('label[for="year-2025"]')).toHaveText('2025 (5)');
+      await expect(page.locator('label[for="year-2023"]')).toHaveText('2023');
+      await expectNoPhpError(page);
+    });
+
+    for (const [name, value, expected] of [
+      ['outcome', 'passed', ['HB9961', 'SB9965']],
+      ['outcome', 'failed', ['HB9962', 'HB9963']],
+      ['outcome', 'pending', ['HB9964']],
+      ['chamber', 'senate', ['SB9965']],
+      ['subject', 'guns', ['HB9961', 'HB9962', 'SB9965']],
+      ['patron', 'ksrinivasan', ['HB9961', 'HB9962']],
+      ['committee', '6', ['HB9963']],
+    ]) {
+      test(`${name}=${value} finds only its bills`, async ({ page }) => {
+        await search(page, { q: 'skrellwort', [name]: value });
+
+        expect((await numbers(page)).sort()).toEqual(expected);
+        expect(await totalFound(page)).toBe(expected.length);
+        await expect(page.locator(`#filter-${name}`)).toHaveValue(value);
+      });
+    }
+
+    test('a filter narrows the other filters\' counts, but not its own', async ({ page }) => {
+      await search(page, { q: 'skrellwort', outcome: 'failed' });
+
+      expect(await choices(page, 'outcome')).toEqual(['Passed (2)', 'Failed (2)', 'No final outcome (1)']);
+      expect(await choices(page, 'subject')).toEqual(['Guns (1)', 'Taxes (1)']);
+      await expect(page.locator('label[for="year-2024"]')).toHaveText('2024');
+    });
+
+    test('filters combine, with each other and with every year', async ({ page }) => {
+      await search(page, { q: 'skrellwort', year: '', subject: 'taxes', outcome: 'passed' });
+
+      expect((await numbers(page)).sort()).toEqual(['HB9966', 'SB9965']);
+    });
+
+    test('a choice that finds nothing is still shown as chosen', async ({ page }) => {
+      await search(page, { q: 'skrellwort', chamber: 'senate', outcome: 'failed' });
+
+      expect(await totalFound(page)).toBe(0);
+      await expect(page.locator('#filter-chamber option:checked')).toHaveText('Senate (0)');
+    });
+
+    test('the sidebar applies filters, and clears them', async ({ page }) => {
+      await search(page, { q: 'skrellwort' });
+      await page.locator('#filter-subject').selectOption('taxes');
+      await page.locator('.search-options input[type="submit"]').click();
+
+      await expect(page).toHaveURL(/subject=taxes/);
+      expect((await numbers(page)).sort()).toEqual(['HB9963', 'SB9965']);
+
+      await page.locator('.search-filters a').click();
+      await expect(page).not.toHaveURL(/subject=/);
+      expect(await totalFound(page)).toBe(5);
+    });
+
+    test('paging keeps the filters', async ({ page }) => {
+      await search(page, { q: 'plonkary', chamber: 'house', patron: 'ksrinivasan' });
+
+      await expect(page.locator('ul.paging a').first()).toHaveAttribute('href', /chamber=house&patron=ksrinivasan/);
+    });
+
+    test('invalid filters are ignored', async ({ page }) => {
+      await search(page, 'q=skrellwort&outcome=maybe&chamber[]=house&subject=nope&patron=nobody-here&committee=5x');
+
+      expect(await totalFound(page)).toBe(5);
+      await expect(page.locator('p.error')).toHaveCount(0);
+      await expectNoPhpError(page);
+    });
+
+    test('a search of video alone has none of the bills\' filters', async ({ page }) => {
+      await search(page, { q: 'flibbertine', type: 'video', chamber: 'house' });
+
+      await expect(page.locator('.search-filters')).toHaveCount(0);
+    });
+  });
+
   test.describe('pagination', () => {
     test('pages hold different results, and the current page is marked', async ({ page }) => {
       const pages = [];
