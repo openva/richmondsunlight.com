@@ -470,7 +470,7 @@ div#bio {
 	background-repeat: no-repeat;
 	background-size: cover, 75px 75px;
 	-webkit-background-size: cover, 75px 75px;
-	background-position: left top, center middle;
+	background-position: left top, center center;
 }
 
 /* The pop-up balloons */

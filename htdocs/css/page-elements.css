@@ -883,7 +883,6 @@ body#body-bills div#options ul {
 .code-sample {
 	background-color: #ddd;
 	line-height: 1.0em;
-	text-overflow: wrap;
 	padding: 1em;
 }
 
