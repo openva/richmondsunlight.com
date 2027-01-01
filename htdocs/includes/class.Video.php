@@ -2383,6 +2383,7 @@ class Video
                         foreach ($caption as &$line) {
                             $line['legislator_id'] = HOUSE_SPEAKER_ID;
                         }
+                        unset($line);
                         $speaker_matched = true;
                         break;
                     }
@@ -2401,7 +2402,7 @@ class Video
              * then call it a match.
              */
             $clip_matched = false;
-            foreach ($clips as &$clip) {
+            foreach ($clips as $clip) {
                 if (
                     abs($time['start'] - $clip['timestamp_start']) < self::SPEAKER_MATCH_START_THRESHOLD
                     &&
@@ -2410,6 +2411,7 @@ class Video
                     foreach ($caption as &$line) {
                         $line['legislator_id'] = $clip['legislator_id'];
                     }
+                    unset($line);
                     $clip_matched = true;
                     break;
                 }
@@ -2529,10 +2531,13 @@ class Video
                     foreach ($caption as &$line) {
                         $line['legislator_id'] = $legislator['id'];
                     }
+                    unset($line);
                     continue;
                 }
             }
         }
+        // Or else the loop below, which reuses this name, would overwrite the last segment.
+        unset($caption);
 
         /*
          * Now insert all of these changes.
