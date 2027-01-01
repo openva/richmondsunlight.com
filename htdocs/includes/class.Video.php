@@ -2481,11 +2481,11 @@ class Video
 						FROM terms
 						LEFT JOIN people
 							ON terms.person_id = people.id
-						WHERE people.name LIKE "' . $name . '%" ';
+						WHERE people.name COLLATE utf16_unicode_ci LIKE "' . $name . '%" ';
                 if (!empty($sex)) {
                     $sql .= 'AND people.sex = "' . $sex . '" ';
                 }
-                $sql .= 'AND terms.chamber =
+                $sql .= 'AND terms.chamber COLLATE utf16_unicode_ci =
 							(SELECT chamber
 							FROM files
 							WHERE id=' . $this->file_id . ')';
@@ -2502,12 +2502,12 @@ class Video
 								ON terms.person_id = people.id
 							LEFT JOIN districts
 								ON terms.district_id = districts.id
-							WHERE people.name LIKE "' . $name . '%" ';
+							WHERE people.name COLLATE utf16_unicode_ci LIKE "' . $name . '%" ';
                     if (!empty($sex)) {
                         $sql .= 'AND people.sex = "' . $sex . '" ';
                     }
                     $sql .= '
-							AND terms.chamber =
+							AND terms.chamber COLLATE utf16_unicode_ci =
 								(SELECT chamber
 								FROM files
 								WHERE files.id=' . $this->file_id . ')
