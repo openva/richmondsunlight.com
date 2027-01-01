@@ -2478,6 +2478,9 @@ class Video
                 /*
                  * First we check without verifying the location, since the named location
                  * isn't necessarily a county or city (leading to under-matches).
+                 *
+                 * The collations are named because the columns' own is binary, which can't match
+                 * the lowercase name, or be compared to files.chamber's.
                  */
                 $sql = 'SELECT terms.id
 						FROM terms
@@ -2546,12 +2549,7 @@ class Video
          */
         foreach ($captions as $segment) {
             foreach ($segment as $caption) {
-                /*
-                 * If this caption is an array, and we've got a legislator ID. Sometimes,
-                 * the contents of $caption is not an array. Generally, the last caption
-                 * segment in a transcript. I have no idea of why.
-                 */
-                if (is_array($caption) && !empty($caption['legislator_id'])) {
+                if (!empty($caption['legislator_id'])) {
                     $sql = 'UPDATE video_transcript
 							SET legislator_id = ' . $caption['legislator_id'] . '
 							WHERE id = ' . $caption['id'];
