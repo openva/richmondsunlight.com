@@ -315,6 +315,86 @@ class VideoIntegrationTest extends TestCase
         $this->assertSame(630, $clips[1]['end']);
     }
 
+    // --- identify_speakers() ---
+
+    /**
+     * Every line of each segment whose speaker is identified is saved, including the last segment's.
+     */
+    public function testIdentifySpeakersSavesEverySegment(): void
+    {
+        $db = $GLOBALS['db'];
+        $fileId = 65001;
+
+        mysqli_begin_transaction($db);
+        try {
+            mysqli_query($db, "INSERT INTO video_transcript (file_id, text, time_start, time_end, new_speaker, date_created) VALUES
+                ($fileId, 'The clerk will call the roll.', '00:00:01', '00:00:03', 'y', NOW()),
+                ($fileId, 'Good morning.', '00:00:04', '00:00:05', 'y', NOW()),
+                ($fileId, 'Without objection,', '00:00:06', '00:00:07', 'y', NOW()),
+                ($fileId, 'so ordered.', '00:00:08', '00:00:09', 'n', NOW())");
+
+            $video = new Video();
+            $video->file_id = $fileId;
+            $identified = $video->identify_speakers();
+            $lines = mysqli_fetch_all(mysqli_query($db, "SELECT legislator_id FROM video_transcript
+                WHERE file_id = $fileId ORDER BY time_start"));
+        } finally {
+            mysqli_rollback($db);
+        }
+
+        $this->assertTrue($identified);
+        $this->assertSame(
+            [HOUSE_SPEAKER_ID, null, HOUSE_SPEAKER_ID, HOUSE_SPEAKER_ID],
+            array_map(fn($line) => $line[0] === null ? null : (string) $line[0], $lines)
+        );
+    }
+
+    /**
+     * Two legislators with the same surname are told apart by how they're introduced, and how one is
+     * introduced doesn't affect who the next is taken to be.
+     */
+    public function testIdentifySpeakersUsesEachIntroductionsTitle(): void
+    {
+        $db = $GLOBALS['db'];
+        $fileId = 65001;
+
+        mysqli_begin_transaction($db);
+        try {
+            mysqli_query($db, "INSERT INTO files (id, chamber, description, license, type, date, date_created)
+                VALUES ($fileId, 'house', '', '', 'video', '2025-01-08', NOW())");
+            $terms = [];
+            foreach (['male', 'female'] as $sex) {
+                mysqli_query($db, "INSERT INTO people (shortname, name, name_formal, sex, date_created)
+                    VALUES ('zz-quibbly-$sex', 'Quibbly, $sex', '$sex Quibbly', '$sex', NOW())");
+                $personId = mysqli_insert_id($db);
+                mysqli_query($db, "INSERT INTO terms (person_id, name_formatted, lis_shortname, lis_id, chamber,
+                        district_id, date_started, partisanship, date_created, date_modified)
+                    VALUES ($personId, 'quibbly', 'quibbly', 0, 'house', 0, '2024-01-10', 50, NOW(), NOW())");
+                $terms[$sex] = (string) mysqli_insert_id($db);
+            }
+            mysqli_query($db, "INSERT INTO video_transcript (file_id, text, time_start, time_end, new_speaker, date_created) VALUES
+                ($fileId, 'The gentleman from Fairfax, Mr. Quibbly.', '00:00:01', '00:00:02', 'y', NOW()),
+                ($fileId, 'Good morning.', '00:00:03', '00:00:04', 'y', NOW()),
+                ($fileId, 'The gentlewoman from Norfolk, Ms. Quibbly.', '00:00:05', '00:00:06', 'y', NOW()),
+                ($fileId, 'Good afternoon.', '00:00:07', '00:00:08', 'y', NOW()),
+                ($fileId, 'The senator from Norfolk, Senator Quibbly.', '00:00:09', '00:00:10', 'y', NOW()),
+                ($fileId, 'Good evening.', '00:00:11', '00:00:12', 'y', NOW())");
+
+            $video = new Video();
+            $video->file_id = $fileId;
+            $video->identify_speakers();
+            $speakers = array_column(mysqli_fetch_all(mysqli_query($db, "SELECT text, legislator_id FROM video_transcript
+                WHERE file_id = $fileId ORDER BY time_start")), 1, 0);
+        } finally {
+            mysqli_rollback($db);
+        }
+
+        $this->assertSame($terms['male'], (string) $speakers['Good morning.']);
+        $this->assertSame($terms['female'], (string) $speakers['Good afternoon.']);
+        // "Senator" could be either of them.
+        $this->assertNull($speakers['Good evening.']);
+    }
+
     // --- Private helpers ---
 
     private function fetchVideoWithIndexData(): ?array
