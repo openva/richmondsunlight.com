@@ -225,26 +225,7 @@ if (mysqli_num_rows($result) > 0) {
 	<div class="box">
 		<h3>Tag Cloud</h3>
 		<div class="tags">';
-    $top_tag = 1;
-    $top_tag_size = 3;
-    while ($tag = mysqli_fetch_array($result)) {
-        $tags[] = array_map(stripslashes_nullsafe(...), $tag);
-        if ($tag['count'] > $top_tag) {
-            $top_tag = $tag['count'];
-        }
-    }
-    if ($top_tag == 1) {
-        $top_tag_size = 1;
-    }
-    for ($i = 0; $i < count($tags); $i++) {
-        $font_size = round(($tags[$i]['count'] / $top_tag * $top_tag_size), 2);
-        if ($font_size < '.75') {
-            $font_size = '.75';
-        }
-        $page_sidebar .= '<span style="font-size: ' . $font_size . 'em;">
-				<a href="/bills/tags/' . urlencode($tags[$i]['tag']) . '/">' . $tags[$i]['tag'] . '</a>
-			</span>';
-    }
+    $page_sidebar .= tag_cloud(array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), 'count', 'tag'));
     $page_sidebar .= '
 		</div>
 	</div>

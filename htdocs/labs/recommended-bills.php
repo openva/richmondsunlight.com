@@ -93,36 +93,9 @@ if (logged_in() === false) {
             $tags[$tag['tag']] = $tag['count'];
         }
 
-        # Sort the tags in reverse order by key (their count), shave off the top 30, and then
-        # resort alphabetically.
-        arsort($tags);
-        $tags = array_slice($tags, 0, 30, true);
-        $tag_data['biggest'] = max(array_values($tags));
-        $tag_data['smallest'] = min(array_values($tags));
-        ksort($tags);
-
-        # Set the smallest and largest font sizes that we'll accept here, in %.
-        $font['max'] = 250;
-        $font['min'] = 100;
-
-        # Determine the distance between the smallest and the largest tags.
-        $tag_data['spread'] = $tag_data['biggest'] - $tag_data['smallest'];
-
-        # If the smallest and largest tags are the same size, let's avoid dividing by zero, and
-        # declare a spread of one.
-        if ($tag_data['spread'] == 0) {
-            $tag_data['spread'] = 1;
-        }
-
-        $step = ($font['max'] - $font['min']) / $tag_data['spread'];
-        foreach ($tags as $tag => $count) {
-            # Establish the font size of this tag in a round percentage (no decimals).
-            $font_size = round($font['min'] + (($count - $tag_data['smallest']) * $step));
-            $page_sidebar .= '
-						<span style="font-size: ' . $font_size . '%;">
-							<a href="/bills/tags/' . urlencode($tag) . '/">' . $tag . '</a>
-						</span>';
-        }
+        # Only the most common tags are shown here, and used to choose bills below.
+        $tags = top_tags($tags, 30);
+        $page_sidebar .= tag_cloud($tags, 30);
         $page_sidebar .= '
 					</div>
 				</div>';

@@ -610,108 +610,50 @@ if (mysqli_num_rows($result) > 0) {
 			</div>';
 }
 
-# Republican Tag Cloud
-$sql = 'SELECT
-            COUNT(*) AS count,
-            tags.tag
-        FROM tags
-        INNER JOIN bills
-            ON tags.bill_id = bills.id
-        INNER JOIN (
-            SELECT DISTINCT patrons.chief_patron_id, patrons.chamber, terms.party
-            FROM (
-                SELECT DISTINCT bills.chief_patron_id, bills.chamber
-                FROM bills
-                WHERE bills.session_id = ' . SESSION_ID . '
+# Each party's tag cloud.
+$party_tags = [];
+foreach (['R', 'D'] as $party) {
+    $sql = 'SELECT
+                COUNT(*) AS count,
+                tags.tag
+            FROM tags
+            INNER JOIN bills
+                ON tags.bill_id = bills.id
+            INNER JOIN (
+                SELECT DISTINCT patrons.chief_patron_id, patrons.chamber, terms.party
+                FROM (
+                    SELECT DISTINCT bills.chief_patron_id, bills.chamber
+                    FROM bills
+                    WHERE bills.session_id = ' . SESSION_ID . '
+                ) AS patrons
+                LEFT JOIN sessions
+                    ON sessions.id = ' . SESSION_ID . '
+                ' . Legislator::termJoin('patrons.chief_patron_id', 'sessions.date_started', 'patrons.chamber') . '
             ) AS patrons
-            LEFT JOIN sessions
-                ON sessions.id = ' . SESSION_ID . '
-            ' . Legislator::termJoin('patrons.chief_patron_id', 'sessions.date_started', 'patrons.chamber') . '
-        ) AS patrons
-            ON patrons.chief_patron_id = bills.chief_patron_id AND patrons.chamber = bills.chamber
-        WHERE
-            patrons.party = "R" AND
-            bills.session_id = ' . SESSION_ID . '
-        GROUP BY tags.tag
-        HAVING count > 20
-        ORDER BY tags.tag ASC';
-$result = mysqli_query($GLOBALS['db'], $sql);
-if (mysqli_num_rows($result) > 0) {
+                ON patrons.chief_patron_id = bills.chief_patron_id AND patrons.chamber = bills.chamber
+            WHERE
+                patrons.party = "' . $party . '" AND
+                bills.session_id = ' . SESSION_ID . '
+            GROUP BY tags.tag
+            HAVING count > 20
+            ORDER BY tags.tag ASC';
+    $result = mysqli_query($GLOBALS['db'], $sql);
+    $party_tags[$party] = top_tags(array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), 'count', 'tag'), 40);
+}
+
+# Size both clouds on the same scale, so that they can be compared.
+$party_counts = array_merge(array_values($party_tags['R']), array_values($party_tags['D']));
+foreach (['R' => 'Republican', 'D' => 'Democratic'] as $party => $party_name) {
+    if ($party_tags[$party] === []) {
+        continue;
+    }
     $page_sidebar .= '
 		<a href="/help/tag-clouds/" class="help-icon-link" data-help-url="/help/tag-clouds/" title="Help"><img
             src="/images/help-beige.gif" class="help-icon" alt="?" /></a>
 
 		<div class="box">
-			<h3>Republican Tag Cloud</h3>
-			<div class="tags">';
-    while ($tag = mysqli_fetch_array($result)) {
-        $tags[] = array_map(stripslashes_nullsafe(...), $tag);
-    }
-    for ($i = 0; $i < count($tags); $i++) {
-        $font_size = round((log($tags[$i]['count']) / 3), 2);
-        if ($font_size < '.75') {
-            $font_size = '.75';
-        }
-        $page_sidebar .= '<span style="font-size: ' . $font_size . 'em;">
-					<a href="/bills/tags/' . urlencode($tags[$i]['tag']) . '/">' . $tags[$i]['tag']
-                    . '</a>
-				</span>';
-    }
-    $page_sidebar .= '
-			</div>
-		</div>';
-    unset($tags);
-}
-
-# Democratic Tag Cloud
-$sql = 'SELECT
-            COUNT(*) AS count,
-            tags.tag
-        FROM tags
-        INNER JOIN bills
-            ON tags.bill_id = bills.id
-        INNER JOIN (
-            SELECT DISTINCT patrons.chief_patron_id, patrons.chamber, terms.party
-            FROM (
-                SELECT DISTINCT bills.chief_patron_id, bills.chamber
-                FROM bills
-                WHERE bills.session_id = ' . SESSION_ID . '
-            ) AS patrons
-            LEFT JOIN sessions
-                ON sessions.id = ' . SESSION_ID . '
-            ' . Legislator::termJoin('patrons.chief_patron_id', 'sessions.date_started', 'patrons.chamber') . '
-        ) AS patrons
-            ON patrons.chief_patron_id = bills.chief_patron_id AND patrons.chamber = bills.chamber
-        WHERE
-            patrons.party = "D" AND
-            bills.session_id = ' . SESSION_ID . '
-        GROUP BY tags.tag
-        HAVING count > 20
-        ORDER BY tags.tag ASC';
-$result = mysqli_query($GLOBALS['db'], $sql);
-if (mysqli_num_rows($result) > 0) {
-    $page_sidebar .= '
-		<a href="/help/tag-clouds/" class="help-icon-link" data-help-url="/help/tag-clouds/" title="Help"><img
-        src="/images/help-beige.gif" class="help-icon" alt="?" /></a>
-
-		<div class="box">
-			<h3>Democratic Tag Cloud</h3>
-			<div class="tags">';
-    while ($tag = mysqli_fetch_array($result)) {
-        $tags[] = array_map(stripslashes_nullsafe(...), $tag);
-    }
-    for ($i = 0; $i < count($tags); $i++) {
-        $font_size = round((log($tags[$i]['count']) / 3), 2);
-        if ($font_size < '.75') {
-            $font_size = '.75';
-        }
-        $page_sidebar .= '<span style="font-size: ' . $font_size . 'em;">
-					<a href="/bills/tags/' . urlencode($tags[$i]['tag']) . '/">' . $tags[$i]['tag']
-                    . '</a>
-				</span>';
-    }
-    $page_sidebar .= '
-			</div>
+			<h3>' . $party_name . ' Tag Cloud</h3>
+			<div class="tags">' . tag_cloud($party_tags[$party], range: $party_counts) . '</div>
 		</div>';
 }
 

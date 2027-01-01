@@ -84,4 +84,61 @@ class HelpersTest extends TestCase
         $this->assertSame('<span class="dictionary">persons</span>', replace_terms(['persons', 's']));
         $this->assertSame('<span class="dictionary">Board</span>', replace_terms('Board'));
     }
+
+    /**
+     * Each tag's size in a tag cloud, in the order shown.
+     *
+     * @return array<string, float>
+     */
+    private function cloudSizes(string $html): array
+    {
+        preg_match_all('#font-size: ([\d.]+)em;"><a href="[^"]+">([^<]+)</a>#', $html, $matches);
+
+        return array_combine($matches[2], array_map(floatval(...), $matches[1]));
+    }
+
+    /**
+     * Tags are in alphabetical order, and sized on a logarithmic scale: 10 is a third of the way from 1 to 1,000.
+     */
+    public function testATagCloudIsSizedLogarithmically(): void
+    {
+        $this->assertSame(
+            ['Animals' => 1.4, 'budget' => 2.5, 'cats' => .85],
+            $this->cloudSizes(tag_cloud(['cats' => '1', 'budget' => '1000', 'Animals' => '10']))
+        );
+    }
+
+    public function testATagCloudOfEquallyCommonTagsIsAnOrdinarySize(): void
+    {
+        $this->assertSame(['a' => 1.0, 'b' => 1.0], $this->cloudSizes(tag_cloud(['a' => 7, 'b' => 7])));
+        $this->assertSame('', tag_cloud([]));
+    }
+
+    /**
+     * The least common tags are left out, and the smallest size is the least common one shown.
+     * (A tag that's a number, which PHP makes an integer key, keeps its name.)
+     */
+    public function testATagCloudHasOnlyTheMostCommonTags(): void
+    {
+        $sizes = $this->cloudSizes(tag_cloud(['a' => 1, '2020' => 50, 'c' => 5], 2));
+        $this->assertSame(['2020' => 2.5, 'c' => .85], $sizes);
+    }
+
+    /**
+     * Clouds given the same range can be compared: a tag as common in each is the same size.
+     */
+    public function testTagCloudsCanShareAScale(): void
+    {
+        $range = [1000, 10, 10, 1];
+        $this->assertSame(1.4, $this->cloudSizes(tag_cloud(['a' => 1000, 'b' => 10], range: $range))['b']);
+        $this->assertSame(1.4, $this->cloudSizes(tag_cloud(['a' => 10, 'c' => 1], range: $range))['a']);
+    }
+
+    public function testTagCloudLinks(): void
+    {
+        $this->assertSame(
+            '<span style="font-size: 1em;"><a href="/bills/2024/tags/r%26d+money/">r&amp;d money</a></span> ',
+            tag_cloud(['r&d money' => 3], path: '/bills/2024/tags/')
+        );
+    }
 }

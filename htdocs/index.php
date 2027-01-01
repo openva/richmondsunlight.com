@@ -70,35 +70,9 @@ $sql = 'SELECT COUNT(*) AS count, tags.tag
 $result = mysqli_query($GLOBALS['db'], $sql);
 $tag_count = mysqli_num_rows($result);
 if ($tag_count >= 10) {
-    $page_body .= '<h2>Bill Topics</h2><div class="tags">';
-    # Build up an array of tags, with the key being the tag and the value being the count.
-    while ($tag = mysqli_fetch_array($result)) {
-        $tag = array_map(stripslashes_nullsafe(...), $tag);
-        $tags[$tag['tag']] = $tag['count'];
-    }
-
-    # Sort the tags in reverse order by key (their count), shave off the top 30, and then
-    # resort alphabetically.
-    arsort($tags);
-    $tags = array_slice($tags, 0, 75);
-    ksort($tags);
-
-    # Establish a scale -- the average size in this list should be 1.25em, with the scale
-    # moving up and down from there.
-    $multiple = 1.25 / (array_sum($tags) / count($tags));
-
-    foreach ($tags as $tag => $count) {
-        $size = round(($count * $multiple), 1);
-        if ($size > 4) {
-            $size = 4;
-        } elseif ($size < .75) {
-            $size = .75;
-        }
-
-        $page_body .= '<span style="font-size: ' . $size . 'em;"><a href="/bills/tags/'
-            . urlencode($tag) . '/">' . $tag . '</a></span> ';
-    }
-    $page_body .= '</div>';
+    $page_body .= '<h2>Bill Topics</h2><div class="tags">'
+        . tag_cloud(array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), 'count', 'tag'), 75)
+        . '</div>';
 }
 
 # Show all bills, with a hotness greater than or equal to 10, that have recently hit progress
