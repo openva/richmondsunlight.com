@@ -16,9 +16,11 @@ RUN apt update && \
     apt upgrade -y && \
     apt install -y gnupg2 curl libmemcached-dev zlib1g-dev libssl-dev
 
-# Install Node.js from NodeSource
-RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - && \
-    apt-get install -y nodejs
+# Install Node.js and npm, which deploy/docker-setup-site.sh gets the JavaScript dependencies with
+COPY --from=node:24-trixie-slim /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:24-trixie-slim /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
 # Install remaining packages
 RUN apt-get install -y git zip unzip zlib1g-dev jq
