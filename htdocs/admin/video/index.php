@@ -361,7 +361,7 @@ else {
     $videos = [];
     $video_paths = [];
     while ($video = mysqli_fetch_array($result)) {
-        $videos[] = array_map('stripslashes_nullsafe', $video);
+        $videos[] = array_map(stripslashes_nullsafe(...), $video);
     }
 
     # List all of the videos that we have in the database.
