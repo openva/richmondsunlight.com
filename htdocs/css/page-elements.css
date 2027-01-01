@@ -208,18 +208,78 @@ a img {
 				background-color: #dccbaf;
 			}
 
-ul.tags {
-	margin: 0 0 1em 1em;
-	padding : 0;
+/*
+ * A bill's tags, each like a paper label. The label is the <li>, so that it holds a trusted user's
+ * delete button, too.
+ */
+#sidebar ul.tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .5em;
+	margin: .75em .9em 1.25em;
+	padding: 0;
 	list-style: none;
 }
+#sidebar ul.tags > li {
+	display: inline-flex;
+	box-sizing: border-box;
+	max-width: 100%;
+	margin: 0;
+	padding: 0;
+	line-height: 1.5;
+	background-color: #fff;
+	border: 1px solid #857a68;
+	border-radius: 3px;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+}
 ul.tags li a {
-	color: #666;
+	box-sizing: border-box; /* So that the padding is within the 24 pixels' minimum height. */
+	padding: .15em .45em;
+	color: #000;
+	font-weight: normal;
 	text-decoration: none;
+	word-spacing: .1em;
+	overflow-wrap: anywhere;
 }
 ul.tags li a:hover {
-	color: #0095eb;
-	text-decoration: underline;
+	color: #000;
+	text-decoration: none;
+}
+ul.tags li a.delete-tag {
+	justify-content: center;
+	min-width: 24px;
+	padding: 0;
+	border-left: 1px solid #857a68;
+}
+/* (A bill without tags still has the list, for any that are added.) */
+#sidebar ul.tags:empty {
+	margin: 0;
+}
+/* Tilt each label slightly. The cycles overlap, so it looks random, but never changes. */
+ul.tags li {
+	transform: rotate(-.3deg);
+}
+ul.tags li:nth-child(2n) {
+	transform: rotate(.4deg);
+}
+ul.tags li:nth-child(3n) {
+	transform: rotate(-.5deg);
+}
+ul.tags li:nth-child(5n) {
+	transform: rotate(.2deg);
+}
+ul.tags li:nth-child(7n) {
+	transform: rotate(.6deg);
+}
+/* Pointing at a label, or tabbing to it, turns it a little more ("rotate" adds to "transform"). */
+ul.tags li:hover,
+ul.tags li:focus-within {
+	rotate: -1.5deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+	ul.tags li {
+		transition: rotate .15s ease-out;
+	}
 }
 	div.tags a {
 		color: #666;
@@ -823,7 +883,6 @@ body#body-bills div#options ul {
 .code-sample {
 	background-color: #ddd;
 	line-height: 1.0em;
-	text-overflow: wrap;
 	padding: 1em;
 }
 
@@ -1012,6 +1071,30 @@ meter {
 #video.clip-player {
 	margin-bottom: 2em;
 }
+	/* A legislator's page's search of what they've said on video */
+	.legislator-video-search {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: .5em;
+		margin: 0 0 1em;
+	}
+		.legislator-video-search label {
+			flex: 1 1 100%;
+			font-weight: bold;
+		}
+		.legislator-video-search input[type="search"] {
+			flex: 0 1 24em;
+			min-width: 0;
+			box-sizing: border-box;
+			font: inherit;
+			padding: .3em .5em;
+		}
+		.legislator-video-search input[type="submit"] {
+			font: inherit;
+			padding: .3em 1em;
+			cursor: pointer;
+		}
 	.clip-player-stage {
 		background-color: #243a51;
 		border-radius: 4px;
@@ -1706,7 +1789,18 @@ ul.place-map-popup li {
 			width: 100%;
 		}
 
-	/* A bill's tags. */
+	/* A bill's tags, with more room to tap them. */
+	#sidebar ul.tags {
+		gap: .75em .7em;
+	}
+	#sidebar ul.tags li a {
+		min-height: 28px;
+		padding: .15em .65em;
+	}
+	#sidebar ul.tags li a.delete-tag {
+		min-width: 28px;
+		padding: 0;
+	}
 	.tag-input input,
 	.tag-input .tag-suggestions {
 		width: 100%;

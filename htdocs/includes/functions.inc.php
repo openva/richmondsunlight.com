@@ -963,37 +963,61 @@ function generate_hash($length)
     return $hash;
 }
 
-# Create a tag cloud.
-function tag_cloud($tags)
+/**
+ * The most common tags, for a tag cloud, most common first.
+ *
+ * @param array<int|string, int|string> $tags How many bills have each tag, keyed by tag
+ *
+ * @return array<int|string, int>
+ */
+function top_tags(array $tags, int $limit): array
 {
-    if (!isset($tags) || !is_array($tags)) {
-        return false;
+    $tags = array_map(intval(...), $tags);
+    arsort($tags);
+
+    return array_slice($tags, 0, $limit, true);
+}
+
+/**
+ * The HTML of a tag cloud: the most common tags, alphabetically, each sized by how many bills have
+ * it. Every tag cloud is made here, so that they're all sized alike.
+ *
+ * Sizes run from .85em, for the least common tag shown, to 2.5em, for the most common, on a
+ * logarithmic scale. A few tags are on hundreds of bills and most are on a handful, so on a linear
+ * scale nearly every tag would be the smallest size.
+ *
+ * @param array<int|string, int|string> $tags  How many bills have each tag, keyed by tag
+ * @param int                           $limit The most tags to show
+ * @param string                        $path  The start of each tag's link
+ * @param int[]                         $range The counts that get the smallest and largest sizes, if
+ *                                             not this cloud's own, for clouds to be compared
+ */
+function tag_cloud(array $tags, int $limit = 40, string $path = '/bills/tags/', array $range = []): string
+{
+    $tags = top_tags($tags, $limit);
+    if ($tags === []) {
+        return '';
     }
+
+    $smallest_size = .85;
+    $largest_size = 2.5;
+    $range = $range ?: $tags;
+    $least = log(max(1, min($range)));
+    $spread = log(max(1, max($range))) - $least;
+
+    ksort($tags, SORT_STRING | SORT_FLAG_CASE);
 
     $html = '';
-
-    # Determine if we're going to use a logarithmic or a square root scale for this tag cloud.
-    # That's based on the disparity between the smallest and the largest tags.
-    if (reset($tags) / end($tags) > 10) {
-        $scale = 'log';
-    } else {
-        $scale = 'sqrt';
-    }
-
-    # Establish a scale -- the average size in this list should be 1.25em, with the scale moving
-    # up and down from there.
-    $multiple = 1.25 / (array_sum($tags) / count($tags));
-
-    # Step through every tag and adjust the size downward, normalizing at 1em.
-    foreach ($tags as $tag => &$count) {
-        $size = round(($count * $multiple), 1);
-        if ($size > 4) {
-            $size = 4;
-        } elseif ($size < .75) {
-            $size = .75;
+    foreach ($tags as $tag => $count) {
+        # If every tag is equally common, they're all an ordinary size.
+        $size = 1;
+        if ($spread > 0) {
+            $position = (log(max(1, $count)) - $least) / $spread;
+            $size = $smallest_size + ($largest_size - $smallest_size) * max(0, min(1, $position));
         }
 
-        $html .= '<span style="font-size: ' . $size . 'em;"><a href="/bills/tags/' . urlencode($tag) . '/">' . $tag . '</a></span> ';
+        $html .= '<span style="font-size: ' . round($size, 2) . 'em;"><a href="' . $path
+            . urlencode((string) $tag) . '/">' . htmlspecialchars((string) $tag, ENT_QUOTES) . '</a></span> ';
     }
 
     return $html;

@@ -413,26 +413,7 @@ if (!empty($year)) {
 	<div class="box">
 		<h3>Tag Cloud</h3>
 		<div class="tags">';
-        $top_tag = 1;
-        $top_tag_size = 3;
-        while ($tag = mysqli_fetch_array($result)) {
-            $tags[] = array_map(stripslashes_nullsafe(...), $tag);
-            if (($tag['count'] > $top_tag) && ($tag['tag'] != 'commendation')) {
-                $top_tag = $tag['count'];
-            }
-        }
-
-        for ($i = 0; $i < count($tags); $i++) {
-            $font_size = $tags[$i]['count'] / $top_tag * $top_tag_size;
-            if ($font_size < '.75') {
-                $font_size = '.75';
-            } elseif ($font_size > $top_tag_size) {
-                $font_size = $top_tag_size;
-            }
-            $page_sidebar .= '<span style="font-size: ' . $font_size . 'em;">
-				<a href="/bills/tags/' . urlencode($tags[$i]['tag']) . '/">' . $tags[$i]['tag'] . '</a>
-			</span>';
-        }
+        $page_sidebar .= tag_cloud(array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), 'count', 'tag'));
         $page_sidebar .= '
 		</div>
 	</div>';
@@ -462,19 +443,10 @@ if (!empty($tag)) {
 	<div class="box">
 		<h3>Related Tag Cloud</h3>
 		<div class="tags">';
-        while ($tag_data = mysqli_fetch_array($result)) {
-            $tags[] = array_map(stripslashes_nullsafe(...), $tag_data);
-        }
-        for ($i = 0; $i < count($tags); $i++) {
-            $font_size = round(sqrt($tags[$i]['count']), 2);
-            if ($font_size < '.75') {
-                $font_size = '.75';
-            }
-            $page_sidebar .= '<span style="font-size: ' . $font_size . 'em;">
-				<a href="/bills/' . ($tag_year === (int) SESSION_YEAR ? '' : $tag_year . '/') . 'tags/'
-                . urlencode($tags[$i]['tag']) . '/">' . $tags[$i]['tag'] . '</a>
-			</span>';
-        }
+        $page_sidebar .= tag_cloud(
+            array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), 'count', 'tag'),
+            path: '/bills/' . ($tag_year === (int) SESSION_YEAR ? '' : $tag_year . '/') . 'tags/'
+        );
         $page_sidebar .= '
 		</div>
 	</div>';

@@ -2,13 +2,13 @@
 
 # If the site doesn't already exist, then this is a fresh server.
 SITE_SET_UP="$(sudo apache2ctl -S |grep -c richmondsunlight.com)"
-if [ "$SITE_SET_UP" -eq "0" ]; then
+if [[ "$SITE_SET_UP" -eq "0" ]]; then
 
     # Set the timezone to Eastern
     sudo cp /usr/share/zoneinfo/US/Eastern /etc/localtime
     
     # Add swap space, if it doesn't exist
-    if [ "$(grep -c swap /etc/fstab)" -eq "0" ]; then
+    if [[ "$(grep -c swap /etc/fstab)" -eq "0" ]]; then
         sudo /bin/dd if=/dev/zero of=/var/swap.1 bs=1M count=1024
         sudo /sbin/mkswap /var/swap.1
         sudo chmod 600 /var/swap.1
@@ -28,7 +28,7 @@ if [ "$SITE_SET_UP" -eq "0" ]; then
     # Install Codedeploy
     # OK well this doesn't make any sense, because Codedeploy has to be installed before this
     # script can run. So this section will never be run.
-    if [ ! -d /opt/codedeploy-agent/ ]; then
+    if [[ ! -d /opt/codedeploy-agent/ ]]; then
         sudo apt install -y ruby
         wget https://aws-codedeploy-us-east-1.s3.amazonaws.com/latest/install
         chmod +x ./install

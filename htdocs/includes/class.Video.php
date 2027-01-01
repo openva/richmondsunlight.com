@@ -2383,6 +2383,7 @@ class Video
                         foreach ($caption as &$line) {
                             $line['legislator_id'] = HOUSE_SPEAKER_ID;
                         }
+                        unset($line);
                         $speaker_matched = true;
                         break;
                     }
@@ -2401,7 +2402,7 @@ class Video
              * then call it a match.
              */
             $clip_matched = false;
-            foreach ($clips as &$clip) {
+            foreach ($clips as $clip) {
                 if (
                     abs($time['start'] - $clip['timestamp_start']) < self::SPEAKER_MATCH_START_THRESHOLD
                     &&
@@ -2410,6 +2411,7 @@ class Video
                     foreach ($caption as &$line) {
                         $line['legislator_id'] = $clip['legislator_id'];
                     }
+                    unset($line);
                     $clip_matched = true;
                     break;
                 }
@@ -2464,7 +2466,9 @@ class Video
                 $place = str_replace('county', '', $matches[1]);
                 $place = str_replace('city', '', $place);
                 $place = str_replace(',', '', $place);
-                if ($matches[2] == 'miss') {
+                // Unknown if they were introduced as "Senator."
+                $sex = null;
+                if ($matches[2] == 'ms.' || $matches[2] == 'miss') {
                     $sex = 'female';
                 } elseif ($matches[2] == 'mr.') {
                     $sex = 'male';
@@ -2474,16 +2478,19 @@ class Video
                 /*
                  * First we check without verifying the location, since the named location
                  * isn't necessarily a county or city (leading to under-matches).
+                 *
+                 * The collations are named because the columns' own is binary, which can't match
+                 * the lowercase name, or be compared to files.chamber's.
                  */
                 $sql = 'SELECT terms.id
 						FROM terms
 						LEFT JOIN people
 							ON terms.person_id = people.id
-						WHERE people.name LIKE "' . $name . '%" ';
+						WHERE people.name COLLATE utf16_unicode_ci LIKE "' . $name . '%" ';
                 if (!empty($sex)) {
                     $sql .= 'AND people.sex = "' . $sex . '" ';
                 }
-                $sql .= 'AND terms.chamber =
+                $sql .= 'AND terms.chamber COLLATE utf16_unicode_ci =
 							(SELECT chamber
 							FROM files
 							WHERE id=' . $this->file_id . ')';
@@ -2500,12 +2507,12 @@ class Video
 								ON terms.person_id = people.id
 							LEFT JOIN districts
 								ON terms.district_id = districts.id
-							WHERE people.name LIKE "' . $name . '%" ';
+							WHERE people.name COLLATE utf16_unicode_ci LIKE "' . $name . '%" ';
                     if (!empty($sex)) {
                         $sql .= 'AND people.sex = "' . $sex . '" ';
                     }
                     $sql .= '
-							AND terms.chamber =
+							AND terms.chamber COLLATE utf16_unicode_ci =
 								(SELECT chamber
 								FROM files
 								WHERE files.id=' . $this->file_id . ')
@@ -2529,22 +2536,20 @@ class Video
                     foreach ($caption as &$line) {
                         $line['legislator_id'] = $legislator['id'];
                     }
+                    unset($line);
                     continue;
                 }
             }
         }
+        // Or else the loop below, which reuses this name, would overwrite the last segment.
+        unset($caption);
 
         /*
          * Now insert all of these changes.
          */
         foreach ($captions as $segment) {
             foreach ($segment as $caption) {
-                /*
-                 * If this caption is an array, and we've got a legislator ID. Sometimes,
-                 * the contents of $caption is not an array. Generally, the last caption
-                 * segment in a transcript. I have no idea of why.
-                 */
-                if (is_array($caption) && !empty($caption['legislator_id'])) {
+                if (!empty($caption['legislator_id'])) {
                     $sql = 'UPDATE video_transcript
 							SET legislator_id = ' . $caption['legislator_id'] . '
 							WHERE id = ' . $caption['id'];

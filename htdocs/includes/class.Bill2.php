@@ -505,7 +505,9 @@ class Bill2
     }
 
     /**
-     * Fetch duplicate bills (bills with the same summary).
+     * Fetch duplicate bills (bills with the same summary). One with the same number isn't a
+     * duplicate: it's this bill, carried over from one session to the next. Likewise, a duplicate
+     * that was carried over is listed once, as it is in this bill's session.
      *
      * @param array &$bill Bill data array (modified in place).
      */
@@ -526,14 +528,26 @@ class Bill2
                     ON bills.session_id = sessions.id
                 WHERE
                     bills.summary_hash = :summary_hash AND
-                    bills.id != :bill_id
+                    bills.number != :number AND
+                    (
+                        bills.session_id = :session_id OR
+                        NOT EXISTS (
+                            SELECT 1
+                            FROM bills AS same_bill
+                            WHERE same_bill.session_id = :same_session_id
+                                AND same_bill.summary_hash = bills.summary_hash
+                                AND same_bill.number = bills.number
+                        )
+                    )
                 ORDER BY
                     bills.date_introduced ASC,
                     bills.chamber DESC';
         $stmt = $this->getDb()->prepare($sql);
         $stmt->execute([
             'summary_hash' => $bill['summary_hash'],
-            'bill_id' => $bill['id']
+            'number' => $bill['number'],
+            'session_id' => $bill['session_id'],
+            'same_session_id' => $bill['session_id']
         ]);
         $duplicates = $stmt->fetchAll();
 

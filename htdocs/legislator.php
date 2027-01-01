@@ -625,26 +625,7 @@ if ($tag_count > 0) {
 		<div class="label">Bill Topics <a href="/help/tag-clouds/" class="help-icon-link" data-help-url="/help/tag-clouds/" title="Help"><img src="/images/help-f4eee5.gif" class="help-icon" alt="?" /></a></div>
 		<div class="content">
 			<div class="tags">';
-    // Sort the tags in reverse order by key (their count), shave off the top 30, and then
-    // resort alphabetically.
-    arsort($tags);
-    $tags = array_slice($tags, 0, 30, true);
-    ksort($tags);
-
-    // Establish a scale -- the average size in this list should be 1.25em, with the scale
-    // moving up and down from there.
-    $multiple = 1.25 / (array_sum($tags) / count($tags));
-
-    foreach ($tags as $tag => $count) {
-        $size = round(($count * $multiple), 1);
-        if ($size > 4) {
-            $size = 4;
-        } elseif ($size < .75) {
-            $size = .75;
-        }
-
-        $page_body .= '<span style="font-size: ' . $size . 'em;"><a href="/bills/tags/' . urlencode($tag) . '/">' . $tag . '</a></span> ';
-    }
+    $page_body .= tag_cloud($tags, 30);
     $page_body .= '</div></div>
 		</div>';
 }
@@ -801,6 +782,13 @@ if (count($video_clips) > 0) {
         . htmlspecialchars($legislator['name']) . ' speaking'
         . (count($years) > 1 ? ', from ' . array_key_last($years) . ' through ' . array_key_first($years) : ', in ' . array_key_first($years))
         . '. Choose one to watch it and follow along with its transcript.</p>
+		<form method="get" action="/search/" class="legislator-video-search" role="search" aria-label="Video">
+			<input type="hidden" name="type" value="video" />
+			<input type="hidden" name="speaker" value="' . htmlspecialchars($legislator['shortname']) . '" />
+			<label for="legislator-video-q">Search what ' . htmlspecialchars($legislator['name']) . ' has said</label>
+			<input type="search" name="q" id="legislator-video-q" required />
+			<input type="submit" value="Search" />
+		</form>
 		' . Video::player_html($video_clips[0]);
 
     foreach ($years as $year => $year_clips) {
