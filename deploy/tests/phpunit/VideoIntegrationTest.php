@@ -395,6 +395,45 @@ class VideoIntegrationTest extends TestCase
         $this->assertNull($speakers['Good evening.']);
     }
 
+    // --- submit() ---
+
+    /**
+     * The IDs are numbers, whatever was submitted: they're not in quotation marks in the SQL.
+     */
+    public function testSubmitTreatsIdsAsNumbers(): void
+    {
+        $db = $GLOBALS['db'];
+        $submitted = [
+            'chamber' => 'house',
+            'title' => 'Submitted',
+            'description' => 'Submitted',
+            'date' => '1999-01-01',
+            'length' => '00:00:01',
+        ];
+        $titled = fn() => (int) mysqli_fetch_row(mysqli_query($db, 'SELECT COUNT(*) FROM files WHERE title = "Submitted"'))[0];
+
+        mysqli_begin_transaction($db);
+        try {
+            $video = new Video();
+            $video->video = $submitted + ['id' => '0 OR 1=1'];
+            $video->submit();
+            $updated = $titled();
+
+            $video = new Video();
+            $video->video = $submitted + ['committee_id' => '1, author_name=0x696e6a6563746564'];
+            $saved = $video->submit();
+            $file = mysqli_fetch_assoc(mysqli_query($db, 'SELECT committee_id, author_name FROM files
+                WHERE id = ' . (int) $video->id));
+        } finally {
+            mysqli_rollback($db);
+        }
+
+        $this->assertSame(0, $updated);
+        $this->assertTrue($saved);
+        $this->assertSame(1, (int) $file['committee_id']);
+        $this->assertNull($file['author_name']);
+    }
+
     // --- Private helpers ---
 
     private function fetchVideoWithIndexData(): ?array

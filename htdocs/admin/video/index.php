@@ -136,6 +136,9 @@ $html_head = '
 	}
 </style>';
 
+# The video that's being edited or processed. It's used in SQL, so it must be a number.
+$id = (int) ($_GET['id'] ?? 0);
+
 # If a form is being submitted, we're saving new data or updating existing data, so go for it.
 if (isset($_POST['form_data'])) {
     $video = new Video();
@@ -153,7 +156,6 @@ if (isset($_POST['form_data'])) {
  * Edit a specific video.
  */
 if (isset($_GET['id']) && !isset($_GET['op'])) {
-    $id = $_GET['id'];
     $sql = 'SELECT id, chamber, committee_id, author_name, title, html, path, description,
 			license, type, length, date, fps, capture_rate, width, height, sponsor
 			FROM files
@@ -166,7 +168,7 @@ if (isset($_GET['id']) && !isset($_GET['op'])) {
 
     $sql = 'SELECT *
 			FROM video_index
-			WHERE file_id=' . $_GET['id'];
+			WHERE file_id=' . $id;
     $result = mysqli_query($GLOBALS['db'], $sql);
     if (mysqli_num_rows($result) == 0) {
         $page_body .= '<p style="font-size: 1.5em; text-align: center;">
@@ -192,7 +194,7 @@ if (isset($_GET['id']) && !isset($_GET['op'])) {
 elseif (isset($_GET['id']) && ($_GET['op'] == 'srt')) {
     $sql = 'SELECT chamber, date
 			FROM files
-			WHERE id = ' . $_GET['id'];
+			WHERE id = ' . $id;
     $result = mysqli_query($GLOBALS['db'], $sql);
     if (!$result) {
         die('No file of that ID is found.');
@@ -218,7 +220,7 @@ elseif (isset($_GET['id']) && ($_GET['op'] == 'srt')) {
 
     $sql = 'UPDATE files
 			SET srt = "' . mysqli_real_escape_string($GLOBALS['db'], $captions->srt) . '"
-			WHERE id = ' . $_GET['id'];
+			WHERE id = ' . $id;
     $result = mysqli_query($GLOBALS['db'], $sql);
     if ($result === false) {
         die('Captions could not be inserted');
@@ -234,7 +236,7 @@ elseif (isset($_GET['id']) && ($_GET['op'] == 'srt')) {
 elseif (isset($_GET['id']) && ($_GET['op'] == 'transcript')) {
     $sql = 'SELECT srt
 			FROM files
-			WHERE id = ' . $_GET['id'];
+			WHERE id = ' . $id;
     $result = mysqli_query($GLOBALS['db'], $sql);
     if (!$result) {
         die('No file of that ID is found.');
@@ -253,7 +255,7 @@ elseif (isset($_GET['id']) && ($_GET['op'] == 'transcript')) {
 
     $sql = 'UPDATE files
 			SET transcript = "' . mysqli_real_escape_string($GLOBALS['db'], $captions->transcript) . '"
-			WHERE id = ' . $_GET['id'];
+			WHERE id = ' . $id;
     $result = mysqli_query($GLOBALS['db'], $sql);
     if ($result === false) {
         die('Transcript could not be inserted.');
@@ -269,7 +271,7 @@ elseif (isset($_GET['id']) && ($_GET['op'] == 'transcript')) {
 elseif (isset($_GET['id']) && ($_GET['op'] == 'atomize')) {
     $sql = 'SELECT srt
 			FROM files
-			WHERE id = ' . $_GET['id'];
+			WHERE id = ' . $id;
     $result = mysqli_query($GLOBALS['db'], $sql);
     if (!$result) {
         die('No file of that ID is found.');
@@ -278,7 +280,7 @@ elseif (isset($_GET['id']) && ($_GET['op'] == 'atomize')) {
     $file['srt'] = stripslashes($file['srt']);
 
     $captions = new Video();
-    $captions->file_id = $_GET['id'];
+    $captions->file_id = $id;
     $captions->srt = $file['srt'];
     if ($captions->srt_to_database() === false) {
         die('Could not atomize captions.');
@@ -293,7 +295,7 @@ elseif (isset($_GET['id']) && ($_GET['op'] == 'atomize')) {
  */
 elseif (isset($_GET['id']) && ($_GET['op'] == 'identify')) {
     $captions = new Video();
-    $captions->file_id = $_GET['id'];
+    $captions->file_id = $id;
     if ($captions->identify_speakers() === false) {
         die('Could not identify speakers.');
     }
@@ -319,14 +321,14 @@ elseif (isset($_GET['id']) && ($_GET['op'] == 'metadata') && isset($_GET['path']
     $sql = 'SELECT id, chamber, committee_id, author_name, title, html, path, description,
 			license, type, length, date, fps, capture_rate, width, height, sponsor
 			FROM files
-			WHERE id=' . $_GET['id'];
+			WHERE id=' . $id;
     $result = mysqli_query($GLOBALS['db'], $sql);
     $video_data = mysqli_fetch_array($result);
 
     /*
      * Switch the fields in question to our updated values.
      */
-    $fields = array('fps', 'width', 'height', 'length');
+    $fields = ['fps', 'width', 'height', 'length'];
     foreach ($fields as $name) {
         $video_data[$name] = $video->$name;
     }
@@ -356,10 +358,10 @@ else {
     if (mysqli_num_rows($result) == 0) {
         die('No videos found.');
     }
-    $videos = array();
-    $video_paths = array();
+    $videos = [];
+    $video_paths = [];
     while ($video = mysqli_fetch_array($result)) {
-        $videos[] = array_map('stripslashes_nullsafe', $video);
+        $videos[] = array_map(stripslashes_nullsafe(...), $video);
     }
 
     # List all of the videos that we have in the database.

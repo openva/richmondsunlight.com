@@ -120,19 +120,21 @@ else {
 					SET ignored = "y"
 					WHERE linked_id IS NULL
 					AND type = "legislator"
-					AND md5(raw_text) = "' . $chyron_md5 . '"';
+					AND md5(raw_text) = ?';
+            $parameters = [(string) $chyron_md5];
         }
 
         # Associate this chyron with a given legislator.
         else {
             $sql = 'UPDATE video_index
-					SET linked_id = ' . (int)$legislator_id . '
+					SET linked_id = ?
 					WHERE linked_id IS NULL
 					AND type = "legislator"
-					AND md5(raw_text) = "' . $chyron_md5 . '"';
+					AND md5(raw_text) = ?';
+            $parameters = [(int) $legislator_id, (string) $chyron_md5];
         }
 
-        $result = mysqli_query($GLOBALS['db'], $sql);
+        $result = mysqli_execute_query($GLOBALS['db'], $sql, $parameters);
         if ($result === false) {
             echo '<p>Error: Query failed. ' . $sql . '</p>';
         }

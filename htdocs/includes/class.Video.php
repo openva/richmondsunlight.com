@@ -1697,7 +1697,7 @@ class Video
 				    date="' . $this->video['date'] . '",
 				    length="' . $this->video['length'] . '"';
         if (!empty($this->video['committee_id'])) {
-            $sql .= ', committee_id=' . $this->video['committee_id'];
+            $sql .= ', committee_id=' . (int) $this->video['committee_id'];
         }
         if (!empty($this->video['author_name'])) {
             $sql .= ', author_name="' . $this->video['author_name'] . '"';
@@ -1735,7 +1735,7 @@ class Video
             $sql .= ', sponsor="' . $this->video['sponsor'] . '"';
         }
         if (isset($this->video['id'])) {
-            $sql .= ' WHERE id=' . $this->video['id'];
+            $sql .= ' WHERE id=' . (int) $this->video['id'];
             $result = mysqli_query($GLOBALS['db'], $sql);
         } else {
             $sql .= ', date_created=now()';
@@ -1768,8 +1768,8 @@ class Video
     # Get vital stats about this video via MPlayer and the filesystem.
     public function extract_file_data()
     {
-        exec('/usr/bin/mplayer -ao null -vo null -identify -frames 0 ' . CLI_ROOT
-            . $this->path, $mplayer);
+        exec('/usr/bin/mplayer -ao null -vo null -identify -frames 0 '
+            . escapeshellarg(CLI_ROOT . $this->path), $mplayer);
 
         $newoptions = [];
         foreach ($mplayer as $option) {

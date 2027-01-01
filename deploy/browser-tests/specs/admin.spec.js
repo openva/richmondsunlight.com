@@ -28,6 +28,21 @@ async function login(page) {
 }
 
 test.describe('Admin pages', () => {
+  test('a video’s ID is only ever a number', async ({ request }) => {
+    const resp = await request.get('/admin/video/', { params: { id: '0 OR 1=1' } });
+    expect(await resp.text()).toContain('No such file available.');
+  });
+
+  test('an orphaned chyron’s key can’t change the query it’s used in', async ({ request }) => {
+    // Without a match, this changes nothing. An unescaped quotation mark makes the query fail.
+    const resp = await request.post('/admin/video/orphaned-chyrons.php', {
+      form: { 'chyron["]': '', 'ignore["]': 'y' },
+    });
+    const text = await resp.text();
+    expect(text).toContain('Done.');
+    expect(text).not.toContain('Query failed');
+  });
+
   // The fixtures' day's highlights are chosen when Docker is set up (deploy/docker-setup-site.sh).
   test('a day’s highlight can be hidden, and shown again', async ({ page }) => {
     await page.goto('/admin/day-highlights.php?date=2026-01-26');

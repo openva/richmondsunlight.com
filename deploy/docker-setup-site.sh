@@ -38,16 +38,6 @@ git config --global --add safe.directory /var/www
 # Install Composer dependencies
 composer install
 
-# Install Node
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
-# shellcheck source=/dev/null
-source ~/.bashrc
-export NVM_DIR="$HOME/.nvm"
-# shellcheck source=/dev/null
-[[ -s "$NVM_DIR/nvm.sh" ]] && \. "$NVM_DIR/nvm.sh"
-# Node 20 is the current LTS version with long-term support until 2026
-nvm install 20
-
 # Install Node dependencies
 (cd htdocs/js/vendor && npm run build)
 
