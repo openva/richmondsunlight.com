@@ -2,13 +2,13 @@
 
 # Make localhost the name of the host
 grep "#ServerName www.example.com" /etc/apache2/sites-enabled/000-default.conf
-if [ $? -eq 0 ]; then
+if [[ $? -eq 0 ]]; then
     sed -i 's/#ServerName www.example.com/ServerName localhost/g' /etc/apache2/sites-enabled/000-default.conf
 fi
 
 # Make /var/www/htdocs the webroot
 grep "DocumentRoot /var/www/html" /etc/apache2/sites-enabled/000-default.conf
-if [ $? -eq 0 ]; then
+if [[ $? -eq 0 ]]; then
     sed -i 's/html/htdocs/g' /etc/apache2/sites-enabled/000-default.conf
 fi
 
@@ -18,7 +18,7 @@ if ! grep -q "RewriteMap tolower" /etc/apache2/sites-enabled/000-default.conf; t
 fi
 
 # If the php.ini doesn't exist, create it.
-if [ ! -f "/usr/local/etc/php/php.ini" ]; then
+if [[ ! -f "/usr/local/etc/php/php.ini" ]]; then
     cp /usr/local/etc/php/php.ini-development /usr/local/etc/php/php.ini
 fi
 
@@ -32,7 +32,7 @@ if ! grep -q "ServerSignature Off" /etc/apache2/conf-available/security.conf; th
 fi
 
 # Allow ImageMagick to process PDFs (required for bill preview image generation)
-if [ -f "/etc/ImageMagick-6/policy.xml" ]; then
+if [[ -f "/etc/ImageMagick-6/policy.xml" ]]; then
     sed -i 's/rights="none" pattern="PDF"/rights="read|write" pattern="PDF"/g' /etc/ImageMagick-6/policy.xml
 fi
 

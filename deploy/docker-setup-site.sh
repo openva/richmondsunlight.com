@@ -3,7 +3,7 @@
 cd /var/www/ || exit 1
 
 # What this image calls html, we call htdocs
-if [ -f html ]; then
+if [[ -f html ]]; then
     rmdir html
     ln -s htdocs html
 fi
@@ -11,17 +11,17 @@ fi
 cd htdocs || exit 1
 
 # Set the include path.
-if [ "$(grep include_path .htaccess | grep -vc "#")" -eq 0 ]; then
+if [[ "$(grep include_path .htaccess | grep -vc "#")" -eq 0 ]]; then
 	echo 'php_value include_path ".:includes/"' >> .htaccess
 fi
 
 # Have PHP report errors.
-if [ "$(grep error_reporting .htaccess | grep -vc "#")" -eq 0 ]; then
+if [[ "$(grep error_reporting .htaccess | grep -vc "#")" -eq 0 ]]; then
 	echo 'php_value error_reporting 32767' >> .htaccess
 fi
 
 # Show errors in the browser for easier debugging inside Docker.
-if [ "$(grep display_errors .htaccess | grep -vc "#")" -eq 0 ]; then
+if [[ "$(grep display_errors .htaccess | grep -vc "#")" -eq 0 ]]; then
 	echo 'php_flag display_errors On' >> .htaccess
 fi
 
@@ -44,7 +44,7 @@ curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
 source ~/.bashrc
 export NVM_DIR="$HOME/.nvm"
 # shellcheck source=/dev/null
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+[[ -s "$NVM_DIR/nvm.sh" ]] && \. "$NVM_DIR/nvm.sh"
 # Node 20 is the current LTS version with long-term support until 2026
 nvm install 20
 

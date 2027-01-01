@@ -8,11 +8,11 @@ set -x
 echo "$(date -Iseconds) postdeploy starting; DEPLOYMENT_GROUP_NAME='${DEPLOYMENT_GROUP_NAME:-}'"
 
 # Set variables based on whether this is for the staging site or the production site.
-if [ "$DEPLOYMENT_GROUP_NAME" == "RS-Web-Staging" ]
+if [[ "$DEPLOYMENT_GROUP_NAME" == "RS-Web-Staging" ]]
 then
     SITE_PATH=/var/www/staging.richmondsunlight.com
     SITE_URL=staging.richmondsunlight.com
-elif [ "$DEPLOYMENT_GROUP_NAME" == "RS-Web-Fleet" ]
+elif [[ "$DEPLOYMENT_GROUP_NAME" == "RS-Web-Fleet" ]]
 then
     SITE_PATH=/var/www/richmondsunlight.com
     SITE_URL=richmondsunlight.com
@@ -76,7 +76,7 @@ sudo install -d -o www-data -g www-data -m 750 /var/lib/rs-sessions
 
 # Set up Apache, if need be.
 SITE_SET_UP="$(sudo apache2ctl -S 2>&1 |grep -c " $SITE_URL ")"
-if [ "$SITE_SET_UP" -eq "0" ]; then
+if [[ "$SITE_SET_UP" -eq "0" ]]; then
 
     # Set up Apache
     sudo cp deploy/virtualhost-"$SITE_URL".txt /etc/apache2/sites-available/"$SITE_URL".conf
@@ -103,7 +103,7 @@ if [ "$SITE_SET_UP" -eq "0" ]; then
 fi
 
 # If this is for production, then reindex the data and start Memcached
-if [ "$DEPLOYMENT_GROUP_NAME" == "RS-Web-Fleet" ]
+if [[ "$DEPLOYMENT_GROUP_NAME" == "RS-Web-Fleet" ]]
 then
     # Set up the search engine, Manticore (see docs/search.md).
     #
@@ -189,7 +189,7 @@ else
 fi
 
 # Report missing legislator photos
-if [ "$DEPLOYMENT_GROUP_NAME" == "RS-Web-Fleet" ]
+if [[ "$DEPLOYMENT_GROUP_NAME" == "RS-Web-Fleet" ]]
 then
     php "$SITE_PATH"/deploy/photo-check.php
 fi
@@ -198,7 +198,7 @@ fi
 echo "delete template-new" | nc -N localhost 11211  || true
 
 # Regenerate sitemaps, but only in production: now, and daily, on a timer.
-if [ "$DEPLOYMENT_GROUP_NAME" == "RS-Web-Fleet" ]
+if [[ "$DEPLOYMENT_GROUP_NAME" == "RS-Web-Fleet" ]]
 then
     php "$SITE_PATH"/deploy/generate_sitemaps.php
     sudo cp "$SITE_PATH"/deploy/systemd/sitemaps.service \
@@ -208,7 +208,7 @@ then
 fi
 
 # Instruct web crawlers to avoid the staging site
-if [ "$DEPLOYMENT_GROUP_NAME" == "RS-Web-Staging" ]
+if [[ "$DEPLOYMENT_GROUP_NAME" == "RS-Web-Staging" ]]
 then
     cp "$SITE_PATH"/deploy/staging-robots.txt "$SITE_PATH"/htdocs/robots.txt
 fi

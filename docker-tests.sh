@@ -40,7 +40,7 @@ done
 $COMPOSE_BINARY exec "${WEB_SERVICE}" /var/www/deploy/tests/run-all.sh
 
 # Optionally run the local PHPUnit test suite (requires local SQL data loaded into the DB)
-if [ "${RUN_LOCAL}" = true ]; then
+if [[ "${RUN_LOCAL}" = true ]]; then
   echo "Running local PHPUnit test suite..."
   $COMPOSE_BINARY exec "${WEB_SERVICE}" \
     /var/www/htdocs/includes/vendor/bin/phpunit \
@@ -67,10 +67,10 @@ fi
 # not via load-test-users.sh, to ensure consistency with the database initialization
 
 # Run browser-based interaction tests
-if [ "${RUN_BROWSER}" = true ]; then
+if [[ "${RUN_BROWSER}" = true ]]; then
   echo "Running Playwright browser interaction tests..."
   export PLAYWRIGHT_API_BASE_URL=${PLAYWRIGHT_API_BASE_URL:-http://rs_api}
-  if [ "${CI:-}" = true ]; then
+  if [[ "${CI:-}" = true ]]; then
     # Use the browsers that come in the Playwright image, rather than downloading them again on
     # every run. (Its version matches @playwright/test's; see docker-compose.yml.)
     $COMPOSE_BINARY run --rm \
@@ -111,7 +111,7 @@ rm -f "${ZAP_REPORT_DIR}/zap-report.json" "${ZAP_REPORT_DIR}/zap-report.html"
 # ZAP's image comes with only its release-quality scan rules, so ZAP first downloads its beta rules
 # (as its zap-baseline.py and zap-full-scan.py scripts do), which include some that matter here,
 # such as Source Code Disclosure (PHP sent to the browser, not run).
-if [ "${FULL_SCAN}" = true ]; then
+if [[ "${FULL_SCAN}" = true ]]; then
   ZAP_SCAN=full
   ZAP_ADDONS=(-addoninstall pscanrulesBeta -addoninstall ascanrulesBeta)
 else
