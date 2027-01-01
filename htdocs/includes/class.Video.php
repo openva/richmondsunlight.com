@@ -2466,7 +2466,9 @@ class Video
                 $place = str_replace('county', '', $matches[1]);
                 $place = str_replace('city', '', $place);
                 $place = str_replace(',', '', $place);
-                if ($matches[2] == 'miss') {
+                // Unknown if they were introduced as "Senator."
+                $sex = null;
+                if ($matches[2] == 'ms.' || $matches[2] == 'miss') {
                     $sex = 'female';
                 } elseif ($matches[2] == 'mr.') {
                     $sex = 'male';
