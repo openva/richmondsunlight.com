@@ -45,7 +45,7 @@ RUN pie install pecl/pcov:^1.0 \
     && echo 'pcov.directory=/var/www/htdocs' > /usr/local/etc/php/conf.d/pcov-directory.ini
 
 # Install Composer
-RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
 # Copy over the webroot
 COPY deploy/ /var/www/deploy/
