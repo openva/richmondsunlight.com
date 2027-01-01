@@ -328,7 +328,7 @@ elseif (isset($_GET['id']) && ($_GET['op'] == 'metadata') && isset($_GET['path']
     /*
      * Switch the fields in question to our updated values.
      */
-    $fields = array('fps', 'width', 'height', 'length');
+    $fields = ['fps', 'width', 'height', 'length'];
     foreach ($fields as $name) {
         $video_data[$name] = $video->$name;
     }
@@ -358,8 +358,8 @@ else {
     if (mysqli_num_rows($result) == 0) {
         die('No videos found.');
     }
-    $videos = array();
-    $video_paths = array();
+    $videos = [];
+    $video_paths = [];
     while ($video = mysqli_fetch_array($result)) {
         $videos[] = array_map('stripslashes_nullsafe', $video);
     }
