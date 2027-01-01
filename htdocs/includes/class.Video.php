@@ -1697,7 +1697,7 @@ class Video
 				    date="' . $this->video['date'] . '",
 				    length="' . $this->video['length'] . '"';
         if (!empty($this->video['committee_id'])) {
-            $sql .= ', committee_id=' . $this->video['committee_id'];
+            $sql .= ', committee_id=' . (int) $this->video['committee_id'];
         }
         if (!empty($this->video['author_name'])) {
             $sql .= ', author_name="' . $this->video['author_name'] . '"';
@@ -1735,7 +1735,7 @@ class Video
             $sql .= ', sponsor="' . $this->video['sponsor'] . '"';
         }
         if (isset($this->video['id'])) {
-            $sql .= ' WHERE id=' . $this->video['id'];
+            $sql .= ' WHERE id=' . (int) $this->video['id'];
             $result = mysqli_query($GLOBALS['db'], $sql);
         } else {
             $sql .= ', date_created=now()';
