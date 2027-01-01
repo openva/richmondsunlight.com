@@ -49,6 +49,8 @@ Also run the local tests (`tests/local/`), which sweep every page and record in 
 ./docker-tests.sh --local
 ```
 
+`docker-tests.sh` reports the tests' coverage in `coverage/html/`, including the code that pages run when the tests request them (recorded by `deploy/tests/coverage/`; see "Test coverage" in README.md).
+
 In Docker, PHP errors are logged to `logs/php-errors.log`, not to Apache's log.
 
 Individual test scripts (run inside container):

@@ -9,11 +9,15 @@ cd "$DIR" || exit
 REPO_ROOT="$( cd "$DIR/../.." >/dev/null 2>&1 && pwd )"
 
 # Report the tests' coverage, for SonarQube Cloud, wherever PCOV is installed to measure it (as it
-# is in the Docker image)
+# is in the Docker image). phpunit.cov is for adding web requests' coverage to (see
+# coverage/request-coverage.sh).
 COVERAGE=()
 if php -m | grep -qx pcov; then
     mkdir -p "$REPO_ROOT/coverage"
-    COVERAGE=(--coverage-clover "$REPO_ROOT/coverage/clover.xml")
+    COVERAGE=(
+        --coverage-clover "$REPO_ROOT/coverage/clover.xml"
+        --coverage-php "$REPO_ROOT/coverage/phpunit.cov"
+    )
 fi
 
 # Run PHPUnit test suite (unit + integration tests)

@@ -36,6 +36,25 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# Measure what code the pages run while the tests request them, and add it to PHPUnit's coverage report
+# (see deploy/tests/coverage/request-coverage.sh). This never fails the tests: without it, the report
+# has PHPUnit's coverage alone. It's also done on exit, so that it's turned off if a test fails.
+REQUEST_COVERAGE=/var/www/deploy/tests/coverage/request-coverage.sh
+MEASURING=false
+finish_coverage() {
+  if [[ "${MEASURING}" = true ]]; then
+    MEASURING=false
+    $COMPOSE_BINARY exec -T "${WEB_SERVICE}" "${REQUEST_COVERAGE}" stop ||
+      echo "Warning: couldn't stop measuring web requests' coverage." >&2
+    $COMPOSE_BINARY exec -T "${WEB_SERVICE}" "${REQUEST_COVERAGE}" merge ||
+      echo "Warning: couldn't add web requests' coverage to the report." >&2
+  fi
+}
+trap finish_coverage EXIT
+MEASURING=true
+$COMPOSE_BINARY exec -T "${WEB_SERVICE}" "${REQUEST_COVERAGE}" start ||
+  echo "Warning: couldn't start measuring web requests' coverage." >&2
+
 # Execute test suite inside the running container (service name required for exec)
 $COMPOSE_BINARY exec "${WEB_SERVICE}" /var/www/deploy/tests/run-all.sh
 
@@ -94,6 +113,9 @@ if [[ "${RUN_BROWSER}" = true ]]; then
 else
   echo "Skipping Playwright browser interaction tests (disabled)."
 fi
+
+# Before the security scan, which loads pages without testing that they're right
+finish_coverage
 
 mkdir -p "${ZAP_REPORT_DIR}"
 # Remove the last scan's report, so that it can't be mistaken for this one's

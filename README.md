@@ -24,6 +24,12 @@ The site can be run locally, in Docker:
 
 Tests can be run with `./docker-tests.sh`.
 
+### Test coverage
+
+`./docker-tests.sh` also measures how much of the site's PHP the tests run. To see which lines they miss, open `coverage/html/index.html`. The report combines what PHPUnit runs with what the site's pages run when the tests request them (in the page scan and the browser tests). SonarQube Cloud gets the same report, as `coverage/clover.xml`.
+
+A covered line is one that ran, which doesn't mean that a test checked what it did. The report leaves out `htdocs/admin/`, and can't see what the API's container runs. To measure only PHPUnit's coverage, run `docker compose exec web /var/www/deploy/tests/run-all.sh`, which writes it to `clover.xml`.
+
 ### Test accounts
 
 The local database has these accounts, from `deploy/mysql/test-users.sql`. Each one's password is `password123`. Log in at `http://localhost:8000/account/login/`.
