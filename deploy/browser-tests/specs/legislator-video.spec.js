@@ -53,6 +53,21 @@ test.describe('Legislator video', () => {
     await expect(section.locator('.clip-player-clip[data-src^="http://"]')).toHaveCount(0);
   });
 
+  // Del. Cole also says "gribbleton" in this video (see search-fixtures.sql), but only Del. Pope
+  // Adams's saying it should be found.
+  test('searches what the legislator has said', async ({ page }) => {
+    await openVideoTab(page, 'kppopeadams');
+
+    await page.getByLabel('Search what Kimberly Pope Adams has said').fill('gribbleton');
+    await page.locator('.legislator-video-search input[type="submit"]').click();
+    await page.waitForURL(/\/search\/\?.*speaker=kppopeadams/);
+
+    await expect(page.locator('select[name="speaker"]')).toHaveValue('kppopeadams');
+    const results = page.locator('.video-results .video-result-title');
+    await expect(results).toHaveCount(1);
+    await expect(results).toHaveAttribute('href', '/video/bsv5/?t=117');
+  });
+
   test('plays a clip from a collapsed year, and loads its transcript', async ({ page }) => {
     await openVideoTab(page, 'rcdeeds');
 

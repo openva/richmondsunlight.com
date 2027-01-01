@@ -1072,6 +1072,30 @@ meter {
 #video.clip-player {
 	margin-bottom: 2em;
 }
+	/* A legislator's page's search of what they've said on video */
+	.legislator-video-search {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: .5em;
+		margin: 0 0 1em;
+	}
+		.legislator-video-search label {
+			flex: 1 1 100%;
+			font-weight: bold;
+		}
+		.legislator-video-search input[type="search"] {
+			flex: 0 1 24em;
+			min-width: 0;
+			box-sizing: border-box;
+			font: inherit;
+			padding: .3em .5em;
+		}
+		.legislator-video-search input[type="submit"] {
+			font: inherit;
+			padding: .3em 1em;
+			cursor: pointer;
+		}
 	.clip-player-stage {
 		background-color: #243a51;
 		border-radius: 4px;

@@ -782,6 +782,13 @@ if (count($video_clips) > 0) {
         . htmlspecialchars($legislator['name']) . ' speaking'
         . (count($years) > 1 ? ', from ' . array_key_last($years) . ' through ' . array_key_first($years) : ', in ' . array_key_first($years))
         . '. Choose one to watch it and follow along with its transcript.</p>
+		<form method="get" action="/search/" class="legislator-video-search" role="search" aria-label="Video">
+			<input type="hidden" name="type" value="video" />
+			<input type="hidden" name="speaker" value="' . htmlspecialchars($legislator['shortname']) . '" />
+			<label for="legislator-video-q">Search what ' . htmlspecialchars($legislator['name']) . ' has said</label>
+			<input type="search" name="q" id="legislator-video-q" required />
+			<input type="submit" value="Search" />
+		</form>
 		' . Video::player_html($video_clips[0]);
 
     foreach ($years as $year => $year_clips) {
