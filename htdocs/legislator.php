@@ -55,6 +55,12 @@ $html_head = '';
 $page_title = $legislator['name_formatted'];
 $site_section = 'legislators';
 
+// A former legislator's page hardly ever changes, so it may be cached for longer, as a page about
+// the year that they left office (see Page::is_archival()).
+if (!empty($legislator['year_ended'])) {
+    $session_year = $legislator['year_ended'];
+}
+
 /*
  * Twitter metadata.
  */
@@ -910,6 +916,7 @@ foreach ([
     'html_head',
     'body_tag',
     'description',
+    'session_year',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

@@ -15,7 +15,9 @@ class Page
     public $body_tag;
 
     # The year of the session the page is about, if it's about only one, for which the page is
-    # complete and found. A page about a session that's long over may be cached for much longer.
+    # complete and found (or, for a former legislator's page, the year of their last-relevant
+    # session, i.e., the year they left office). A page about a session that's long over
+    # may be cached for much longer.
     public $session_year;
 
     # A sentence or two about the page, as plain text, for search engines' results and for links
