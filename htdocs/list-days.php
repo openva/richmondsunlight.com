@@ -53,7 +53,12 @@ if ($year !== null) {
         $days = Day::list_from_api($year);
     }
 }
-$session_year = $year;
+
+# A past year's calendar may be cached for longer (see Page::is_archival()), but not if it's empty,
+# because that could just mean that the API request failed.
+if (count($days) > 0) {
+    $session_year = $year;
+}
 
 # PAGE METADATA
 $page_title = 'The General Assembly, Day by Day, ' . $year;
