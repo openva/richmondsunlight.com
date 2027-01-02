@@ -239,6 +239,16 @@ test.describe('The calendar of days', () => {
     await expect(page.locator('.day-calendar a[href="/day/2026-01-25/"]')).toHaveCount(0);
   });
 
+  // An empty calendar could just mean that the API request failed. The fixtures have days in 2010,
+  // but none in 2022.
+  test('may be kept by Cloudflare for a week for an old year, but not if it’s empty', async ({ request }) => {
+    for (const [path, seconds] of [['/day/2010/', 604800], ['/day/2022/', 600]]) {
+      const response = await request.get(path);
+      expect(response.status(), path).toBe(200);
+      expect(response.headers()['cache-control'], path).toContain(`s-maxage=${seconds},`);
+    }
+  });
+
   test('is in the menu', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('#t-daily > a')).toHaveAttribute('href', '/day/');
