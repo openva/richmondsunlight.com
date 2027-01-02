@@ -48,6 +48,12 @@ $description = 'Video of the Virginia General Assembly’s floor sessions and co
     . ', with transcripts, and the bills taken up in each.';
 $site_section = 'day';
 
+# A past year's list may be cached for longer (see Page::is_archival()), but not if it's empty,
+# because that could just mean that the API request failed.
+if (count($videos) > 0) {
+    $session_year = $year;
+}
+
 # Group the videos by chamber, then by floor session or committee (subcommittees with their
 # committees), newest first.
 $groups = [];
@@ -136,6 +142,7 @@ foreach ([
     'site_section',
     'browser_title',
     'description',
+    'session_year',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

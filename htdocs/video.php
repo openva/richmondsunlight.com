@@ -49,6 +49,12 @@ $meeting = $video['meeting'];
 $date = date('l, F j, Y', strtotime($video['date']));
 $playable = $video['status'] === 'available';
 
+# An old video's page may be cached for longer (see Page::is_archival()), once the video is done
+# being processed.
+if ($playable && empty($video['pending'])) {
+    $session_year = (int) substr($video['date'], 0, 4);
+}
+
 # The meeting, as a phrase (e.g., "the House Appropriations Committee's meeting").
 if ($meeting['type'] === 'floor') {
     $meeting_phrase = 'the ' . ucfirst($video['chamber']) . '’s floor session';
@@ -231,6 +237,7 @@ foreach ([
     'page_sidebar',
     'site_section',
     'html_head',
+    'session_year',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

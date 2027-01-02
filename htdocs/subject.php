@@ -133,6 +133,7 @@ if ($slug === '') {
         $standings[Subjects::standing($bill['outcome'])][] = $bill;
     }
     $current = $year === (int) SESSION_YEAR;
+    $session_year = $year;
 
     // A sentence about the year's bills: how many, and what became of them.
     $total = count($bills);
@@ -217,6 +218,7 @@ foreach ([
     'browser_title',
     'html_head',
     'description',
+    'session_year',
 ] as $prop) {
     if (isset(${$prop})) {
         $page->{$prop} = ${$prop};

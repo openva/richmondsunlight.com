@@ -12,6 +12,23 @@ test('pages send one Cache-Control max-age, no unsafe-eval, and turn off X-XSS-P
   expect(headers['x-xss-protection']).toBe('0');
 });
 
+// How long Cloudflare may keep a page (s-maxage; see Page::display()): a week if it's about a time
+// that's long over (before last year's session: SESSION_YEAR is 2025 here), or else 10 minutes.
+// In the fixtures, William Mims (wcmims) left office in 2006, and Todd Gilbert (ctgilbert) in 2025.
+test.describe('Cloudflare may keep', () => {
+  const week = ['/legislator/wcmims/', '/video/bbpv/', '/video/2010/'];
+  const tenMinutes = ['/legislator/aqaskew/', '/legislator/ctgilbert/', '/legislator/nobody-at-all/', '/video/fcmk/',
+    '/video/2026/', '/video/', '/bills/subject/', '/bills/subject/guns/', '/bills/subject/guns/2024/'];
+  for (const [paths, seconds, time] of [[week, 604800, 'a week'], [tenMinutes, 600, '10 minutes']]) {
+    for (const path of paths) {
+      test(`${path} for ${time}`, async ({ request }) => {
+        const response = await request.get(path);
+        expect(response.headers()['cache-control']).toContain(`s-maxage=${seconds},`);
+      });
+    }
+  }
+});
+
 test('the search box is named', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('combobox', { name: 'Search' })).toHaveCount(1);
